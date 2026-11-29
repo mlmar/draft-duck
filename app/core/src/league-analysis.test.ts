@@ -1,0 +1,279 @@
+import { describe, expect, it } from 'vitest';
+import { compareMatchupCategories, rankSeasonCategories, recommendYahooSwaps } from './league-analysis.ts';
+import type {
+    YahooCategory,
+    YahooDropCandidate,
+    YahooMatchup,
+    YahooPickupCandidate,
+    YahooProduction,
+    YahooSeason,
+    YahooTeamStats,
+    YahooValues
+} from './league-data.ts';
+import type { DraftProfile } from './types.ts';
+
+const points: YahooCategory = { id: '12', label: 'PTS', key: 'pts', direction: 'higher' };
+const assists: YahooCategory = { id: '15', label: 'AST', key: 'ast', direction: 'higher' };
+const fieldGoals: YahooCategory = { id: '5', label: 'FG%', key: 'fgPct', direction: 'higher' };
+const turnovers: YahooCategory = { id: '19', label: 'TOV', key: 'tov', direction: 'lower' };
+const profile: DraftProfile = {
+    leagueSize: 12,
+    draftRounds: 13,
+    draftType: 'snake',
+    enabledCats: ['pts', 'ast', 'fgPct', 'tov'],
+    stances: {}
+};
+
+function team(teamKey: string, values: YahooValues): YahooTeamStats {
+    return { teamKey, name: teamKey, values };
+}
+
+function drop(playerKey: string, values: YahooValues, shooting: YahooProduction['shooting'] = {}): YahooDropCandidate {
+    return { playerKey, name: playerKey, positions: ['PG'], values, shooting };
+}
+
+function pickup(
+    playerKey: string,
+    values: YahooValues,
+    shooting?: YahooProduction['shooting'],
+    availability: YahooPickupCandidate['availability'] = 'free-agent'
+): YahooPickupCandidate {
+    return {
+        ...drop(playerKey, values, shooting),
+        availability,
+        waiverDate: availability === 'waiver' ? '2026-12-01' : null
+    };
+}
+
+function season(categories: YahooCategory[], teams: YahooTeamStats[]): YahooSeason {
+    return { categories, teams, ranks: rankSeasonCategories(categories, teams), coverage: 'complete' };
+}
+
+function matchup(categories: YahooCategory[], teams: YahooTeamStats[]): YahooMatchup {
+    return {
+        week: 4,
+        startsOn: null,
+        endsOn: null,
+        categories,
+        teams,
+        results: compareMatchupCategories(categories, teams, 'you'),
+        coverage: 'complete'
+    };
+}
+
+describe('Yahoo credited results', () => {
+    it('ranks by direction with competition ties and leaves unavailable teams unranked', () => {
+        const categories = [points, fieldGoals, turnovers];
+        const teams = [
+            team('you', { '12': 110, '5': 0.491, '19': 12 }),
+            team('rival-a', { '12': 140, '5': 0.482, '19': 17 }),
+            team('rival-b', { '12': 140, '5': 0.491, '19': 12 }),
+            team('rival-c', { '12': null, '5': 0.473, '19': 10 })
+        ];
+
+        const ranks = rankSeasonCategories(categories, teams);
+        const order = (id: string) =>
+            ranks.filter(({ categoryId }) => categoryId === id).map(({ teamKey, rank }) => [teamKey, rank]);
+
+        expect(order('12')).toEqual([
+            ['rival-a', 1],
+            ['rival-b', 1],
+            ['you', 3]
+        ]);
+        expect(order('5')).toEqual([
+            ['you', 1],
+            ['rival-b', 1],
+            ['rival-a', 3],
+            ['rival-c', 4]
+        ]);
+        expect(order('19')).toEqual([
+            ['rival-c', 1],
+            ['you', 2],
+            ['rival-b', 2],
+            ['rival-a', 4]
+        ]);
+    });
+
+    it('recognizes zero and tied values and keeps missing credited matchup statistics unavailable', () => {
+        const categories = [points, assists, fieldGoals, turnovers];
+        const teams = [
+            team('opponent', { '12': 13, '15': 0, '5': 0.49, '19': 4 }),
+            team('you', { '12': 12, '15': 1, '5': 0.49, '19': null })
+        ];
+
+        expect(compareMatchupCategories(categories, teams, 'you')).toEqual([
+            { categoryId: '12', outcome: 'behind' },
+            { categoryId: '15', outcome: 'ahead' },
+            { categoryId: '5', outcome: 'tied' },
+            { categoryId: '19', outcome: 'unavailable' }
+        ]);
+        expect(
+            compareMatchupCategories([turnovers], [team('you', { '19': 0 }), team('opponent', { '19': 4 })], 'you')
+        ).toEqual([{ categoryId: '19', outcome: 'ahead' }]);
+        expect(compareMatchupCategories([points], teams, 'missing')).toEqual([
+            { categoryId: '12', outcome: 'unavailable' }
+        ]);
+    });
+});
+
+describe('Yahoo swap recommendations', () => {
+    it('uses different season and matchup deficits on the same player pool', () => {
+        const categories = [points, assists];
+        const outgoing = drop('current', { '12': 10, '15': 4 });
+        const candidates = [
+            pickup('scorer', { '12': 16, '15': 4 }),
+            pickup('passer', { '12': 10, '15': 7 }, undefined, 'waiver')
+        ];
+        const input = {
+            profile,
+            userTeamKey: 'you',
+            roster: [outgoing],
+            drops: [outgoing],
+            pickups: candidates,
+            season: season(categories, [
+                team('you', { '12': 100, '15': 50 }),
+                team('a', { '12': 150, '15': 40 }),
+                team('b', { '12': 140, '15': 30 }),
+                team('c', { '12': 130, '15': 30 })
+            ]),
+            matchup: matchup(categories, [team('you', { '12': 15, '15': 4 }), team('rival', { '12': 11, '15': 5 })])
+        };
+
+        const bySeason = recommendYahooSwaps({ ...input, view: 'season' });
+        const byMatchup = recommendYahooSwaps({ ...input, view: 'matchup' });
+
+        expect(bySeason.coverage).toBe('complete');
+        expect(bySeason.recommendations).toEqual([
+            {
+                pickup: candidates[0],
+                drop: outgoing,
+                improvements: [{ categoryId: '12', label: 'PTS', before: 10, after: 16, delta: 6 }],
+                tradeoffs: []
+            }
+        ]);
+        expect(byMatchup.recommendations).toEqual([
+            {
+                pickup: candidates[1],
+                drop: outgoing,
+                improvements: [{ categoryId: '15', label: 'AST', before: 4, after: 7, delta: 3 }],
+                tradeoffs: []
+            }
+        ]);
+    });
+
+    it('prices tradeoffs through quiz weights and zeroes a punt even with stale intensity', () => {
+        const outgoing = drop('current', { '12': 10, '15': 6 });
+        const candidate = pickup('scorer', { '12': 16, '15': 2 });
+        const input = {
+            view: 'matchup' as const,
+            userTeamKey: 'you',
+            roster: [outgoing],
+            drops: [outgoing],
+            pickups: [candidate],
+            matchup: matchup(
+                [points, assists],
+                [team('you', { '12': 10, '15': 6 }), team('rival', { '12': 20, '15': 8 })]
+            )
+        };
+
+        const protectingAssists = recommendYahooSwaps({
+            ...input,
+            profile: { ...profile, stances: { ast: 'need' }, intensity: { ast: 3, pts: 1 } }
+        });
+        const puntingAssists = recommendYahooSwaps({
+            ...input,
+            profile: { ...profile, stances: { ast: 'punt' }, intensity: { ast: 3, pts: 1 } }
+        });
+
+        expect(protectingAssists.recommendations).toEqual([]);
+        expect(puntingAssists.recommendations[0]?.pickup).toBe(candidate);
+        expect(puntingAssists.recommendations[0]?.tradeoffs).toEqual([
+            { categoryId: '15', label: 'AST', before: 6, after: 2, delta: -4 }
+        ]);
+    });
+
+    it('applies shooting makes and attempts over the roster, including a locked player and a non-shooter', () => {
+        const outgoing = drop('current', { '5': 0.6 }, { fgPct: { made: 6, attempted: 10 } });
+        const protectedPlayer = drop('locked', { '5': 0.5 }, { fgPct: { made: 10, attempted: 20 } });
+        const nonShooter = drop('non-shooter', { '5': null }, { fgPct: { made: 0, attempted: 0 } });
+        const lowVolume = pickup('single-shot', { '5': 1 }, { fgPct: { made: 1, attempted: 1 } });
+        const highVolume = pickup('volume', { '5': 0.7 }, { fgPct: { made: 7, attempted: 10 } });
+
+        const result = recommendYahooSwaps({
+            view: 'matchup',
+            profile,
+            userTeamKey: 'you',
+            roster: [outgoing, protectedPlayer, nonShooter],
+            drops: [outgoing],
+            pickups: [lowVolume, highVolume],
+            matchup: matchup([fieldGoals], [team('you', { '5': 0.48 }), team('rival', { '5': 0.51 })])
+        });
+
+        expect(result.recommendations.map(({ pickup }) => pickup.playerKey)).toEqual(['volume']);
+        const change = result.recommendations[0]?.improvements[0];
+        expect(change?.before).toBeCloseTo(16 / 30);
+        expect(change?.after).toBeCloseTo(17 / 30);
+        expect(change?.delta).toBeCloseTo(1 / 30);
+    });
+
+    it('omits missing inputs while screening ineligible pairs and roster identities', () => {
+        const outgoing = drop('current', { '12': 6, '19': 3 }, { fgPct: { made: 2, attempted: 4 } });
+        const locked = drop('locked', { '12': 50, '19': 0 });
+        const candidate = pickup('available', { '12': 10, '19': 1 });
+        const input = {
+            view: 'matchup' as const,
+            profile,
+            userTeamKey: 'you',
+            roster: [outgoing, locked],
+            drops: [drop('out-of-league', {}), outgoing],
+            pickups: [pickup('locked', { '12': 50, '19': 0 }), pickup('wrong-slot', { '12': 100, '19': 0 }), candidate],
+            isEligiblePair: (pickup: YahooPickupCandidate) => pickup.playerKey !== 'wrong-slot',
+            matchup: matchup(
+                [points, fieldGoals, turnovers],
+                [team('you', { '12': 12, '5': 0.4, '19': 4 }), team('rival', { '12': 15, '5': 0.5, '19': 2 })]
+            )
+        };
+
+        const result = recommendYahooSwaps(input);
+
+        expect(result.coverage).toBe('partial');
+        expect(result.recommendations).toEqual([
+            {
+                pickup: candidate,
+                drop: outgoing,
+                improvements: [
+                    { categoryId: '12', label: 'PTS', before: 6, after: 10, delta: 4 },
+                    { categoryId: '19', label: 'TOV', before: 3, after: 1, delta: -2 }
+                ],
+                tradeoffs: []
+            }
+        ]);
+        const percentagesOnly = recommendYahooSwaps({ ...input, profile: { ...profile, enabledCats: ['fgPct'] } });
+        expect(percentagesOnly).toEqual({ recommendations: [], coverage: 'unavailable' });
+    });
+
+    it('does not manufacture a season weakness from missing opponents or a non-trailing matchup category', () => {
+        const outgoing = drop('current', { '12': 6 });
+        const input = {
+            profile,
+            userTeamKey: 'you',
+            roster: [outgoing],
+            drops: [outgoing],
+            pickups: [pickup('available', { '12': 10 })]
+        };
+        const missing = season(
+            [points],
+            [team('rival', { '12': 20 }), team('you', { '12': 10 }), team('unknown-a', {}), team('unknown-b', {})]
+        );
+        const tiedMatchup = matchup([points], [team('you', { '12': 20 }), team('rival', { '12': 20 })]);
+
+        expect(recommendYahooSwaps({ ...input, view: 'season', season: { ...missing, coverage: 'partial' } })).toEqual({
+            recommendations: [],
+            coverage: 'partial'
+        });
+        expect(recommendYahooSwaps({ ...input, view: 'matchup', matchup: tiedMatchup })).toEqual({
+            recommendations: [],
+            coverage: 'complete'
+        });
+    });
+});

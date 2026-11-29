@@ -1,4 +1,12 @@
-import type { DraftProfile, PlayerSeason, RankedPlayer } from '@draft-duck/core';
+import type {
+    DraftProfile,
+    RankedPlayer,
+    YahooLeague,
+    YahooLeagueOption,
+    YahooMatchup,
+    YahooRecommendations,
+    YahooSeason
+} from '@draft-duck/core';
 
 // Thin POST /rank. The draft query owns loading and error UI.
 
@@ -17,13 +25,84 @@ export async function rankPlayers(profile: DraftProfile): Promise<RankedPlayer[]
     return data.players;
 }
 
-/** Load the fixed per-game CSV player universe used by the Team Lab comparison. */
-export async function loadPlayers(): Promise<PlayerSeason[]> {
-    // Keep player lookup on the existing endpoint so Team Lab does not introduce a backend contract.
-    const response = await fetch(`${API_URL}/players`);
-    if (!response.ok) {
-        throw new Error('Could not load players. Try again in a moment.');
+export class YahooApiError extends Error {
+    constructor(readonly status: number) {
+        super('Yahoo request failed');
     }
-    const data: { players: PlayerSeason[] } = await response.json();
-    return data.players;
+}
+
+export function yahooStartUrl(claimHash: string) {
+    const query = new URLSearchParams({ claim: claimHash });
+    return `${API_URL}/auth/yahoo/start?${query}`;
+}
+
+export async function exchangeYahooTicket(
+    ticket: string,
+    claim: string
+): Promise<{ bearer: string; expiresAt: string }> {
+    const response = await fetch(`${API_URL}/auth/yahoo/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticket, claim })
+    });
+    if (!response.ok) throw new YahooApiError(response.status);
+    return response.json();
+}
+
+export async function loadYahooLeagues(bearer: string, signal: AbortSignal): Promise<YahooLeagueOption[]> {
+    const data = await requestYahoo<{ leagues: YahooLeagueOption[] }>('/yahoo/leagues', bearer, signal);
+    return data.leagues;
+}
+
+export function loadYahooLeague(bearer: string, leagueKey: string, signal: AbortSignal) {
+    return requestYahoo<YahooLeague>(leaguePath(leagueKey), bearer, signal);
+}
+
+export function loadYahooSeason(bearer: string, leagueKey: string, signal: AbortSignal) {
+    return requestYahoo<YahooSeason>(`${leaguePath(leagueKey)}/season`, bearer, signal);
+}
+
+export function loadYahooMatchup(bearer: string, leagueKey: string, signal: AbortSignal) {
+    return requestYahoo<YahooMatchup>(`${leaguePath(leagueKey)}/matchup`, bearer, signal);
+}
+
+export function loadYahooRecommendations(
+    bearer: string,
+    leagueKey: string,
+    view: 'season' | 'matchup',
+    profile: DraftProfile,
+    signal: AbortSignal
+) {
+    return requestYahoo<YahooRecommendations>(`${leaguePath(leagueKey)}/recommendations`, bearer, signal, {
+        method: 'POST',
+        body: JSON.stringify({ view, profile })
+    });
+}
+
+function leaguePath(leagueKey: string) {
+    return `/yahoo/leagues/${encodeURIComponent(leagueKey)}`;
+}
+
+// Abort private reads when their view closes and keep them out of the browser's HTTP cache.
+async function requestYahoo<T>(
+    path: string,
+    bearer: string,
+    signal: AbortSignal,
+    request?: { method: 'POST'; body: string }
+): Promise<T> {
+    const headers = new Headers({ Authorization: `Bearer ${bearer}` });
+    if (request) headers.set('Content-Type', 'application/json');
+
+    const response = await fetch(`${API_URL}${path}`, { ...request, headers, signal, cache: 'no-store' });
+    if (!response.ok) throw new YahooApiError(response.status);
+
+    return response.json();
+}
+
+export async function deleteYahooSession(bearer: string): Promise<void> {
+    const response = await fetch(`${API_URL}/auth/yahoo/session`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${bearer}` }
+    });
+    if (!response.ok) throw new YahooApiError(response.status);
 }
