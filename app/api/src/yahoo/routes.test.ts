@@ -144,31 +144,35 @@ test('checks account ownership before every league-specific provider read', asyn
     assert.ok(requests.every((path) => path.startsWith('users;use_login=1/games;game_codes=nba/teams')));
 });
 
-test('keeps credited values and shooting volume and compares turnovers and percentage ties', async (t) => {
-    const { app, headers } = await fixture(t);
-    const seasonResponse = await app.inject({ url: leaguePath + '/season', headers });
-    const matchupResponse = await app.inject({ url: leaguePath + '/matchup', headers });
+for (const format of ['head', 'headone']) {
+    test(`keeps credited values and compares turnovers and percentage ties in ${format} leagues`, async (t) => {
+        const { app, headers } = await fixture(t, { format });
+        const seasonResponse = await app.inject({ url: leaguePath + '/season', headers });
+        const matchupResponse = await app.inject({ url: leaguePath + '/matchup', headers });
 
-    assert.equal(seasonResponse.statusCode, 200);
-    assert.equal(matchupResponse.statusCode, 200);
-    const season = seasonResponse.json<YahooSeason>();
-    const matchup = matchupResponse.json<YahooMatchup>();
-    assert.equal(season.coverage, 'complete');
-    assert.equal(season.teams[0]?.values['5'], 0.45);
-    assert.deepEqual(season.teams[0]?.shooting?.fgPct, { made: 45, attempted: 100 });
-    assert.equal(
-        season.ranks.find((entry) => entry.categoryId === '19' && entry.teamKey === `${leagueKey}.t.1`)?.rank,
-        2
-    );
+        assert.equal(seasonResponse.statusCode, 200);
+        assert.equal(matchupResponse.statusCode, 200);
 
-    assert.equal(matchup.coverage, 'complete');
-    assert.equal(matchup.week, 6);
-    assert.deepEqual(matchup.results, [
-        { categoryId: '12', outcome: 'behind' },
-        { categoryId: '19', outcome: 'behind' },
-        { categoryId: '5', outcome: 'tied' }
-    ]);
-});
+        const season = seasonResponse.json<YahooSeason>();
+        const matchup = matchupResponse.json<YahooMatchup>();
+
+        assert.equal(season.coverage, 'complete');
+        assert.equal(season.teams[0]?.values['5'], 0.45);
+        assert.deepEqual(season.teams[0]?.shooting?.fgPct, { made: 45, attempted: 100 });
+        assert.equal(
+            season.ranks.find((entry) => entry.categoryId === '19' && entry.teamKey === `${leagueKey}.t.1`)?.rank,
+            2
+        );
+
+        assert.equal(matchup.coverage, 'complete');
+        assert.equal(matchup.week, 6);
+        assert.deepEqual(matchup.results, [
+            { categoryId: '12', outcome: 'behind' },
+            { categoryId: '19', outcome: 'behind' },
+            { categoryId: '5', outcome: 'tied' }
+        ]);
+    });
+}
 
 test('makes absent season or matchup coverage explicit', async (t) => {
     const { app, headers } = await fixture(t, { absentMatchup: true, missingSeasonStats: true });
