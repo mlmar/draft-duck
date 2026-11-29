@@ -21,7 +21,7 @@ Local: `npm run dev:api` and `npm run dev:client` from the repo root. `.env` can
 
 ## Yahoo and Supabase configuration
 
-Use a Yahoo Developer Network app with Fantasy Sports Read access. Register the production homepage and callback shown below. Use another provisioned Yahoo app for the candidate callback so each revision can keep its own exact registered redirect. Yahoo approves Fantasy Sports access separately from basic OAuth registration. [Yahoo access application](https://sports.yahoo.com/developer/access/)
+Use a Yahoo Developer Network app with Fantasy Sports Read access. Register the production homepage and callback shown below. Yahoo approves Fantasy Sports access separately from basic OAuth registration. [Yahoo access application](https://sports.yahoo.com/developer/access/)
 
 | Backend setting                          | Purpose                                                                                                                                                                       |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -46,7 +46,7 @@ These locks are why the first public deploy works. Do not loosen them to "make C
 | Production `PUBLIC_API_URL` is `https://`, no trailing slash, not loopback, origin only.                                                             | The client concatenates `${API_URL}/rank`. Localhost or a slash ships a dead board. Checked by `assert-public-api-url.mjs`.                                   |
 | Vite `base` has a trailing slash. Router `basepath` does not (`undefined` for `/`).                                                                  | `base-path.test.ts`. A missing leading slash is prefixed so the base is never relative.                                                                       |
 | Deploy workflows trigger on `push` to `main` plus `workflow_dispatch`. Not `pull_request` closed.                                                    | Closed-PR runs get a read-only GHA cache. `cache-to: type=gha` can fail the job before Cloud Run updates.                                                     |
-| PRs run [verify-deploy.yml](../.github/workflows/verify-deploy.yml) (`npm test`, Pages client build, `404.html` present, Docker build with no push). | Deploy jobs only run after merge. A broken image or missing shell must fail the PR.                                                                           |
+| PRs run [verify-deploy.yml](../.github/workflows/verify-deploy.yml) (`npm test`, Pages client build, `404.html` present, Docker build with no push). | PR verification does not deploy. A broken image or missing shell must fail the PR.                                                                            |
 | Cloud Run `--max-instances=3`, `--memory=512Mi`, `--timeout=60`.                                                                                     | `--allow-unauthenticated` stays. CORS is not access control. Max instances is the cost cap. Bump memory to `1Gi` only if boot OOM or the startup probe fails. |
 | Image `npm ci` uses `--ignore-scripts`, drops `node_modules/vite`, then `node node_modules/esbuild/install.js`. `HUSKY=0`.                           | Full lockfile still sees client Vite. Its esbuild 0.25 fights tsx's 0.28. `npm rebuild esbuild` walks both and dies. Do not switch back to rebuild.           |
 
@@ -57,7 +57,7 @@ These locks are why the first public deploy works. Do not loosen them to "make C
 ```text
 PR to main          → verify-deploy (tests, builds, credential-free API smoke)
 push to main        → deploy-api and deploy-client
-Deploy API dispatch → tagged candidate by default, production when selected
+Deploy API dispatch → existing Cloud Run service and Yahoo app
 ```
 
 A closed-unmerged PR does nothing. A push to `main` deploys. First client deploy still needs `PUBLIC_API_URL` set after Cloud Run exists. If that variable is missing, the client job fails on purpose. Set it, then dispatch **Deploy client** (or push again).
@@ -86,11 +86,10 @@ Deploy and verify the production API before publishing the new Pages client. The
 
 `WIF_PROVIDER` is the **provider** resource name. No `iam.googleapis.com/` prefix. The pool path alone is not enough. `PUBLIC_API_URL` must pass [assert-public-api-url.mjs](../app/client/scripts/assert-public-api-url.mjs).
 
-Set `YAHOO_CANDIDATE_API_URL` to the Cloud Run origin for the `yahoo-candidate` traffic tag. The candidate returns to `http://localhost:3000/`. In the existing Google Cloud project, store the backend values in Secret Manager and grant the Cloud Run runtime service account Secret Accessor on those secrets. The GitHub variables below hold Secret Manager references in `NAME:VERSION` format, with an explicit numeric version. [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
+In the existing Google Cloud project, store the backend values in Secret Manager and grant the Cloud Run runtime service account Secret Accessor on those secrets. The GitHub variables below hold Secret Manager references in `NAME:VERSION` format, with an explicit numeric version. [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
 
-- Production Yahoo app references use `YAHOO_CLIENT_ID_REF` and `YAHOO_CLIENT_SECRET_REF`.
-- Candidate Yahoo app references use `YAHOO_CANDIDATE_CLIENT_ID_REF` and `YAHOO_CANDIDATE_CLIENT_SECRET_REF`.
-- Both revisions use `AUTH_TOKEN_ENCRYPTION_KEY_REF`, `SUPABASE_URL_REF`, and `SUPABASE_KEY_REF`.
+- Yahoo app references use `YAHOO_CLIENT_ID_REF` and `YAHOO_CLIENT_SECRET_REF`.
+- The API also uses `AUTH_TOKEN_ENCRYPTION_KEY_REF`, `SUPABASE_URL_REF`, and `SUPABASE_KEY_REF`.
 
 ## GCP setup (one-time)
 
@@ -126,9 +125,9 @@ Walkthrough: [google-github-actions/auth](https://github.com/google-github-actio
     httpRequest.requestUrl =~ "/auth/yahoo/(start|callback)([?]|$)"
     ```
 
-2. Dispatch **Deploy API** from the feature branch with target `candidate`. The action tags the new revision and keeps normal service traffic on the existing revision. Run the local client with `PUBLIC_API_URL` set to the candidate origin. Verify Yahoo consent, team ownership, complete rosters, same-period season totals, current matchup, free-agent and waiver status, and sign-out.
-3. After verified live results and release approval, record the candidate SHA, image digest, and existing production revision and Pages build. Dispatch `production` for the verified source to deploy with the production OAuth app and redirect, then verify the production API before merging to `main`. Cloud Run explicitly returns traffic to the latest production revision after a tagged candidate.
-4. Confirm Pages publishes the new client. Smoke-test a signed-out draft and the published Yahoo flow through sign-out. If rollback is needed, restore the previous Pages build and route Cloud Run traffic to the recorded prior revision, then recheck the public board. Retain the additive database migration and existing encryption key during rollback.
+2. Before merging, test the feature branch using the existing Yahoo app. For the local HTTPS setup above, confirm the app accepts the exact local test callback and keep its production callback in place. In one active league, verify consent, team ownership, complete rosters, same-period season totals, the current matchup, free-agent and waiver status, and sign-out. Omit any season or matchup view that cannot be verified. Complete the review and obtain explicit release approval.
+3. Record the approved source SHA and the current Cloud Run revision and Pages build. Dispatch **Deploy API** for the approved source. This updates the active Cloud Run service. Record the deployed image digest and verify the updated API at the existing origin before merging to `main` for Pages publication.
+4. Confirm Pages publishes the new client. Smoke-test a signed-out draft and the published Yahoo flow through sign-out. For broken sign-in or sign-out, private data exposure, or a broken public board, restore the previous Pages build and route Cloud Run traffic to the recorded prior revision, then recheck the public board. For an isolated stats issue, hide the affected view and keep the rest live. Retain the additive database migration and existing encryption key during rollback.
 
 ## Follow-up: prune images
 
