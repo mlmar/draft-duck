@@ -29,7 +29,7 @@ jobs:
                   PUBLIC_API_URL: https://example-run.app
 
             - name: Assert SPA 404 is in the publish dir
-              run: test -f app/client/dist/client/404.html && test -f app/client/dist/client/_shell.html
+              run: cmp app/client/dist/client/_shell.html app/client/dist/client/404.html
 
             - uses: docker/setup-buildx-action@v3
 
@@ -42,3 +42,12 @@ jobs:
                   tags: draft-duck-api:verify
                   cache-from: type=gha
                   cache-to: type=gha,mode=max,ignore-error=true
+
+            - name: Smoke-test the API image without Yahoo configuration
+              run: |
+                  container="$(docker run --detach --rm --env PORT=8080 --publish 127.0.0.1::8080 draft-duck-api:verify)"
+                  trap 'docker logs "$container"; docker stop "$container"' EXIT
+                  api="http://$(docker port "$container" 8080)"
+                  curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 --max-time 5 "$api/health" >/dev/null
+                  curl --fail --silent --show-error "$api/players" >/dev/null
+                  curl --fail --silent --show-error --json '{"profile":{"leagueSize":12,"draftRounds":13,"draftType":"snake","enabledCats":["pts"]}}' "$api/rank" >/dev/null

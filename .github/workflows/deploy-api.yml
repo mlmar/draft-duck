@@ -5,8 +5,17 @@ name: Deploy API
 
 on:
     workflow_dispatch:
+        inputs:
+            target:
+                type: choice
+                description: Deploy a tagged candidate or send traffic to a production revision
+                default: candidate
+                options: [candidate, production]
     push:
         branches: [main]
+
+concurrency:
+    group: draft-duck-api-release
 
 jobs:
     deploy:
@@ -22,6 +31,49 @@ jobs:
         steps:
             - uses: actions/checkout@v4
 
+            - name: Resolve the OAuth deployment target
+              id: target
+              env:
+                  TARGET: ${{ inputs.target || (github.event_name == 'workflow_dispatch' && 'candidate') || 'production' }}
+                  PRODUCTION_API: ${{ vars.PUBLIC_API_URL }}
+                  CANDIDATE_API: ${{ vars.YAHOO_CANDIDATE_API_URL }}
+                  CLIENT_ID_REF: ${{ vars.YAHOO_CLIENT_ID_REF }}
+                  CLIENT_SECRET_REF: ${{ vars.YAHOO_CLIENT_SECRET_REF }}
+                  CANDIDATE_CLIENT_ID_REF: ${{ vars.YAHOO_CANDIDATE_CLIENT_ID_REF }}
+                  CANDIDATE_CLIENT_SECRET_REF: ${{ vars.YAHOO_CANDIDATE_CLIENT_SECRET_REF }}
+                  ENCRYPTION_KEY_REF: ${{ vars.AUTH_TOKEN_ENCRYPTION_KEY_REF }}
+                  SUPABASE_URL_REF: ${{ vars.SUPABASE_URL_REF }}
+                  SUPABASE_KEY_REF: ${{ vars.SUPABASE_KEY_REF }}
+              run: |
+                  if [[ "$TARGET" == candidate ]]; then
+                      api="$CANDIDATE_API"
+                      client_origin=http://localhost:3000
+                      client_url=http://localhost:3000/
+                      client_id_ref="$CANDIDATE_CLIENT_ID_REF"
+                      client_secret_ref="$CANDIDATE_CLIENT_SECRET_REF"
+                      tag=yahoo-candidate
+                  else
+                      api="$PRODUCTION_API"
+                      client_origin=https://mlmar.github.io
+                      client_url=https://mlmar.github.io/draft-duck/
+                      client_id_ref="$CLIENT_ID_REF"
+                      client_secret_ref="$CLIENT_SECRET_REF"
+                      tag=
+                  fi
+
+                  PUBLIC_API_URL="$api" node app/client/scripts/assert-public-api-url.mjs
+                  for reference in "$client_id_ref" "$client_secret_ref" "$ENCRYPTION_KEY_REF" "$SUPABASE_URL_REF" "$SUPABASE_KEY_REF"; do
+                      if [[ ! "$reference" =~ ^[A-Za-z0-9_-]+:[1-9][0-9]*$ ]]; then
+                          echo "::error::Set every OAuth Secret Manager reference to NAME:VERSION."
+                          exit 1
+                      fi
+                  done
+
+                  {
+                      printf 'api=%s\nclient_origin=%s\nclient_url=%s\ntag=%s\n' "$api" "$client_origin" "$client_url" "$tag"
+                      printf 'client_id_ref=%s\nclient_secret_ref=%s\n' "$client_id_ref" "$client_secret_ref"
+                  } >> "$GITHUB_OUTPUT"
+
             - uses: google-github-actions/auth@v3
               with:
                   project_id: ${{ vars.GCP_PROJECT_ID }}
@@ -36,22 +88,38 @@ jobs:
             - uses: docker/setup-buildx-action@v3
 
             - name: Build and push
+              id: image
               uses: docker/build-push-action@v6
               with:
                   context: .
                   push: true
                   tags: |
                       ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.AR_REPO }}/draft-duck-api:${{ github.sha }}
-                      ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.AR_REPO }}/draft-duck-api:latest
                   cache-from: type=gha
                   cache-to: type=gha,mode=max
 
-            # SHA tag, not :latest. Cloud Run pins the digest on this revision.
-            # max-instances is the cost cap. Public POST /rank has no auth.
             - uses: google-github-actions/deploy-cloudrun@v2
               with:
                   service: ${{ env.SERVICE }}
                   region: ${{ env.REGION }}
-                  image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.AR_REPO }}/draft-duck-api:${{ github.sha }}
-                  env_vars: CLIENT_ORIGIN=https://mlmar.github.io
+                  image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.AR_REPO }}/draft-duck-api@${{ steps.image.outputs.digest }}
+                  no_traffic: ${{ steps.target.outputs.tag != '' }}
+                  tag: ${{ steps.target.outputs.tag }}
+                  revision_traffic: ${{ steps.target.outputs.tag == '' && 'LATEST=100' || '' }}
+                  env_vars: |
+                      CLIENT_ORIGIN=${{ steps.target.outputs.client_origin }}
+                      CLIENT_APP_URL=${{ steps.target.outputs.client_url }}
+                      YAHOO_REDIRECT_URI=${{ steps.target.outputs.api }}/auth/yahoo/callback
+                  secrets: |
+                      YAHOO_CLIENT_ID=${{ steps.target.outputs.client_id_ref }}
+                      YAHOO_CLIENT_SECRET=${{ steps.target.outputs.client_secret_ref }}
+                      AUTH_TOKEN_ENCRYPTION_KEY=${{ vars.AUTH_TOKEN_ENCRYPTION_KEY_REF }}
+                      SUPABASE_URL=${{ vars.SUPABASE_URL_REF }}
+                      SUPABASE_KEY=${{ vars.SUPABASE_KEY_REF }}
                   flags: --allow-unauthenticated --max-instances=3 --memory=512Mi --timeout=60 --startup-probe=httpGet.path=/health,httpGet.port=8080
+
+            - name: Verify the selected API origin
+              env:
+                  API_ORIGIN: ${{ steps.target.outputs.api }}
+                  CLIENT_ORIGIN: ${{ steps.target.outputs.client_origin }}
+              run: bash .github/scripts/check-yahoo-api.sh "$API_ORIGIN" "$CLIENT_ORIGIN"

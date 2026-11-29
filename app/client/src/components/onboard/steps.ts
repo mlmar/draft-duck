@@ -37,7 +37,7 @@ const REVIEW_STEP: QuizStepDef = {
     title: 'Your picks',
     description: 'If everyone took this board in order, these are the names at your pick.',
     submit: true,
-    continueLabel: 'See full board',
+    continueLabel: 'Save build',
     Component: ReviewStep
 };
 

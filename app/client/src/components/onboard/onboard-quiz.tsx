@@ -10,7 +10,6 @@ import { WeightChartPanel } from '@/components/onboard/weight-chart';
 import {
     applyArchetype,
     appendWalkAnswer,
-    boardSearch,
     canContinue,
     DEFAULT_QUIZ_DRAFT,
     newWalkSeed,
@@ -129,7 +128,7 @@ export function OnboardQuiz() {
         }
         setParseError(null);
         setProfile(parsed.data);
-        void navigate({ to: '/draft', search: boardSearch() });
+        void navigate({ to: '/team' });
     }
 
     function handleContinue() {
@@ -230,7 +229,7 @@ export function OnboardQuiz() {
             stepCount={progress.count}
             onBack={isFirst ? goHome : handleBack}
             onContinue={step.hideContinue ? undefined : handleContinue}
-            continueLabel={step.id === 'league' && !draft.draftSlot ? 'See full board' : step.continueLabel}
+            continueLabel={step.id === 'league' && !draft.draftSlot ? 'Save build' : step.continueLabel}
             continueDisabled={!canContinue(step.id, draft)}
             banner={restoreBanner}
         >

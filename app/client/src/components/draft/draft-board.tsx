@@ -12,7 +12,7 @@ import { useDebouncedValue } from '@/hooks/use-debounce';
 import { rankPlayers } from '@/lib/api';
 import { readBoardView, writeBoardView } from '@/lib/board-view';
 import { readDisplayStatsMode, writeDisplayStatsMode } from '@/lib/display-stats';
-import { canPersist, profileToQuizDraft, quizDraftToProfile, type QuizDraft } from '@/lib/quiz';
+import { canPersist, DEFAULT_QUIZ_DRAFT, profileToQuizDraft, quizDraftToProfile, type QuizDraft } from '@/lib/quiz';
 import { cn } from '@/lib/utils';
 import { useDraftProfileStore } from '@/stores/draft-profile';
 import {
@@ -26,12 +26,12 @@ import {
     type RankedPlayer
 } from '@draft-duck/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { Layers, Pencil, Settings } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 const SEARCH_DEBOUNCE_MS = 200;
 const CAT_HIGHLIGHT_MODE = DEFAULT_CAT_HIGHLIGHT_MODE;
+const DEFAULT_BOARD_PROFILE = quizDraftToProfile(DEFAULT_QUIZ_DRAFT);
 
 type DraftBoardProps = {
     assist: boolean;
@@ -40,11 +40,11 @@ type DraftBoardProps = {
 };
 
 export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBoardProps) {
-    const navigate = useNavigate();
     const boardHeader = useRef<HTMLDivElement>(null);
     const [headerHeight, setHeaderHeight] = useState(192);
     const isDesktop = useMediaQuery('(min-width: 768px)');
-    const profile = useDraftProfileStore((state) => state.profile);
+    const savedProfile = useDraftProfileStore((state) => state.profile);
+    const profile = savedProfile ?? DEFAULT_BOARD_PROFILE;
 
     const setProfile = useDraftProfileStore((state) => state.setProfile);
     const [draft, setDraft] = useState<QuizDraft | null>(null);
@@ -68,7 +68,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
     const [displayStatsMode, setDisplayStatsMode] = useState<DataMode>(() => readDisplayStatsMode());
     const [selectedDetails, setSelectedDetails] = useState<{
         playerId: string;
-        profile: NonNullable<typeof profile>;
+        profile: typeof profile;
     } | null>(null);
     const settingsButtonRef = useRef<HTMLButtonElement>(null);
     const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -83,23 +83,20 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
     useEffect(() => {
         const applySaved = () => {
             const saved = useDraftProfileStore.getState().profile;
-            if (!saved) {
-                void navigate({ to: '/', replace: true });
-                return;
-            }
-            setDraft(profileToQuizDraft(saved));
+            // Visitors can browse neutral rankings without creating a saved build.
+            setDraft(profileToQuizDraft(saved ?? DEFAULT_BOARD_PROFILE));
             setHydrated(true);
         };
 
         const unsub = useDraftProfileStore.persist.onFinishHydration(applySaved);
         if (useDraftProfileStore.persist.hasHydrated()) applySaved();
         return unsub;
-    }, [navigate]);
+    }, []);
 
     const rankQuery = useQuery({
         queryKey: ['rank', profile],
-        queryFn: () => rankPlayers(profile!),
-        enabled: hydrated && profile !== null,
+        queryFn: () => rankPlayers(profile),
+        enabled: hydrated,
         placeholderData: keepPreviousData
     });
 
@@ -132,10 +129,10 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
         selectedDetails?.profile === profile && !rankQuery.isPlaceholderData
             ? (players.find((player) => player.playerId === selectedDetails.playerId) ?? null)
             : null;
-    const yourPicks = useMemo(() => (profile ? overallPicksForDraft(profile) : []), [profile]);
+    const yourPicks = useMemo(() => overallPicksForDraft(profile), [profile]);
     const yourPickSet = useMemo(() => new Set(yourPicks), [yourPicks]);
 
-    if (!hydrated || draft === null || profile === null) {
+    if (!hydrated || draft === null) {
         return (
             <div className='grid min-h-[60vh] place-items-center'>
                 <LoadingCopy />

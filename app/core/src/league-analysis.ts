@@ -1,0 +1,285 @@
+import type {
+    YahooAnalysisView,
+    YahooCategory,
+    YahooCategoryChange,
+    YahooDropCandidate,
+    YahooMatchup,
+    YahooMatchupResult,
+    YahooPickupCandidate,
+    YahooProduction,
+    YahooRecommendation,
+    YahooRecommendations,
+    YahooSeason,
+    YahooSeasonRank,
+    YahooTeamStats,
+    YahooValues
+} from './league-data.ts';
+import { profileWeight } from './profile.ts';
+import { mean } from './stats.ts';
+import type { DraftProfile } from './types.ts';
+
+type ShootingKey = keyof YahooProduction['shooting'];
+type ShootingVolume = NonNullable<YahooProduction['shooting'][ShootingKey]>;
+type ScoringCategory = { category: YahooCategory; weight: number; target: boolean };
+type SwapInput = {
+    view: YahooAnalysisView;
+    profile: DraftProfile;
+    userTeamKey: string;
+    season?: YahooSeason;
+    matchup?: YahooMatchup;
+    roster: YahooDropCandidate[];
+    pickups: YahooPickupCandidate[];
+    drops: YahooDropCandidate[];
+    inputsComplete?: boolean;
+    isEligiblePair?: (pickup: YahooPickupCandidate, drop: YahooDropCandidate) => boolean;
+};
+type MeasuredSwap = {
+    pickup: YahooPickupCandidate;
+    drop: YahooDropCandidate;
+    changes: Map<string, YahooCategoryChange>;
+};
+
+const RECOMMENDATION_LIMIT = 5;
+
+function valueFor(values: YahooValues, categoryId: string): number | null {
+    const value = values[categoryId];
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function directionalDelta(category: YahooCategory, delta: number): number {
+    return category.direction === 'lower' ? -delta : delta;
+}
+
+function materialThreshold(category: YahooCategory): number {
+    return category.key === 'fgPct' || category.key === 'ftPct' ? 0.0005 : 0.05;
+}
+
+/** Sort comparable credited values independently in each category and leave unavailable values unranked. */
+export function rankSeasonCategories(categories: YahooCategory[], teams: YahooTeamStats[]): YahooSeasonRank[] {
+    return categories.flatMap((category) => {
+        const comparable = teams
+            .flatMap((team) => {
+                const value = valueFor(team.values, category.id);
+                return value === null ? [] : [{ teamKey: team.teamKey, value }];
+            })
+            .sort((left, right) => directionalDelta(category, right.value - left.value));
+
+        // Competition ranking keeps the same rank on ties and skips the occupied positions afterward.
+        let rank = 0;
+        let previous: number | undefined;
+        return comparable.map(({ teamKey, value }, index) => {
+            if (value !== previous) rank = index + 1;
+
+            previous = value;
+            return { categoryId: category.id, teamKey, rank };
+        });
+    });
+}
+
+/** Compare the selected manager's credited matchup line with their one scheduled opponent. */
+export function compareMatchupCategories(
+    categories: YahooCategory[],
+    teams: YahooTeamStats[],
+    userTeamKey: string
+): YahooMatchupResult[] {
+    const ownTeam = teams.find((team) => team.teamKey === userTeamKey);
+    const opponent = teams.find((team) => team.teamKey !== userTeamKey);
+
+    return categories.map((category) => {
+        const categoryId = category.id;
+        if (teams.length !== 2 || !ownTeam || !opponent) return { categoryId, outcome: 'unavailable' };
+
+        const ownValue = valueFor(ownTeam.values, categoryId);
+        const opponentValue = valueFor(opponent.values, categoryId);
+        if (ownValue === null || opponentValue === null) return { categoryId, outcome: 'unavailable' };
+
+        const lead = directionalDelta(category, ownValue - opponentValue);
+        if (lead === 0) return { categoryId, outcome: 'tied' };
+
+        return { categoryId, outcome: lead > 0 ? 'ahead' : 'behind' };
+    });
+}
+
+/** Rank legal swaps by weighted movement in current weaknesses, accounting for losses across the build. */
+export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
+    const {
+        view,
+        profile,
+        userTeamKey,
+        season,
+        matchup,
+        pickups,
+        drops,
+        roster,
+        inputsComplete = true,
+        isEligiblePair
+    } = input;
+    const context = view === 'season' ? season : matchup;
+    if (!context || context.coverage === 'unavailable') return { recommendations: [], coverage: 'unavailable' };
+
+    const initialCoverage = inputsComplete ? context.coverage : 'partial';
+    const targetIds = targetCategories(view, userTeamKey, season, matchup);
+    const categories = context.categories.flatMap((category): ScoringCategory[] => {
+        const key = category.key;
+        if (!key) return [];
+
+        // Existing profiles can carry stale intensity values for a category explicitly set to Punt.
+        const enabled = profile.enabledCats.includes(key) && profile.stances[key] !== 'punt';
+        const weight = enabled ? profileWeight(profile, key) : 0;
+        return [{ category, weight, target: weight > 0 && targetIds.has(category.id) }];
+    });
+    if (categories.every((category) => !category.target)) {
+        return { recommendations: [], coverage: initialCoverage };
+    }
+
+    // Normalize roster identity once, then compare only the candidates cleared by the Yahoo adapter.
+    const team = new Map(roster.map((player) => [player.playerKey, player]));
+    const shooting = { fgPct: rosterShooting(team, 'fgPct'), ftPct: rosterShooting(team, 'ftPct') };
+    const available = new Map(pickups.map((pickup) => [pickup.playerKey, pickup]));
+    const droppable = new Map(drops.map((drop) => [drop.playerKey, drop]));
+    const measured: MeasuredSwap[] = [];
+    for (const pickup of available.values()) {
+        if (team.has(pickup.playerKey)) continue;
+
+        for (const drop of droppable.values()) {
+            const rosterPlayer = team.get(drop.playerKey);
+            if (!rosterPlayer || (isEligiblePair && !isEligiblePair(pickup, drop))) continue;
+
+            const changes = new Map<string, YahooCategoryChange>();
+            for (const { category } of categories) {
+                const change = measureChange(category, pickup, rosterPlayer, shooting);
+                if (change) changes.set(category.id, change);
+            }
+            measured.push({ pickup, drop: rosterPlayer, changes });
+        }
+    }
+    if (!measured.length) return { recommendations: [], coverage: initialCoverage };
+
+    // Compare different stat units relative to the usual movement in the same set of legal swaps.
+    const scales = new Map<string, number>();
+    let hasMeasuredTarget = false;
+    let missingInputs = false;
+    for (const { category, weight, target } of categories) {
+        if (weight <= 0) continue;
+
+        const squares = measured.flatMap(({ changes }) => {
+            const change = changes.get(category.id);
+            return change ? [change.delta ** 2] : [];
+        });
+        if (squares.length < measured.length) missingInputs = true;
+        if (target && squares.length) hasMeasuredTarget = true;
+
+        // Use a minimum scale so rounding-sized changes are not amplified in small player pools.
+        scales.set(category.id, Math.max(Math.sqrt(mean(squares)), 10 * materialThreshold(category)));
+    }
+    if (!hasMeasuredTarget) return { recommendations: [], coverage: 'unavailable' };
+
+    const recommendations = measured
+        .flatMap((swap) => {
+            const evaluated = scoreSwap(swap, categories, scales);
+            return evaluated ? [evaluated] : [];
+        })
+        .sort(
+            (left, right) =>
+                right.score - left.score ||
+                left.recommendation.pickup.playerKey.localeCompare(right.recommendation.pickup.playerKey) ||
+                left.recommendation.drop.playerKey.localeCompare(right.recommendation.drop.playerKey)
+        )
+        .slice(0, RECOMMENDATION_LIMIT)
+        .map(({ recommendation }) => recommendation);
+
+    const coverage = missingInputs ? 'partial' : initialCoverage;
+    return { recommendations, coverage };
+}
+
+/** The season cutoff uses all league teams, so missing opponents cannot create a false weakness. */
+function targetCategories(view: YahooAnalysisView, teamKey: string, season?: YahooSeason, matchup?: YahooMatchup) {
+    if (view === 'season' && season) {
+        const midpoint = Math.ceil(season.teams.length / 2);
+        return new Set(
+            season.ranks
+                .filter((row) => row.teamKey === teamKey && row.rank > midpoint)
+                .map(({ categoryId }) => categoryId)
+        );
+    }
+    return new Set(matchup?.results.filter(({ outcome }) => outcome === 'behind').map(({ categoryId }) => categoryId));
+}
+
+function validVolume(volume: ShootingVolume | undefined): volume is ShootingVolume {
+    return Boolean(
+        volume &&
+        Number.isFinite(volume.made) &&
+        Number.isFinite(volume.attempted) &&
+        volume.made >= 0 &&
+        volume.attempted >= volume.made
+    );
+}
+
+/** Aggregate known makes and attempts over the full roster, including players ineligible to drop. */
+function rosterShooting(roster: Map<string, YahooDropCandidate>, key: ShootingKey): ShootingVolume | null {
+    let made = 0;
+    let attempted = 0;
+    for (const player of roster.values()) {
+        const volume = player.shooting[key];
+        if (!validVolume(volume)) return null;
+
+        made += volume.made;
+        attempted += volume.attempted;
+    }
+    return attempted > 0 && Number.isFinite(attempted) ? { made, attempted } : null;
+}
+
+/** Count changes compare player rates. Shooting changes replace the player's volume in the roster ratio. */
+function measureChange(
+    category: YahooCategory,
+    pickup: YahooPickupCandidate,
+    drop: YahooDropCandidate,
+    shooting: Record<ShootingKey, ShootingVolume | null>
+): YahooCategoryChange | null {
+    const categoryId = category.id;
+    let before = valueFor(drop.values, categoryId);
+    let after = valueFor(pickup.values, categoryId);
+    const key = category.key;
+
+    if (key === 'fgPct' || key === 'ftPct') {
+        const baseline = shooting[key];
+        const incoming = pickup.shooting[key];
+        const outgoing = drop.shooting[key];
+        if (!baseline || !validVolume(incoming) || !validVolume(outgoing)) return null;
+
+        const attempted = baseline.attempted - outgoing.attempted + incoming.attempted;
+        if (attempted <= 0) return null;
+
+        before = baseline.made / baseline.attempted;
+        after = (baseline.made - outgoing.made + incoming.made) / attempted;
+    }
+
+    if (before === null || after === null) return null;
+
+    const delta = after - before;
+    return Number.isFinite(delta) ? { categoryId, label: category.label, before, after, delta } : null;
+}
+
+/** Only target improvements earn credit. Material losses still appear when a weight is zero. */
+function scoreSwap(swap: MeasuredSwap, categories: ScoringCategory[], scales: Map<string, number>) {
+    let score = 0;
+    const improvements: YahooCategoryChange[] = [];
+    const tradeoffs: YahooCategoryChange[] = [];
+    for (const { category, target, weight } of categories) {
+        const change = swap.changes.get(category.id);
+        if (!change) continue;
+
+        const delta = directionalDelta(category, change.delta);
+        const material = Math.abs(delta) >= materialThreshold(category);
+        const scale = scales.get(category.id);
+        if (scale && weight > 0 && (target || delta < 0)) score += (delta / scale) * weight;
+
+        if (material && target && delta > 0) improvements.push(change);
+        if (material && delta < 0) tradeoffs.push(change);
+    }
+    // Treat insignificant floating-point residue on a balanced swap as a zero score.
+    if (score <= Number.EPSILON || !improvements.length) return null;
+
+    const recommendation: YahooRecommendation = { pickup: swap.pickup, drop: swap.drop, improvements, tradeoffs };
+    return { score, recommendation };
+}

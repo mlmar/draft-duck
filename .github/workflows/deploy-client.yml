@@ -27,6 +27,11 @@ jobs:
                   PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
               run: node app/client/scripts/assert-public-api-url.mjs
 
+            - name: Verify Yahoo API before publishing
+              env:
+                  PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+              run: bash .github/scripts/check-yahoo-api.sh "$PUBLIC_API_URL" https://mlmar.github.io
+
             - name: Build
               run: npm run build -w @draft-duck/client
               env:

@@ -10,6 +10,10 @@ node_modules
 app/client/src
 app/client/dist
 app/client/.output
+app/api/test
+app/api/src/**/*.test.ts
+app/core/src/**/*.test.ts
+supabase
 docs
 *.md
 .env

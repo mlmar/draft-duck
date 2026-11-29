@@ -1,9 +1,9 @@
 # Deploy the draft helper
 
-Public loop is GitHub Pages for the client and Cloud Run for Fastify. external provider, auth, live NBA fetch, and AI stay the later live-season half.
+GitHub Pages serves the client, and Cloud Run serves Fastify. The CSV board works without a Yahoo connection. Team uses the same API origin for Yahoo consent and authorized league reads.
 
 ```text
-https://mlmar.github.io/draft-duck/  →  POST {Cloud Run}/rank
+https://mlmar.github.io/draft-duck/  →  Cloud Run /rank, /auth/yahoo/*, and /yahoo/leagues*
 ```
 
 ## Local vs production
@@ -18,6 +18,22 @@ https://mlmar.github.io/draft-duck/  →  POST {Cloud Run}/rank
 | `CSV_PATH`          | default `app/data/` CSV | same path inside the image              |
 
 Local: `npm run dev:api` and `npm run dev:client` from the repo root. `.env` can copy [`.env.example`](../.env.example).
+
+## Yahoo and Supabase configuration
+
+Use a Yahoo Developer Network app with Fantasy Sports Read access. Register the production homepage and callback shown below. Use another provisioned Yahoo app for the candidate callback so each revision can keep its own exact registered redirect. Yahoo approves Fantasy Sports access separately from basic OAuth registration. [Yahoo access application](https://sports.yahoo.com/developer/access/)
+
+| Backend setting                          | Purpose                                                                                                                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLIENT_APP_URL`                         | Full client base URL with trailing slash. Locally use `http://localhost:3000/`. Production uses `https://mlmar.github.io/draft-duck/`. Its origin must match `CLIENT_ORIGIN`. |
+| `YAHOO_REDIRECT_URI`                     | The exact registered HTTPS callback. Production uses `https://draft-duck-api-1008192569875.us-west1.run.app/auth/yahoo/callback`.                                             |
+| `YAHOO_CLIENT_ID`, `YAHOO_CLIENT_SECRET` | Credentials for the Yahoo app that owns the callback.                                                                                                                         |
+| `AUTH_TOKEN_ENCRYPTION_KEY`              | Full base64 output of `openssl rand -base64 32`. Use the same version across revisions that read the same auth records.                                                       |
+| `SUPABASE_URL`, `SUPABASE_KEY`           | The existing Supabase project URL and a backend service-role credential.                                                                                                      |
+
+For local live consent, use a registered HTTPS tunnel that reaches local Fastify. Set local `PUBLIC_API_URL` to the tunnel's HTTPS origin and `YAHOO_REDIRECT_URI` to that origin plus `/auth/yahoo/callback`. Both the initial navigation and the callback need the same API host because the callback cookie is host-only. Keep `CLIENT_APP_URL` and `CLIENT_ORIGIN` on localhost.
+
+Compare the existing Supabase table definitions with the auth migration's baseline fixture. Apply the [additive migration](../supabase/migrations/20261126120000_yahoo_session_handoff.sql) after checking compatibility, expose the `draft_duck` schema through the Data API, and confirm the migration's service-role-only table and RPC grants. Use the staging or local isolated check before testing against the shared project. [Supabase custom schemas](https://supabase.com/docs/guides/api/using-custom-schemas)
 
 ## Do not regress
 
@@ -34,14 +50,14 @@ These locks are why the first public deploy works. Do not loosen them to "make C
 | Cloud Run `--max-instances=3`, `--memory=512Mi`, `--timeout=60`.                                                                                     | `--allow-unauthenticated` stays. CORS is not access control. Max instances is the cost cap. Bump memory to `1Gi` only if boot OOM or the startup probe fails. |
 | Image `npm ci` uses `--ignore-scripts`, drops `node_modules/vite`, then `node node_modules/esbuild/install.js`. `HUSKY=0`.                           | Full lockfile still sees client Vite. Its esbuild 0.25 fights tsx's 0.28. `npm rebuild esbuild` walks both and dies. Do not switch back to rebuild.           |
 
-`npm test` runs core goldens **and** the client path/URL tests. Keep both.
+`npm test` runs core, client, and Fastify injection tests.
 
 ## GitHub Actions
 
 ```text
-PR to main          → verify-deploy (build only)
+PR to main          → verify-deploy (tests, builds, credential-free API smoke)
 push to main        → deploy-api and deploy-client
-workflow_dispatch   → same deploy jobs
+Deploy API dispatch → tagged candidate by default, production when selected
 ```
 
 A closed-unmerged PR does nothing. A push to `main` deploys. First client deploy still needs `PUBLIC_API_URL` set after Cloud Run exists. If that variable is missing, the client job fails on purpose. Set it, then dispatch **Deploy client** (or push again).
@@ -52,7 +68,7 @@ A closed-unmerged PR does nothing. A push to `main` deploys. First client deploy
 | [`.github/workflows/deploy-api.yml`](../.github/workflows/deploy-api.yml)       | Docker build, push `draft-duck-api:$GITHUB_SHA` to Artifact Registry, `deploy-cloudrun` that SHA |
 | [`.github/workflows/deploy-client.yml`](../.github/workflows/deploy-client.yml) | Check `PUBLIC_API_URL`, `vite build` with Pages base, copy shell to `404.html`, peaceiris        |
 
-Deploy the API first. Copy the Cloud Run URL into the `PUBLIC_API_URL` repo variable. Then dispatch the client workflow. First time after `build/client` exists: repo Settings → Pages → Deploy from a branch → `build/client` / `/`.
+Deploy and verify the production API before publishing the new Pages client. The client workflow checks API health, expects a session challenge from the Yahoo league endpoint, and verifies CORS for protected reads and sign-out from Pages. For initial Pages setup, select `build/client` and `/` in the repository's Pages settings.
 
 ### Repository variables
 
@@ -69,6 +85,12 @@ Deploy the API first. Copy the Cloud Run URL into the `PUBLIC_API_URL` repo vari
 | `PUBLIC_API_URL`      | set after the first Cloud Run URL exists                                                 |
 
 `WIF_PROVIDER` is the **provider** resource name. No `iam.googleapis.com/` prefix. The pool path alone is not enough. `PUBLIC_API_URL` must pass [assert-public-api-url.mjs](../app/client/scripts/assert-public-api-url.mjs).
+
+Set `YAHOO_CANDIDATE_API_URL` to the Cloud Run origin for the `yahoo-candidate` traffic tag. The candidate returns to `http://localhost:3000/`. In the existing Google Cloud project, store the backend values in Secret Manager and grant the Cloud Run runtime service account Secret Accessor on those secrets. The GitHub variables below hold Secret Manager references in `NAME:VERSION` format, with an explicit numeric version. [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
+
+- Production Yahoo app references use `YAHOO_CLIENT_ID_REF` and `YAHOO_CLIENT_SECRET_REF`.
+- Candidate Yahoo app references use `YAHOO_CANDIDATE_CLIENT_ID_REF` and `YAHOO_CANDIDATE_CLIENT_SECRET_REF`.
+- Both revisions use `AUTH_TOKEN_ENCRYPTION_KEY_REF`, `SUPABASE_URL_REF`, and `SUPABASE_KEY_REF`.
 
 ## GCP setup (one-time)
 
@@ -88,12 +110,25 @@ Walkthrough: [google-github-actions/auth](https://github.com/google-github-actio
 
 ## How to verify
 
-1. `npm run dev:api` binds `127.0.0.1:3300`. Quiz still lands on `/draft` at localhost.
-2. `npm test` passes core and the client path/URL cases.
+1. `npm run dev:api` binds `127.0.0.1:3300`. Finish the quiz, then use either Team's Yahoo connection or the signed-out draft board.
+2. Run `npm test` and the workspace TypeScript checks.
 3. `PUBLIC_BASE_PATH=/draft-duck/ PUBLIC_API_URL=https://example-run.app npm run build -w @draft-duck/client`. `app/client/dist/client/404.html` exists.
 4. On the PR, **Verify deploy** is green.
-5. After merge (or dispatch): Cloud Run revision for `draft-duck-api:$GITHUB_SHA`. `GET {origin}/health` is ok. Console shows max instances 3.
-6. Set `PUBLIC_API_URL`. Dispatch **Deploy client**. Open `https://mlmar.github.io/draft-duck/`. Finish the quiz. Cold-open `/draft-duck/draft` hydrates.
+
+## Cutover and rollback
+
+1. Before a live Cloud Run callback, exclude managed request entries for the OAuth start and callback from the Cloud Logging sinks that would retain or export them. Include the service name and the request log ID in the exclusion, and verify it with a synthetic query marker before using a real Yahoo code. Application logging already removes OAuth query strings. [Cloud Run request logs](https://docs.cloud.google.com/run/docs/logging) · [Logging sink filters](https://docs.cloud.google.com/logging/docs/routing/overview)
+
+    ```text
+    resource.type="cloud_run_revision"
+    resource.labels.service_name="draft-duck-api"
+    log_id("run.googleapis.com/requests")
+    httpRequest.requestUrl =~ "/auth/yahoo/(start|callback)([?]|$)"
+    ```
+
+2. Dispatch **Deploy API** from the feature branch with target `candidate`. The action tags the new revision and keeps normal service traffic on the existing revision. Run the local client with `PUBLIC_API_URL` set to the candidate origin. Verify Yahoo consent, team ownership, complete rosters, same-period season totals, current matchup, free-agent and waiver status, and sign-out.
+3. After verified live results and release approval, record the candidate SHA, image digest, and existing production revision and Pages build. Dispatch `production` for the verified source to deploy with the production OAuth app and redirect, then verify the production API before merging to `main`. Cloud Run explicitly returns traffic to the latest production revision after a tagged candidate.
+4. Confirm Pages publishes the new client. Smoke-test a signed-out draft and the published Yahoo flow through sign-out. If rollback is needed, restore the previous Pages build and route Cloud Run traffic to the recorded prior revision, then recheck the public board. Retain the additive database migration and existing encryption key during rollback.
 
 ## Follow-up: prune images
 
