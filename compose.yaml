@@ -1,0 +1,65 @@
+services:
+    client:
+        build:
+            context: .
+            dockerfile: Dockerfile.dev
+        init: true
+        command: npm run dev:client
+        environment:
+            CLIENT_PORT: '3000'
+            PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:3300}
+            PUBLIC_BASE_PATH: ${PUBLIC_BASE_PATH:-/}
+        ports:
+            - '127.0.0.1:3000:3000'
+        volumes:
+            # Vite generates the route tree in src when routes change.
+            - ./app/client/src:/app/app/client/src
+            - ./app/client/public:/app/app/client/public:ro
+            - ./app/core/src:/app/app/core/src:ro
+            - ./app/core/config:/app/app/core/config:ro
+
+    api:
+        build:
+            context: .
+            dockerfile: Dockerfile.dev
+        init: true
+        command: npm run dev:api
+        env_file:
+            - path: .env
+              required: false
+        environment:
+            HOST: 0.0.0.0
+            PORT: '3300'
+            CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:3000}
+            CLIENT_APP_URL: ${CLIENT_APP_URL:-http://localhost:3000/}
+        ports:
+            - '127.0.0.1:3300:3300'
+        volumes:
+            - ./app/api/src:/app/app/api/src:ro
+            - ./app/core/src:/app/app/core/src:ro
+            - ./app/core/config:/app/app/core/config:ro
+            - ./app/data:/app/app/data:ro
+
+    https:
+        image: nginx:stable-alpine
+        profiles: [yahoo]
+        depends_on:
+            api:
+                condition: service_started
+                restart: true
+        ports:
+            - '127.0.0.1:3443:443'
+        volumes:
+            - ./docker/dev/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+            - type: bind
+              source: ${HOME}/.config/draft-duck/tls/localhost.pem
+              target: /etc/nginx/tls/localhost.pem
+              read_only: true
+              bind:
+                  create_host_path: false
+            - type: bind
+              source: ${HOME}/.config/draft-duck/tls/localhost-key.pem
+              target: /etc/nginx/tls/localhost-key.pem
+              read_only: true
+              bind:
+                  create_host_path: false

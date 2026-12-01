@@ -17,7 +17,7 @@ https://mlmar.github.io/draft-duck/  →  Cloud Run /rank, /auth/yahoo/*, and /y
 | `HOST`              | `127.0.0.1` (default)   | image sets `HOST=0.0.0.0`               |
 | `CSV_PATH`          | default `app/data/` CSV | same path inside the image              |
 
-Local: `npm run dev:api` and `npm run dev:client` from the repo root. `.env` can copy [`.env.example`](../.env.example).
+For local development, see [the Docker and native startup commands](../README.md#run-locally). Copy [`.env.example`](../.env.example) to `.env` if you need to configure the stack.
 
 ## Yahoo and Supabase configuration
 
@@ -31,9 +31,32 @@ Use a Yahoo Developer Network app with Fantasy Sports Read access. Register the 
 | `AUTH_TOKEN_ENCRYPTION_KEY`              | Full base64 output of `openssl rand -base64 32`. Use the same version across revisions that read the same auth records.                                                       |
 | `SUPABASE_URL`, `SUPABASE_KEY`           | The existing Supabase project URL and a backend service-role credential.                                                                                                      |
 
-For local live consent, use a registered HTTPS tunnel that reaches local Fastify. Set local `PUBLIC_API_URL` to the tunnel's HTTPS origin and `YAHOO_REDIRECT_URI` to that origin plus `/auth/yahoo/callback`. Both the initial navigation and the callback need the same API host because the callback cookie is host-only. Keep `CLIENT_APP_URL` and `CLIENT_ORIGIN` on localhost.
+For local live consent, use the [Docker HTTPS profile](#local-yahoo-https-with-docker) if Yahoo accepts your localhost callback. A registered HTTPS tunnel that reaches local Fastify also works. Set local `PUBLIC_API_URL` to the API's HTTPS origin and `YAHOO_REDIRECT_URI` to that origin plus `/auth/yahoo/callback`. Both the initial navigation and the callback need the same API host because the callback cookie is host-only. Keep `CLIENT_APP_URL` and `CLIENT_ORIGIN` on localhost.
 
 Compare the existing Supabase table definitions with the auth migration's baseline fixture. Apply the [additive migration](../supabase/migrations/20261126120000_yahoo_session_handoff.sql) after checking compatibility, expose the `draft_duck` schema through the Data API, and confirm the migration's service-role-only table and RPC grants. Use the staging or local isolated check before testing against the shared project. [Supabase custom schemas](https://supabase.com/docs/guides/api/using-custom-schemas)
+
+### Local Yahoo HTTPS with Docker
+
+In Yahoo Developer Network, add `https://localhost:3443/auth/yahoo/callback` to your app's redirect URIs alongside the Cloud Run callback. Use [mkcert](https://github.com/FiloSottile/mkcert) to create and trust a localhost certificate. The certificate and key live outside the checkout.
+
+```sh
+mkcert -install
+mkdir -p "$HOME/.config/draft-duck/tls"
+mkcert -cert-file "$HOME/.config/draft-duck/tls/localhost.pem" \
+    -key-file "$HOME/.config/draft-duck/tls/localhost-key.pem" localhost
+```
+
+Add these settings to the root `.env` along with the Yahoo and Supabase credentials above. Make sure port `3443` is free.
+
+```dotenv
+COMPOSE_PROFILES=yahoo
+PUBLIC_API_URL=https://localhost:3443
+YAHOO_REDIRECT_URI=https://localhost:3443/auth/yahoo/callback
+CLIENT_ORIGIN=http://localhost:3000
+CLIENT_APP_URL=http://localhost:3000/
+```
+
+Run `docker compose build`, then `docker compose up`. Open `http://localhost:3000/team` and select **Connect Yahoo**. To return to the HTTP-only stack, stop Compose with `Ctrl+C`, remove `COMPOSE_PROFILES=yahoo`, set `PUBLIC_API_URL=http://localhost:3300`, and run `docker compose up` again.
 
 ## Do not regress
 
