@@ -1,7 +1,13 @@
 // Public surface for the core package. Apps import from here, not the files below.
 export type { ArchetypeId, CatKey, CatStance, DataMode, DraftProfile, PlayerSeason, RankedPlayer } from './types.ts';
 export { ARCHETYPE_IDS, CAT_KEYS, CAT_LABELS, DATA_MODES } from './types.ts';
-export { compareMatchupCategories, rankSeasonCategories, recommendYahooSwaps } from './league-analysis.ts';
+export {
+    analyzeYahooRosterBuild,
+    categoryRankPercentiles,
+    compareMatchupCategories,
+    rankSeasonCategories,
+    recommendYahooSwaps
+} from './league-analysis.ts';
 export type {
     YahooAnalysisView,
     YahooCategory,
@@ -17,6 +23,7 @@ export type {
     YahooRecommendation,
     YahooRecommendations,
     YahooRoster,
+    YahooRosterBuild,
     YahooRosterPlayer,
     YahooSeason,
     YahooSeasonRank,

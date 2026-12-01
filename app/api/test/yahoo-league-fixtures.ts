@@ -86,6 +86,11 @@ export type YahooFixtureOptions = {
     paginated?: boolean;
     indexedRoster?: boolean;
     indexedScoreboard?: boolean;
+    indexedTeamStats?: boolean;
+    sparsePlayerSamples?: boolean;
+    missingRosterSample?: boolean;
+    missingEligibleSample?: boolean;
+    conflictingAvailability?: boolean;
 };
 
 export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = {}) {
@@ -114,6 +119,14 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
     const opponentKey = `${leagueKey}.t.2`;
     const yourTeam = 'Your Fixture Team';
     const opponent = 'Fixture Opponent';
+    const rosterPlayers = [...ownPlayers];
+    if (options.sparsePlayerSamples) {
+        rosterPlayers.push(
+            player(13, 'Fixture Reserve', stats(0, 0, '-', '-'), { selected: 'IL' }),
+            player(14, 'Fixture No Games', stats(0, 0, '-', '-', 0))
+        );
+    }
+    if (options.missingRosterSample) rosterPlayers.push(player(15, 'Fixture Missing Sample', stats(0, 0, '-', '-')));
     const extraCategories = options.moreCategories
         ? [
               { stat: { stat_id: 10, display_name: '3PTM', sort_order: '1' } },
@@ -161,7 +174,7 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
         fantasyContent = { league: league(leagueKey, { settings: [settings] }) };
     } else if (path.endsWith('/teams/roster')) {
         const teams = items('team', [
-            team(ownedTeamKey, yourTeam, { roster: roster(ownPlayers) }),
+            team(ownedTeamKey, yourTeam, { roster: roster(rosterPlayers) }),
             team(opponentKey, opponent, { roster: roster(otherPlayers) })
         ]);
         fantasyContent = { league: league(leagueKey, { teams }) };
@@ -174,7 +187,7 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
                   season: options.reportedSeason ?? '2026'
               };
         const teams = items('team', [
-            team(ownedTeamKey, yourTeam, { team_stats: teamStats }),
+            team(ownedTeamKey, yourTeam, { team_stats: options.indexedTeamStats ? { 0: teamStats } : teamStats }),
             team(opponentKey, opponent, { team_stats: stats(150, 20, '.500', '50/100') })
         ]);
         fantasyContent = { league: league(leagueKey, { teams }) };
@@ -201,13 +214,21 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
         const scoreboard = options.indexedScoreboard ? { week: '6', 0: { matchups } } : { week: '6', matchups };
         fantasyContent = { league: league(leagueKey, { scoreboard }) };
     } else if (path.endsWith('/roster/players/stats')) {
-        fantasyContent = { team: team(ownedTeamKey, yourTeam, { roster: roster(ownPlayers) }) };
+        fantasyContent = path.startsWith(`team/${opponentKey}/`)
+            ? { team: team(opponentKey, opponent, { roster: roster(otherPlayers) }) }
+            : { team: team(ownedTeamKey, yourTeam, { roster: roster(rosterPlayers) }) };
     } else if (path.endsWith('/stat_categories')) {
         fantasyContent = { game: [[{ code: 'nba' }, { game_key: '461' }], { stat_categories: { stats: gameStats } }] };
     } else if (path.includes('/players;status=')) {
-        let candidates = [waiver];
+        let candidates = [options.conflictingAvailability ? freeAgent : waiver];
         if (path.includes('status=FA;')) {
             candidates = [freeAgent];
+            if (options.sparsePlayerSamples) {
+                candidates.push(player(32, 'Fixture No Games Free Agent', stats(0, 0, '-', '-', 0)));
+            }
+            if (options.missingEligibleSample) {
+                candidates.push(player(33, 'Fixture Unknown Stats', stats(0, 0, '-', '-')));
+            }
             if (options.paginated && path.includes('start=0;')) {
                 candidates = Array.from({ length: 25 }, (_, index) =>
                     player(100 + index, `Fixture Deep Free Agent ${index}`, stats(20, 60, '.300', '30/100', 10))

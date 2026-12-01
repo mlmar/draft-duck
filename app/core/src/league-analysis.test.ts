@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { compareMatchupCategories, rankSeasonCategories, recommendYahooSwaps } from './league-analysis.ts';
+import {
+    analyzeYahooRosterBuild,
+    categoryRankPercentiles,
+    compareMatchupCategories,
+    rankSeasonCategories,
+    recommendYahooSwaps
+} from './league-analysis.ts';
 import type {
     YahooCategory,
     YahooDropCandidate,
@@ -113,6 +119,54 @@ describe('Yahoo credited results', () => {
         expect(compareMatchupCategories([points], teams, 'missing')).toEqual([
             { categoryId: '12', outcome: 'unavailable' }
         ]);
+    });
+});
+
+describe('Yahoo roster strengths', () => {
+    it('grades comparable teams by tied midranks and keeps unranked values unset', () => {
+        const categories = [points, assists];
+        const teams = [
+            team('you', { '12': 50, '15': 2 }),
+            team('same', { '12': 50 }),
+            team('third', { '12': 30 }),
+            team('fourth', { '12': 10 }),
+            team('unavailable', {})
+        ];
+
+        const percentiles = categoryRankPercentiles(rankSeasonCategories(categories, teams));
+        const scoring = percentiles.get('12');
+
+        expect(scoring?.get('you')?.percentile).toBeCloseTo(83.33);
+        expect(scoring?.get('same')).toEqual(scoring?.get('you'));
+        expect(scoring?.get('fourth')).toEqual({ percentile: 0, comparableTeams: 4 });
+        expect(scoring?.has('unavailable')).toBe(false);
+        expect(percentiles.get('15')?.get('you')).toEqual({ percentile: 50, comparableTeams: 1 });
+    });
+
+    it('uses mean rates and volume-weighted shooting, with no strength from incomparable data', () => {
+        const categories = [points, assists, fieldGoals, turnovers];
+        const rosters = [
+            {
+                teamKey: 'you',
+                players: [
+                    drop('volume', { '12': 16, '15': 1, '19': 2 }, { fgPct: { made: 9, attempted: 20 } }),
+                    drop('one-shot', { '12': 8, '15': 2, '19': 0 }, { fgPct: { made: 1, attempted: 1 } })
+                ]
+            },
+            {
+                teamKey: 'opponent',
+                players: [drop('regular', { '12': 12, '19': 3 }, { fgPct: { made: 5, attempted: 10 } })]
+            }
+        ];
+
+        expect(analyzeYahooRosterBuild(categories, rosters, 'you')).toEqual({
+            strengths: { '12': 50, '15': null, '5': 0, '19': 100 },
+            coverage: 'partial'
+        });
+        expect(analyzeYahooRosterBuild([assists], rosters, 'you')).toEqual({
+            strengths: { '15': null },
+            coverage: 'unavailable'
+        });
     });
 });
 
@@ -237,6 +291,7 @@ describe('Yahoo swap recommendations', () => {
         const result = recommendYahooSwaps(input);
 
         expect(result.coverage).toBe('partial');
+        expect(result.coverageReasons).toEqual(['player-stats']);
         expect(result.recommendations).toEqual([
             {
                 pickup: candidate,
@@ -249,7 +304,11 @@ describe('Yahoo swap recommendations', () => {
             }
         ]);
         const percentagesOnly = recommendYahooSwaps({ ...input, profile: { ...profile, enabledCats: ['fgPct'] } });
-        expect(percentagesOnly).toEqual({ recommendations: [], coverage: 'unavailable' });
+        expect(percentagesOnly).toEqual({
+            recommendations: [],
+            coverage: 'unavailable',
+            coverageReasons: ['player-stats']
+        });
     });
 
     it('does not manufacture a season weakness from missing opponents or a non-trailing matchup category', () => {
@@ -269,7 +328,8 @@ describe('Yahoo swap recommendations', () => {
 
         expect(recommendYahooSwaps({ ...input, view: 'season', season: { ...missing, coverage: 'partial' } })).toEqual({
             recommendations: [],
-            coverage: 'partial'
+            coverage: 'partial',
+            coverageReasons: ['credited-results']
         });
         expect(recommendYahooSwaps({ ...input, view: 'matchup', matchup: tiedMatchup })).toEqual({
             recommendations: [],

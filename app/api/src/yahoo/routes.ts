@@ -82,6 +82,11 @@ export async function registerYahooLeagueRoutes(app: FastifyInstance, { service,
                 return { ...season, ranks: rankSeasonCategories(season.categories, season.teams) };
             });
 
+            routes.get('/leagues/:leagueKey/roster-build', async (request) => {
+                const { yahoo, league } = await signedInLeague(request);
+                return yahoo.rosterBuild(league);
+            });
+
             routes.get('/leagues/:leagueKey/matchup', async (request) => {
                 const { yahoo, league } = await signedInLeague(request);
                 const matchup = await yahoo.matchup(league);
@@ -120,7 +125,7 @@ export async function registerYahooLeagueRoutes(app: FastifyInstance, { service,
                     return { recommendations: [], coverage: 'unavailable' };
                 }
 
-                const { roster, pickups, drops, inputsComplete, isEligiblePair } = await yahoo.swaps(league);
+                const { roster, pickups, drops, availabilityComplete, isEligiblePair } = await yahoo.swaps(league);
                 return recommendYahooSwaps({
                     view,
                     profile,
@@ -130,7 +135,7 @@ export async function registerYahooLeagueRoutes(app: FastifyInstance, { service,
                     roster,
                     pickups,
                     drops,
-                    inputsComplete,
+                    availabilityComplete,
                     isEligiblePair
                 });
             });

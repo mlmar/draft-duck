@@ -29,6 +29,12 @@ export type YahooRoster = {
     players: YahooRosterPlayer[];
 };
 
+/** Category keys are Yahoo stat IDs. Strengths are 0–100 league percentiles. */
+export type YahooRosterBuild = {
+    strengths: YahooValues;
+    coverage: YahooCoverage;
+};
+
 export type YahooLeague = YahooLeagueOption & {
     season: string | null;
     userTeamKey: string;
@@ -106,4 +112,5 @@ export type YahooRecommendation = {
 export type YahooRecommendations = {
     recommendations: YahooRecommendation[];
     coverage: YahooCoverage;
+    coverageReasons?: ('credited-results' | 'availability' | 'player-stats')[];
 };
