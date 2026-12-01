@@ -123,6 +123,30 @@ test('lists NBA leagues and resolves the owned team and complete current rosters
     assert.match(requests[1] ?? '', /users;use_login=1.*\/teams$/);
 });
 
+test('accepts Yahoo’s indexed roster players for league details and add/drop advice', async (t) => {
+    const { app, headers } = await fixture(t, { indexedRoster: true });
+
+    const details = await app.inject({ url: leaguePath, headers });
+    const advice = await app.inject({
+        method: 'POST',
+        url: leaguePath + '/recommendations',
+        headers,
+        payload: { view: 'matchup', profile }
+    });
+
+    assert.equal(details.statusCode, 200, details.body);
+    const { teams } = details.json<YahooLeague>();
+    assert.deepEqual(
+        teams.map((team) => team.players.length),
+        [3, 1]
+    );
+
+    assert.equal(advice.statusCode, 200, advice.body);
+    const { recommendations } = advice.json<YahooRecommendations>();
+    assert.ok(recommendations.length > 0);
+    assert.ok(recommendations.every(({ drop }) => drop.name === 'Fixture Guard'));
+});
+
 test('checks account ownership before every league-specific provider read', async (t) => {
     const { app, headers, requests } = await fixture(t);
     const foreign = '/yahoo/leagues/123.l.321';
@@ -202,6 +226,19 @@ test('recognizes NBA aliases and sets a mismatched season or split to unavailabl
         assert.equal(season.categories.find((category) => category.label === '3PTM')?.key, 'fg3');
         assert.equal(season.categories.find((category) => category.label === 'ST')?.key, 'stl');
     }
+});
+
+test('reads credited matchup results from Yahoo’s indexed scoreboard', async (t) => {
+    const { app, headers } = await fixture(t, { indexedScoreboard: true });
+
+    const response = await app.inject({ url: leaguePath + '/matchup', headers });
+
+    assert.equal(response.statusCode, 200);
+    const matchup = response.json<YahooMatchup>();
+    assert.equal(matchup.coverage, 'complete');
+    assert.equal(matchup.week, 6);
+    assert.equal(matchup.teams[0]?.values['12'], 15);
+    assert.equal(matchup.teams[1]?.values['12'], 28);
 });
 
 test('rejects matchups whose teams or week contradict the league and scoreboard', async (t) => {

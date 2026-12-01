@@ -95,6 +95,13 @@ function fields(value: unknown): Fields {
     return Object.fromEntries(members.flatMap((member: unknown) => Object.entries(object(member) ?? {})));
 }
 
+function fieldsWithIndexedEntry(value: unknown): Fields {
+    const resource = fields(value);
+
+    // Yahoo can put a subresource under an indexed entry alongside the metadata.
+    return { ...fields(resource['0']), ...resource };
+}
+
 /** Collections use numeric keys and a separate count, or arrays for nested stat lists. */
 function collection(value: unknown, key: string): Fields[] {
     let members: unknown[];
@@ -521,7 +528,7 @@ export class YahooLeagueClient {
         if (resource.league_key !== league.leagueKey) throw invalidYahooResponse();
 
         const teams: YahooRoster[] = requiredCollection(resource.teams, 'team').map((team) => {
-            const roster = fields(team.roster);
+            const roster = fieldsWithIndexedEntry(team.roster);
             const players = requiredCollection(roster.players, 'player').map((data) => player(data, roster).roster);
             if (new Set(players.map((entry) => entry.playerKey)).size !== players.length) throw invalidYahooResponse();
 
@@ -554,12 +561,14 @@ export class YahooLeagueClient {
         const resource = fields(content.league);
         if (resource.league_key !== league.leagueKey) throw invalidYahooResponse();
 
-        const scoreboard = fields(resource.scoreboard);
+        const scoreboard = fieldsWithIndexedEntry(resource.scoreboard);
         const scoreboardWeek = numeric(scoreboard.week);
         const matchups = scoreboard.matchups === undefined ? [] : requiredCollection(scoreboard.matchups, 'matchup');
-        const owned = matchups.filter((matchup) =>
-            collection(matchup.teams, 'team').some((team) => team.team_key === league.userTeamKey)
-        );
+        const owned = matchups
+            .map(fieldsWithIndexedEntry)
+            .filter((matchup) =>
+                collection(matchup.teams, 'team').some((team) => team.team_key === league.userTeamKey)
+            );
         const [matchup] = owned;
         const matchupWeek = numeric(matchup?.week);
         if (owned.length > 1 || (matchupWeek !== null && scoreboardWeek !== null && matchupWeek !== scoreboardWeek)) {
@@ -646,7 +655,7 @@ export class YahooLeagueClient {
         ]);
 
         const team = fields(rosterData.team);
-        const ownRoster = fields(team.roster);
+        const ownRoster = fieldsWithIndexedEntry(team.roster);
         if (team.team_key !== league.userTeamKey) throw invalidYahooResponse();
 
         const game = fields(gameData.game);
