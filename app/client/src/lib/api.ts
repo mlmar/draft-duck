@@ -5,6 +5,7 @@ import type {
     YahooLeagueOption,
     YahooMatchup,
     YahooRecommendations,
+    YahooRosterBuild,
     YahooSeason
 } from '@draft-duck/core';
 
@@ -60,6 +61,10 @@ export function loadYahooLeague(bearer: string, leagueKey: string, signal: Abort
 
 export function loadYahooSeason(bearer: string, leagueKey: string, signal: AbortSignal) {
     return requestYahoo<YahooSeason>(`${leaguePath(leagueKey)}/season`, bearer, signal);
+}
+
+export function loadYahooRosterBuild(bearer: string, leagueKey: string, signal: AbortSignal) {
+    return requestYahoo<YahooRosterBuild>(`${leaguePath(leagueKey)}/roster-build`, bearer, signal);
 }
 
 export function loadYahooMatchup(bearer: string, leagueKey: string, signal: AbortSignal) {

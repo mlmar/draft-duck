@@ -1,7 +1,15 @@
 import { LeagueMatchup, LeagueRosters, LeagueSeason, SwapAdvice } from '@/components/team/league-results';
+import { RosterBuildChart } from '@/components/team/roster-build-chart';
 import { Button } from '@/components/ui/button';
 import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
-import { loadYahooLeague, loadYahooMatchup, loadYahooRecommendations, loadYahooSeason, YahooApiError } from '@/lib/api';
+import {
+    loadYahooLeague,
+    loadYahooMatchup,
+    loadYahooRecommendations,
+    loadYahooRosterBuild,
+    loadYahooSeason,
+    YahooApiError
+} from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
@@ -66,6 +74,11 @@ export function LeagueWorkspace({ leagueKey, bearer, onExpired }: LeagueWorkspac
         queryKey: [...leagueQueries, 'details'],
         queryFn: ({ signal }) => loadYahooLeague(bearer, leagueKey, signal)
     });
+    const rosterBuild = useQuery({
+        queryKey: [...leagueQueries, 'roster-build'],
+        queryFn: ({ signal }) => loadYahooRosterBuild(bearer, leagueKey, signal),
+        enabled: league.isSuccess && view === 'rosters'
+    });
     const season = useQuery({
         queryKey: [...leagueQueries, 'season'],
         queryFn: ({ signal }) => loadYahooSeason(bearer, leagueKey, signal),
@@ -90,7 +103,9 @@ export function LeagueWorkspace({ leagueKey, bearer, onExpired }: LeagueWorkspac
         enabled: false
     });
 
-    const expired = [league.error, season.error, matchup.error, advice.error].some(isYahooSessionExpired);
+    const expired = [league.error, rosterBuild.error, season.error, matchup.error, advice.error].some(
+        isYahooSessionExpired
+    );
     useEffect(() => {
         if (expired) onExpired();
     }, [expired, onExpired]);
@@ -134,7 +149,30 @@ export function LeagueWorkspace({ leagueKey, bearer, onExpired }: LeagueWorkspac
                 </nav>
             </header>
 
-            {view === 'rosters' && <LeagueRosters league={league.data} />}
+            {view === 'rosters' && (
+                <LeagueRosters
+                    league={league.data}
+                    buildChart={
+                        <RosterBuildChart
+                            categories={categories}
+                            profile={profile}
+                            profileLoading={!hydrated}
+                            build={rosterBuild.data}
+                            loading={rosterBuild.isPending && !rosterBuild.isError}
+                            error={
+                                rosterBuild.isError && (
+                                    <YahooReadError
+                                        error={rosterBuild.error}
+                                        message='Couldn’t load current roster strength.'
+                                        onRetry={() => void rosterBuild.refetch()}
+                                        retrying={rosterBuild.isFetching}
+                                    />
+                                )
+                            }
+                        />
+                    }
+                />
+            )}
             {view !== 'rosters' && results.isPending && <p role='status'>Loading Yahoo results…</p>}
             {view !== 'rosters' && results.isError && (
                 <YahooReadError

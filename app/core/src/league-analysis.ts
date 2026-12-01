@@ -9,6 +9,7 @@ import type {
     YahooProduction,
     YahooRecommendation,
     YahooRecommendations,
+    YahooRosterBuild,
     YahooSeason,
     YahooSeasonRank,
     YahooTeamStats,
@@ -21,6 +22,8 @@ import type { DraftProfile } from './types.ts';
 type ShootingKey = keyof YahooProduction['shooting'];
 type ShootingVolume = NonNullable<YahooProduction['shooting'][ShootingKey]>;
 type ScoringCategory = { category: YahooCategory; weight: number; target: boolean };
+type RosterProduction = { teamKey: string; players: YahooProduction[]; partial?: boolean };
+type Percentile = { percentile: number; comparableTeams: number };
 type SwapInput = {
     view: YahooAnalysisView;
     profile: DraftProfile;
@@ -30,7 +33,7 @@ type SwapInput = {
     roster: YahooDropCandidate[];
     pickups: YahooPickupCandidate[];
     drops: YahooDropCandidate[];
-    inputsComplete?: boolean;
+    availabilityComplete?: boolean;
     isEligiblePair?: (pickup: YahooPickupCandidate, drop: YahooDropCandidate) => boolean;
 };
 type MeasuredSwap = {
@@ -76,6 +79,77 @@ export function rankSeasonCategories(categories: YahooCategory[], teams: YahooTe
     });
 }
 
+/** Convert competition ranks to percentiles using the midpoint of each tied group. */
+export function categoryRankPercentiles(ranks: YahooSeasonRank[]) {
+    const byCategory = new Map<string, Map<number, string[]>>();
+    for (const { categoryId, teamKey, rank } of ranks) {
+        const groups = byCategory.get(categoryId) ?? new Map<number, string[]>();
+        const tiedTeams = groups.get(rank) ?? [];
+        tiedTeams.push(teamKey);
+        groups.set(rank, tiedTeams);
+        byCategory.set(categoryId, groups);
+    }
+
+    const result = new Map<string, Map<string, Percentile>>();
+    for (const [categoryId, groups] of byCategory) {
+        const comparableTeams = [...groups.values()].reduce((total, teams) => total + teams.length, 0);
+        const category = new Map<string, Percentile>();
+        for (const [rank, teams] of groups) {
+            const midpoint = rank - 1 + (teams.length - 1) / 2;
+            const percentile = comparableTeams === 1 ? 50 : (1 - midpoint / (comparableTeams - 1)) * 100;
+            for (const teamKey of teams) category.set(teamKey, { percentile, comparableTeams });
+        }
+        result.set(categoryId, category);
+    }
+    return result;
+}
+
+/** Compare current roster composition using Yahoo per-game samples for every team. */
+export function analyzeYahooRosterBuild(
+    categories: YahooCategory[],
+    rosters: RosterProduction[],
+    userTeamKey: string
+): YahooRosterBuild {
+    const mapped = categories.filter(({ key }) => key !== null);
+    const teams = rosters.map(({ teamKey, players }) => ({
+        teamKey,
+        name: teamKey,
+        values: Object.fromEntries(mapped.map((category) => [category.id, rosterCategoryRate(category, players)]))
+    }));
+    const percentiles = categoryRankPercentiles(rankSeasonCategories(mapped, teams));
+    let measured = 0;
+    let complete = rosters.every(({ partial }) => !partial);
+    const strengths: YahooValues = {};
+
+    for (const { id } of mapped) {
+        const rank = percentiles.get(id)?.get(userTeamKey);
+        strengths[id] = null;
+        if (!rank || rank.comparableTeams < 2) {
+            complete = false;
+            continue;
+        }
+
+        strengths[id] = rank.percentile;
+        measured++;
+        if (rank.comparableTeams !== rosters.length) complete = false;
+    }
+
+    if (measured === 0) return { strengths, coverage: 'unavailable' };
+    return { strengths, coverage: complete ? 'complete' : 'partial' };
+}
+
+function rosterCategoryRate({ id, key }: YahooCategory, players: YahooProduction[]) {
+    if (key === 'fgPct' || key === 'ftPct') {
+        const volume = rosterShooting(players, key);
+        return volume ? volume.made / volume.attempted : null;
+    }
+
+    // Average across the roster so an open slot by itself cannot raise turnover strength.
+    const values = players.map((player) => valueFor(player.values, id));
+    if (!values.length || !values.every((value) => value !== null)) return null;
+    return mean(values);
+}
+
 /** Compare the selected manager's credited matchup line with their one scheduled opponent. */
 export function compareMatchupCategories(
     categories: YahooCategory[],
@@ -111,13 +185,13 @@ export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
         pickups,
         drops,
         roster,
-        inputsComplete = true,
+        availabilityComplete = true,
         isEligiblePair
     } = input;
     const context = view === 'season' ? season : matchup;
     if (!context || context.coverage === 'unavailable') return { recommendations: [], coverage: 'unavailable' };
 
-    const initialCoverage = inputsComplete ? context.coverage : 'partial';
+    const reasons: NonNullable<YahooRecommendations['coverageReasons']> = [];
     const targetIds = targetCategories(view, userTeamKey, season, matchup);
     const categories = context.categories.flatMap((category): ScoringCategory[] => {
         const key = category.key;
@@ -128,13 +202,31 @@ export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
         const weight = enabled ? profileWeight(profile, key) : 0;
         return [{ category, weight, target: weight > 0 && targetIds.has(category.id) }];
     });
-    if (categories.every((category) => !category.target)) {
-        return { recommendations: [], coverage: initialCoverage };
+
+    // Coverage in a punted or unsupported category cannot affect this build's advice.
+    if (
+        context.coverage === 'partial' &&
+        categories.some(
+            ({ category, weight }) =>
+                weight > 0 && context.teams.some((team) => valueFor(team.values, category.id) === null)
+        )
+    ) {
+        reasons.push('credited-results');
     }
+    function result(recommendations: YahooRecommendation[], unavailable = false): YahooRecommendations {
+        if (unavailable) return { recommendations, coverage: 'unavailable', coverageReasons: reasons };
+        if (reasons.length) return { recommendations, coverage: 'partial', coverageReasons: reasons };
+        return { recommendations, coverage: 'complete' };
+    }
+
+    if (categories.every((category) => !category.target)) {
+        return result([]);
+    }
+    if (!availabilityComplete) reasons.push('availability');
 
     // Normalize roster identity once, then compare only the candidates cleared by the Yahoo adapter.
     const team = new Map(roster.map((player) => [player.playerKey, player]));
-    const shooting = { fgPct: rosterShooting(team, 'fgPct'), ftPct: rosterShooting(team, 'ftPct') };
+    const shooting = { fgPct: rosterShooting(team.values(), 'fgPct'), ftPct: rosterShooting(team.values(), 'ftPct') };
     const available = new Map(pickups.map((pickup) => [pickup.playerKey, pickup]));
     const droppable = new Map(drops.map((drop) => [drop.playerKey, drop]));
     const measured: MeasuredSwap[] = [];
@@ -153,7 +245,7 @@ export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
             measured.push({ pickup, drop: rosterPlayer, changes });
         }
     }
-    if (!measured.length) return { recommendations: [], coverage: initialCoverage };
+    if (!measured.length) return result([]);
 
     // Compare different stat units relative to the usual movement in the same set of legal swaps.
     const scales = new Map<string, number>();
@@ -172,7 +264,8 @@ export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
         // Use a minimum scale so rounding-sized changes are not amplified in small player pools.
         scales.set(category.id, Math.max(Math.sqrt(mean(squares)), 10 * materialThreshold(category)));
     }
-    if (!hasMeasuredTarget) return { recommendations: [], coverage: 'unavailable' };
+    if (missingInputs) reasons.push('player-stats');
+    if (!hasMeasuredTarget) return result([], true);
 
     const recommendations = measured
         .flatMap((swap) => {
@@ -188,8 +281,7 @@ export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
         .slice(0, RECOMMENDATION_LIMIT)
         .map(({ recommendation }) => recommendation);
 
-    const coverage = missingInputs ? 'partial' : initialCoverage;
-    return { recommendations, coverage };
+    return result(recommendations);
 }
 
 /** The season cutoff uses all league teams, so missing opponents cannot create a false weakness. */
@@ -216,10 +308,10 @@ function validVolume(volume: ShootingVolume | undefined): volume is ShootingVolu
 }
 
 /** Aggregate known makes and attempts over the full roster, including players ineligible to drop. */
-function rosterShooting(roster: Map<string, YahooDropCandidate>, key: ShootingKey): ShootingVolume | null {
+function rosterShooting(roster: Iterable<YahooProduction>, key: ShootingKey): ShootingVolume | null {
     let made = 0;
     let attempted = 0;
-    for (const player of roster.values()) {
+    for (const player of roster) {
         const volume = player.shooting[key];
         if (!validVolume(volume)) return null;
 
