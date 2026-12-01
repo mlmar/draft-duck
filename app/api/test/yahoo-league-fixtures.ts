@@ -84,6 +84,8 @@ export type YahooFixtureOptions = {
     reportedSeason?: string;
     malformedMatchup?: 'wrong-team' | 'duplicate-team' | 'wrong-week';
     paginated?: boolean;
+    indexedRoster?: boolean;
+    indexedScoreboard?: boolean;
 };
 
 export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = {}) {
@@ -100,6 +102,13 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
         [{ team_key: teamKey }, { name }],
         ...subresources
     ];
+    const roster = (entries: unknown[]) => {
+        const players = items('player', entries);
+        if (options.indexedRoster) return { 0: { players }, coverage_type: 'date', is_editable: '1' };
+
+        return [{ is_editable: '1' }, { players }];
+    };
+
     const leagueKey = path.match(/(\d+\.l\.\d+)/)?.[1] ?? leagueKeys[0]!;
     const ownedTeamKey = `${leagueKey}.t.1`;
     const opponentKey = `${leagueKey}.t.2`;
@@ -152,8 +161,8 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
         fantasyContent = { league: league(leagueKey, { settings: [settings] }) };
     } else if (path.endsWith('/teams/roster')) {
         const teams = items('team', [
-            team(ownedTeamKey, yourTeam, { roster: [{ is_editable: '1' }, { players: items('player', ownPlayers) }] }),
-            team(opponentKey, opponent, { roster: [{ is_editable: '1' }, { players: items('player', otherPlayers) }] })
+            team(ownedTeamKey, yourTeam, { roster: roster(ownPlayers) }),
+            team(opponentKey, opponent, { roster: roster(otherPlayers) })
         ]);
         fantasyContent = { league: league(leagueKey, { teams }) };
     } else if (path.endsWith('/teams/stats')) {
@@ -186,13 +195,13 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
             week: options.malformedMatchup === 'wrong-week' ? '7' : '6',
             week_start: '2026-11-23',
             week_end: '2026-11-29',
-            teams
+            ...(options.indexedScoreboard ? { 0: { teams } } : { teams })
         };
-        const scoreboard = { week: '6', matchups: items('matchup', options.absentMatchup ? [] : [matchup]) };
+        const matchups = items('matchup', options.absentMatchup ? [] : [matchup]);
+        const scoreboard = options.indexedScoreboard ? { week: '6', 0: { matchups } } : { week: '6', matchups };
         fantasyContent = { league: league(leagueKey, { scoreboard }) };
     } else if (path.endsWith('/roster/players/stats')) {
-        const roster = [{ is_editable: '1' }, { players: items('player', ownPlayers) }];
-        fantasyContent = { team: team(ownedTeamKey, yourTeam, { roster }) };
+        fantasyContent = { team: team(ownedTeamKey, yourTeam, { roster: roster(ownPlayers) }) };
     } else if (path.endsWith('/stat_categories')) {
         fantasyContent = { game: [[{ code: 'nba' }, { game_key: '461' }], { stat_categories: { stats: gameStats } }] };
     } else if (path.includes('/players;status=')) {
