@@ -4,7 +4,18 @@ Draft Duck is a CSV-backed fantasy basketball category draft helper. The onboard
 
 ## Run locally
 
-Node.js 22 or newer is required. Install with `npm ci`, copy `.env.example` to `.env`, then run `npm run dev:api` and `npm run dev:client` in separate terminals. The client defaults to `http://localhost:3000` and the API to `http://localhost:3300`. Run `npm test` for the workspace tests.
+With Docker Compose, run these commands from the repo root. Stop any dev servers already using ports `3000` or `3300` first.
+
+```sh
+docker compose build
+docker compose up
+```
+
+Open the client at `http://localhost:3000`. The API runs at `http://localhost:3300`. Both services log to this terminal and stop with `Ctrl+C`. Client and API source edits reload automatically. Run `docker compose build` again after changing dependencies or build-time configuration. Restart the API after changing CSV data.
+
+The default stack runs without `.env`. For live Yahoo sign-in, follow the [optional local HTTPS setup](docs/deploy.md#local-yahoo-https-with-docker).
+
+For native development, use Node.js 22 or newer. Run `npm ci`, copy `.env.example` to `.env` if needed, then run `npm run dev:api` and `npm run dev:client` in separate terminals. Run `npm test` for the workspace tests.
 
 ## Current ranking and research
 

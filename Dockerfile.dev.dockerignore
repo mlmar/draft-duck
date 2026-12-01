@@ -1,0 +1,20 @@
+# Limit the context to the inputs used by the development image.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!app/
+!app/**
+**/node_modules
+**/.env
+**/.env.*
+**/gha-creds-*.json
+**/dist
+**/.output
+**/.nitro
+**/.tanstack
+**/.vinxi
+**/.astro
+**/coverage
+**/*.log
+**/.DS_Store
