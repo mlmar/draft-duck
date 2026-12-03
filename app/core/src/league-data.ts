@@ -113,4 +113,11 @@ export type YahooRecommendations = {
     recommendations: YahooRecommendation[];
     coverage: YahooCoverage;
     coverageReasons?: ('credited-results' | 'availability' | 'player-stats')[];
+    emptyReason?:
+        | 'no-weighted-categories'
+        | 'no-targets'
+        | 'no-drops'
+        | 'no-pickups'
+        | 'no-compatible-pairs'
+        | 'no-positive-swaps';
 };

@@ -240,6 +240,7 @@ describe('Yahoo swap recommendations', () => {
         });
 
         expect(protectingAssists.recommendations).toEqual([]);
+        expect(protectingAssists.emptyReason).toBe('no-positive-swaps');
         expect(puntingAssists.recommendations[0]?.pickup).toBe(candidate);
         expect(puntingAssists.recommendations[0]?.tradeoffs).toEqual([
             { categoryId: '15', label: 'AST', before: 6, after: 2, delta: -4 }
@@ -329,11 +330,41 @@ describe('Yahoo swap recommendations', () => {
         expect(recommendYahooSwaps({ ...input, view: 'season', season: { ...missing, coverage: 'partial' } })).toEqual({
             recommendations: [],
             coverage: 'partial',
-            coverageReasons: ['credited-results']
+            coverageReasons: ['credited-results'],
+            emptyReason: 'no-targets'
         });
         expect(recommendYahooSwaps({ ...input, view: 'matchup', matchup: tiedMatchup })).toEqual({
             recommendations: [],
-            coverage: 'complete'
+            coverage: 'complete',
+            emptyReason: 'no-targets'
         });
+    });
+
+    it('reports whether the build or either side of an eligible swap is missing', () => {
+        const current = drop('current', { '12': 10 });
+        const candidate = pickup('available', { '12': 20 });
+        const input = {
+            view: 'matchup' as const,
+            profile,
+            userTeamKey: 'you',
+            roster: [current],
+            drops: [current],
+            pickups: [candidate],
+            matchup: matchup([points], [team('you', { '12': 10 }), team('opponent', { '12': 20 })])
+        };
+
+        const unsupported = recommendYahooSwaps({ ...input, profile: { ...profile, enabledCats: ['ast'] } });
+        const noDrops = recommendYahooSwaps({ ...input, drops: [] });
+        const noPickups = recommendYahooSwaps({ ...input, pickups: [pickup(current.playerKey, current.values)] });
+        const incompatible = recommendYahooSwaps({ ...input, isEligiblePair: () => false });
+
+        expect(unsupported.emptyReason).toBe('no-weighted-categories');
+        expect(noDrops.emptyReason).toBe('no-drops');
+        expect(noPickups.emptyReason).toBe('no-pickups');
+        expect(incompatible.emptyReason).toBe('no-compatible-pairs');
+
+        const workable = recommendYahooSwaps(input);
+        expect(workable.recommendations[0]?.pickup).toBe(candidate);
+        expect(workable.emptyReason).toBeUndefined();
     });
 });

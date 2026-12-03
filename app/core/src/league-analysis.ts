@@ -24,18 +24,24 @@ type ShootingVolume = NonNullable<YahooProduction['shooting'][ShootingKey]>;
 type ScoringCategory = { category: YahooCategory; weight: number; target: boolean };
 type RosterProduction = { teamKey: string; players: YahooProduction[]; partial?: boolean };
 type Percentile = { percentile: number; comparableTeams: number };
-type SwapInput = {
+type SwapContext = {
     view: YahooAnalysisView;
     profile: DraftProfile;
     userTeamKey: string;
     season?: YahooSeason;
     matchup?: YahooMatchup;
+};
+type SwapCandidates = {
     roster: YahooDropCandidate[];
     pickups: YahooPickupCandidate[];
     drops: YahooDropCandidate[];
     availabilityComplete?: boolean;
     isEligiblePair?: (pickup: YahooPickupCandidate, drop: YahooDropCandidate) => boolean;
 };
+type SwapInput = SwapContext & SwapCandidates;
+type CoverageReasons = NonNullable<YahooRecommendations['coverageReasons']>;
+type PreparedSwapAdvice =
+    { result: YahooRecommendations } | { recommend: (candidates: SwapCandidates) => YahooRecommendations };
 type MeasuredSwap = {
     pickup: YahooPickupCandidate;
     drop: YahooDropCandidate;
@@ -174,24 +180,33 @@ export function compareMatchupCategories(
     });
 }
 
-/** Rank legal swaps by weighted movement in current weaknesses, accounting for losses across the build. */
-export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
-    const {
-        view,
-        profile,
-        userTeamKey,
-        season,
-        matchup,
-        pickups,
-        drops,
-        roster,
-        availabilityComplete = true,
-        isEligiblePair
-    } = input;
-    const context = view === 'season' ? season : matchup;
-    if (!context || context.coverage === 'unavailable') return { recommendations: [], coverage: 'unavailable' };
+function adviceResult(
+    recommendations: YahooRecommendation[],
+    reasons: CoverageReasons,
+    emptyReason?: YahooRecommendations['emptyReason']
+): YahooRecommendations {
+    return {
+        recommendations,
+        coverage: reasons.length ? 'partial' : 'complete',
+        ...(reasons.length > 0 && { coverageReasons: reasons }),
+        ...(emptyReason && { emptyReason })
+    };
+}
 
-    const reasons: NonNullable<YahooRecommendations['coverageReasons']> = [];
+/** Resolve the build's targets before requiring any player or availability data. */
+export function prepareYahooSwapAdvice({
+    view,
+    profile,
+    userTeamKey,
+    season,
+    matchup
+}: SwapContext): PreparedSwapAdvice {
+    const context = view === 'season' ? season : matchup;
+    if (!context || context.coverage === 'unavailable') {
+        return { result: { recommendations: [], coverage: 'unavailable' } };
+    }
+
+    const reasons: CoverageReasons = [];
     const targetIds = targetCategories(view, userTeamKey, season, matchup);
     const categories = context.categories.flatMap((category): ScoringCategory[] => {
         const key = category.key;
@@ -213,26 +228,45 @@ export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
     ) {
         reasons.push('credited-results');
     }
-    function result(recommendations: YahooRecommendation[], unavailable = false): YahooRecommendations {
-        if (unavailable) return { recommendations, coverage: 'unavailable', coverageReasons: reasons };
-        if (reasons.length) return { recommendations, coverage: 'partial', coverageReasons: reasons };
-        return { recommendations, coverage: 'complete' };
+
+    if (categories.every(({ weight }) => weight <= 0)) {
+        return { result: adviceResult([], reasons, 'no-weighted-categories') };
+    }
+    if (categories.every(({ target }) => !target)) {
+        return { result: adviceResult([], reasons, 'no-targets') };
     }
 
-    if (categories.every((category) => !category.target)) {
-        return result([]);
-    }
+    return { recommend: (candidates) => evaluateYahooSwaps(candidates, categories, reasons) };
+}
+
+export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
+    const advice = prepareYahooSwapAdvice(input);
+    if ('result' in advice) return advice.result;
+    return advice.recommend(input);
+}
+
+/** Rank legal swaps by weighted movement in current weaknesses, accounting for losses across the build. */
+function evaluateYahooSwaps(
+    { pickups, drops, roster, availabilityComplete = true, isEligiblePair }: SwapCandidates,
+    categories: ScoringCategory[],
+    contextReasons: CoverageReasons
+): YahooRecommendations {
+    const reasons = [...contextReasons];
     if (!availabilityComplete) reasons.push('availability');
 
     // Normalize roster identity once, then compare only the candidates cleared by the Yahoo adapter.
     const team = new Map(roster.map((player) => [player.playerKey, player]));
+    const droppable = new Map(drops.filter((drop) => team.has(drop.playerKey)).map((drop) => [drop.playerKey, drop]));
+    if (!droppable.size) return adviceResult([], reasons, 'no-drops');
+
+    const available = new Map(
+        pickups.filter((pickup) => !team.has(pickup.playerKey)).map((pickup) => [pickup.playerKey, pickup])
+    );
+    if (!available.size) return adviceResult([], reasons, 'no-pickups');
+
     const shooting = { fgPct: rosterShooting(team.values(), 'fgPct'), ftPct: rosterShooting(team.values(), 'ftPct') };
-    const available = new Map(pickups.map((pickup) => [pickup.playerKey, pickup]));
-    const droppable = new Map(drops.map((drop) => [drop.playerKey, drop]));
     const measured: MeasuredSwap[] = [];
     for (const pickup of available.values()) {
-        if (team.has(pickup.playerKey)) continue;
-
         for (const drop of droppable.values()) {
             const rosterPlayer = team.get(drop.playerKey);
             if (!rosterPlayer || (isEligiblePair && !isEligiblePair(pickup, drop))) continue;
@@ -245,7 +279,7 @@ export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
             measured.push({ pickup, drop: rosterPlayer, changes });
         }
     }
-    if (!measured.length) return result([]);
+    if (!measured.length) return adviceResult([], reasons, 'no-compatible-pairs');
 
     // Compare different stat units relative to the usual movement in the same set of legal swaps.
     const scales = new Map<string, number>();
@@ -265,7 +299,7 @@ export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
         scales.set(category.id, Math.max(Math.sqrt(mean(squares)), 10 * materialThreshold(category)));
     }
     if (missingInputs) reasons.push('player-stats');
-    if (!hasMeasuredTarget) return result([], true);
+    if (!hasMeasuredTarget) return { recommendations: [], coverage: 'unavailable', coverageReasons: reasons };
 
     const recommendations = measured
         .flatMap((swap) => {
@@ -281,7 +315,8 @@ export function recommendYahooSwaps(input: SwapInput): YahooRecommendations {
         .slice(0, RECOMMENDATION_LIMIT)
         .map(({ recommendation }) => recommendation);
 
-    return result(recommendations);
+    if (!recommendations.length) return adviceResult([], reasons, 'no-positive-swaps');
+    return adviceResult(recommendations, reasons);
 }
 
 /** The season cutoff uses all league teams, so missing opponents cannot create a false weakness. */

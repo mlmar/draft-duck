@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { categoryRankPercentiles } from '@draft-duck/core';
 import type {
+    YahooAnalysisView,
     YahooCategory,
     YahooCategoryChange,
     YahooLeague,
@@ -366,9 +367,31 @@ const ADVICE_COVERAGE_COPY = {
     'player-stats': 'Some eligible swaps couldn’t be fully evaluated with the Yahoo player stats returned.'
 } as const;
 
+function emptyAdviceMessage(view: YahooAnalysisView, reason: YahooRecommendations['emptyReason']) {
+    switch (reason) {
+        case 'no-weighted-categories':
+            return 'Your saved build gives no weight to this league’s supported scoring categories.';
+        case 'no-targets':
+            if (view === 'matchup')
+                return 'There are no trailing categories with Yahoo scores that your build weights.';
+            return 'None of your weighted categories with Yahoo ranks are in the bottom half of the league.';
+        case 'no-drops':
+            return 'Yahoo data shows no players on your roster eligible to drop and evaluate.';
+        case 'no-pickups':
+            return 'Yahoo returned no free agents or waiver players to evaluate.';
+        case 'no-compatible-pairs':
+            return 'None of the available players fit a slot Draft Duck could evaluate for a drop.';
+        case 'no-positive-swaps':
+            return 'None of the eligible swaps improved your build after accounting for category tradeoffs.';
+        default:
+            return 'No swap suggestions are available for this view.';
+    }
+}
+
 /** Advice is an estimate based on the saved build and the selected category view. */
 export function SwapAdvice({
     categories,
+    view,
     hasProfile,
     result,
     error,
@@ -376,6 +399,7 @@ export function SwapAdvice({
     onRequest
 }: {
     categories: YahooCategory[];
+    view: YahooAnalysisView;
     hasProfile: boolean;
     result: YahooRecommendations | undefined;
     error: ReactNode;
@@ -424,9 +448,7 @@ export function SwapAdvice({
                     Some swaps couldn’t be fully evaluated with the Yahoo data returned.
                 </p>
             )}
-            {noMatches && (
-                <p role='status'>No roster-compatible swaps improve a target category with the current Yahoo data.</p>
-            )}
+            {noMatches && <p role='status'>{emptyAdviceMessage(view, result.emptyReason)}</p>}
             {!!result?.recommendations.length && (
                 <>
                     <p className='mt-0 text-sm text-muted-foreground'>
