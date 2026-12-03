@@ -1,8 +1,8 @@
 import {
     compareMatchupCategories,
     draftProfileSchema,
-    rankSeasonCategories,
-    recommendYahooSwaps
+    prepareYahooSwapAdvice,
+    rankSeasonCategories
 } from '@draft-duck/core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -107,7 +107,7 @@ export async function registerYahooLeagueRoutes(app: FastifyInstance, { service,
                 const userTeamKey = league.userTeamKey;
                 if (league.finished) return { recommendations: [], coverage: 'unavailable' };
 
-                // Check credited coverage before scanning availability. Without a target comparison there is no advice.
+                // Resolve targets from credited results before reading player stats or scanning availability.
                 let season;
                 let matchup;
                 if (view === 'season') {
@@ -121,23 +121,9 @@ export async function registerYahooLeagueRoutes(app: FastifyInstance, { service,
                     };
                 }
 
-                if (season?.coverage === 'unavailable' || matchup?.coverage === 'unavailable') {
-                    return { recommendations: [], coverage: 'unavailable' };
-                }
-
-                const { roster, pickups, drops, availabilityComplete, isEligiblePair } = await yahoo.swaps(league);
-                return recommendYahooSwaps({
-                    view,
-                    profile,
-                    userTeamKey,
-                    season,
-                    matchup,
-                    roster,
-                    pickups,
-                    drops,
-                    availabilityComplete,
-                    isEligiblePair
-                });
+                const advice = prepareYahooSwapAdvice({ view, profile, userTeamKey, season, matchup });
+                if ('result' in advice) return advice.result;
+                return advice.recommend(await yahoo.swaps(league));
             });
         },
         { prefix: '/yahoo' }

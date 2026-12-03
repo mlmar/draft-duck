@@ -5,6 +5,7 @@ export {
     analyzeYahooRosterBuild,
     categoryRankPercentiles,
     compareMatchupCategories,
+    prepareYahooSwapAdvice,
     rankSeasonCategories,
     recommendYahooSwaps
 } from './league-analysis.ts';

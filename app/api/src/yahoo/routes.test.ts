@@ -386,6 +386,7 @@ test('reports missing eligible stats and conflicting availability separately', a
         assert.equal(result.coverage, 'partial');
         assert.deepEqual(result.coverageReasons, [reason]);
         assert.equal(result.recommendations.length > 0, reason === 'player-stats');
+        if (reason === 'availability') assert.equal(result.emptyReason, 'no-pickups');
     }
 });
 
@@ -442,4 +443,30 @@ test('requires a valid profile and skips availability reads without credited dat
     assert.equal(oversized.statusCode, 413);
     assert.deepEqual(missing.json(), { recommendations: [], coverage: 'unavailable' });
     assert.ok(requests.every((path) => !path.includes('/players')));
+});
+
+test('returns a build or target explanation before any player reads', async (t) => {
+    const { app, headers, requests } = await fixture(t, {
+        respond(path) {
+            if (path.includes('/players')) return Response.json({}, { status: 429 });
+        }
+    });
+
+    for (const { enabledCats, emptyReason } of [
+        { enabledCats: ['ast'], emptyReason: 'no-weighted-categories' },
+        { enabledCats: ['fgPct'], emptyReason: 'no-targets' }
+    ]) {
+        const response = await app.inject({
+            method: 'POST',
+            url: leaguePath + '/recommendations',
+            headers,
+            payload: { view: 'matchup', profile: { ...profile, enabledCats } }
+        });
+
+        assert.equal(response.statusCode, 200, response.body);
+        assert.deepEqual(response.json(), { recommendations: [], coverage: 'complete', emptyReason });
+    }
+
+    assert.ok(requests.some((path) => path.endsWith('/scoreboard')));
+    assert.ok(requests.every((path) => !path.includes('/players') && !path.endsWith('/stat_categories')));
 });

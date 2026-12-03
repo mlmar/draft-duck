@@ -189,6 +189,7 @@ export function LeagueWorkspace({ leagueKey, bearer, onExpired }: LeagueWorkspac
             {canOfferAdvice && hydrated && (
                 <SwapAdvice
                     categories={categories}
+                    view={analysisView}
                     hasProfile={profile !== null}
                     result={advice.isSuccess ? advice.data : undefined}
                     error={
