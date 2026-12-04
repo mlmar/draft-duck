@@ -1,4 +1,5 @@
 import { EntryCtas } from '@/components/entry-ctas';
+import { LinkButton } from '@/components/link-button';
 import { PageShell } from '@/components/page-shell';
 import { seoMeta } from '@/lib/seo';
 import { createFileRoute } from '@tanstack/react-router';
@@ -7,9 +8,9 @@ export const Route = createFileRoute('/about')({
     component: AboutPage,
     head: () =>
         seoMeta({
-            title: 'About Draft Duck | Fantasy Basketball Category Rankings',
+            title: 'About Draft Duck | Yahoo Fantasy Basketball Roster Analysis',
             description:
-                'Draft Duck helps fantasy basketball managers shape a category build and rank players for their league. Your saved profile stays on your device.',
+                'Draft Duck helps fantasy basketball managers set category priorities and see how their Yahoo roster fits their build.',
             path: '/about'
         })
 });
@@ -17,24 +18,19 @@ export const Route = createFileRoute('/about')({
 function AboutPage() {
     return (
         <PageShell>
-            <h1>A quiz that ranks a board</h1>
+            <h1 className='mb-3'>About Draft Duck</h1>
             <p>
-                Answer a few questions about how you want to play. We rank this year's players for that profile. Nothing
-                to sign up for. Answers stay on this device.
+                Draft Duck helps you choose the categories you want to compete in, see how your Yahoo Fantasy Basketball
+                roster fits those priorities, and compare possible roster changes.
             </p>
-            <p className='mb-0'>The quiz sets the weights. The table is the result.</p>
-            <p className='text-sm text-muted-foreground'>
-                Player statistics are sourced from{' '}
-                <a
-                    href='https://www.basketball-reference.com/'
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    className='text-foreground underline underline-offset-4 hover:text-brand'
-                >
-                    Basketball-Reference
-                </a>
-                .
+            <p className='mb-5'>
+                Your build stays in this browser. You can connect Yahoo when you’re ready to see your roster.
             </p>
+            <div className='mb-6'>
+                <LinkButton to='/how-it-works' variant='outline'>
+                    How it works
+                </LinkButton>
+            </div>
             <EntryCtas />
         </PageShell>
     );

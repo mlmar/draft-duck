@@ -108,6 +108,7 @@ const waiver = player(31, 'Fixture Waiver Player', stats(400, 10, '.650', '65/10
 export type YahooFixtureOptions = {
     empty?: boolean;
     previousSeasons?: boolean;
+    singleCurrentLeague?: boolean;
     currentGameKey?: string;
     format?: string;
     moreCategories?: boolean;
@@ -133,7 +134,8 @@ export type YahooFixtureOptions = {
 };
 
 export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = {}) {
-    const ownedLeagueKeys = options.previousSeasons ? [...leagueKeys, ...previousLeagueKeys] : leagueKeys;
+    const currentLeagueKeys = options.singleCurrentLeague ? leagueKeys.slice(0, 1) : leagueKeys;
+    const ownedLeagueKeys = options.previousSeasons ? [...currentLeagueKeys, ...previousLeagueKeys] : currentLeagueKeys;
     const currentGameKey = options.currentGameKey ?? '461';
     const league = (leagueKey: string, ...subresources: object[]) => [
         [
@@ -141,7 +143,7 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
             {
                 name:
                     ['Stub NBA League', 'Second Stub League', 'Last Season League', 'Older Season League'][
-                        ownedLeagueKeys.indexOf(leagueKey)
+                        [...leagueKeys, ...previousLeagueKeys].indexOf(leagueKey)
                     ] ?? 'Stub League'
             },
             { num_teams: options.additionalPair ? 4 : 2 },

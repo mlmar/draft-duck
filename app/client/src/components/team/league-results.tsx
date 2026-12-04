@@ -159,12 +159,14 @@ export function LeagueSeason({
     season,
     league,
     loading,
-    error
+    error,
+    beforeTable
 }: {
     season?: YahooSeason;
     league: YahooLeague;
     loading: boolean;
     error?: ReactNode;
+    beforeTable?: ReactNode;
 }) {
     const { userTeamKey } = league;
     const ranked = withLeagueTeams(league, season?.coverage === 'unavailable' ? undefined : season);
@@ -203,6 +205,7 @@ export function LeagueSeason({
                     Season category ranks
                 </h3>
                 <LeagueStatus>{notice}</LeagueStatus>
+                {beforeTable}
                 <Table
                     aria-busy={loading}
                     containerLabel='Your season category ranks'
@@ -504,12 +507,14 @@ export function LeagueMatchup({
     matchup,
     league,
     loading,
-    error
+    error,
+    beforeTable
 }: {
     matchup?: YahooMatchup;
     league: YahooLeague;
     loading: boolean;
     error?: ReactNode;
+    beforeTable?: ReactNode;
 }) {
     const { userTeamKey } = league;
     const yourTeam = matchup?.teams.find((team) => team.teamKey === userTeamKey);
@@ -581,6 +586,7 @@ export function LeagueMatchup({
                 {loading && <StatPlaceholder className='self-center w-32' />}
             </div>
             <LeagueStatus>{notice}</LeagueStatus>
+            {beforeTable}
             <Table
                 aria-busy={loading}
                 containerLabel='Yahoo current matchup results'
@@ -682,7 +688,10 @@ export function SwapAdvice({
     const coverageReasons = result?.coverageReasons ?? [];
 
     return (
-        <section aria-labelledby='advice-title' className='min-w-0 border-t border-border pt-5'>
+        <section
+            aria-labelledby='advice-title'
+            className='my-3 min-w-0 rounded-lg border border-border bg-card px-3 py-2.5'
+        >
             <h3 id='advice-title' className='mt-0 mb-2 text-lg font-semibold'>
                 Add/drop advice
             </h3>

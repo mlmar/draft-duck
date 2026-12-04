@@ -8,29 +8,44 @@ import {
     yahooQueryLifetime
 } from '@/components/team/league-workspace';
 import { Button } from '@/components/ui/button';
-import { deleteYahooSession, exchangeYahooTicket, loadYahooLeagues, YahooApiError, yahooStartUrl } from '@/lib/api';
+import {
+    useYahooConnect,
+    YAHOO_CLAIM_KEY,
+    YAHOO_SESSION_KEY,
+    YAHOO_UNAVAILABLE_MESSAGE
+} from '@/hooks/use-yahoo-connect';
+import { deleteYahooSession, exchangeYahooTicket, loadYahooLeagues, YahooApiError } from '@/lib/api';
 import type { DraftProfile, YahooLeagueOption } from '@draft-duck/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
+import { Ellipsis } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const CLAIM_KEY = 'dd.yahooClaim';
-const SESSION_KEY = 'dd.yahooSession';
+const LEAGUE_KEY = 'dd.yahooLeague';
 const EXPIRED_MESSAGE = 'Your Yahoo session expired. Connect again to load your leagues.';
 const HANDOFF_MESSAGE = 'This Yahoo connection has expired or started in another tab. Connect again to continue.';
-const UNAVAILABLE_MESSAGE = 'Yahoo connection is unavailable. Try again in a moment.';
 
-function base64url(bytes: Uint8Array) {
-    return btoa(String.fromCharCode(...bytes))
-        .replaceAll('+', '-')
-        .replaceAll('/', '_')
-        .replace(/=+$/, '');
+function rememberLeague(key: string | null) {
+    try {
+        if (key) sessionStorage.setItem(LEAGUE_KEY, key);
+        else sessionStorage.removeItem(LEAGUE_KEY);
+    } catch {
+        // A blocked preference must not prevent the league from opening.
+    }
+}
+
+function rememberedLeague() {
+    try {
+        return sessionStorage.getItem(LEAGUE_KEY);
+    } catch {
+        return null;
+    }
 }
 
 function returnMessage(error: string | null) {
     if (error === 'denied') return 'Yahoo access was declined. You can connect again when you’re ready.';
     if (error === 'expired') return HANDOFF_MESSAGE;
-    return UNAVAILABLE_MESSAGE;
+    return YAHOO_UNAVAILABLE_MESSAGE;
 }
 
 function LeaguePicker({
@@ -111,18 +126,36 @@ function LeaguePicker({
     );
 }
 
+function YahooAttribution() {
+    return (
+        <a
+            href='https://basketball.fantasysports.yahoo.com/'
+            className='flex w-fit min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground'
+            rel='noreferrer'
+        >
+            <span className='rounded bg-foreground px-2 py-1.5'>
+                <img src={yahooFantasyWordmark} alt='' width='227' height='32' className='block h-4 w-auto' />
+            </span>
+            Fantasy data provided by Yahoo Fantasy
+        </a>
+    );
+}
+
 /** Restore the tab's Yahoo session, then hand the selected league to its workspace. */
 export function YahooConnection({ profile }: { profile: DraftProfile }) {
     const router = useRouter();
     const queryClient = useQueryClient();
     const started = useRef(false);
+    const triedInitialSelection = useRef(false);
+    const focusSelectedLeague = useRef(false);
     const [bearer, setBearer] = useState<string | null>(null);
     const [checking, setChecking] = useState(true);
-    const [connecting, setConnecting] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
     const [notice, setNotice] = useState('');
     const [selectedLeague, setSelectedLeague] = useState('');
-    // Keep navigation in the connection so a league switch resets only league data.
+    const [pickerOpen, setPickerOpen] = useState(false);
+    const { connect, connecting, error: connectionError } = useYahooConnect();
+    // A league switch resets league data and scenarios. The active view remains selected.
     const [selection, setSelection] = useState(DEFAULT_WORKSPACE_SELECTION);
 
     const leagues = useQuery({
@@ -137,14 +170,18 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
     const clearSession = useCallback(
         (message: string) => {
             try {
-                sessionStorage.removeItem(SESSION_KEY);
-                sessionStorage.removeItem(CLAIM_KEY);
+                sessionStorage.removeItem(YAHOO_SESSION_KEY);
+                sessionStorage.removeItem(YAHOO_CLAIM_KEY);
             } catch {
                 // Clear the in-memory workspace even if the browser blocks storage access.
             }
 
+            rememberLeague(null);
+            triedInitialSelection.current = false;
+            focusSelectedLeague.current = false;
             setBearer(null);
             setSelectedLeague('');
+            setPickerOpen(false);
             setSelection(DEFAULT_WORKSPACE_SELECTION);
             setNotice(message);
             queryClient.removeQueries({ queryKey: YAHOO_QUERIES });
@@ -169,9 +206,9 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
             }
 
             try {
-                setBearer(sessionStorage.getItem(SESSION_KEY));
-                const claim = sessionStorage.getItem(CLAIM_KEY);
-                sessionStorage.removeItem(CLAIM_KEY);
+                setBearer(sessionStorage.getItem(YAHOO_SESSION_KEY));
+                const claim = sessionStorage.getItem(YAHOO_CLAIM_KEY);
+                sessionStorage.removeItem(YAHOO_CLAIM_KEY);
                 if (!fromYahoo) return;
 
                 if (error) {
@@ -184,12 +221,15 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                 }
 
                 const result = await exchangeYahooTicket(ticket, claim);
-                sessionStorage.setItem(SESSION_KEY, result.bearer);
+                sessionStorage.setItem(YAHOO_SESSION_KEY, result.bearer);
+                rememberLeague(null);
                 queryClient.removeQueries({ queryKey: YAHOO_QUERIES });
                 setBearer(result.bearer);
             } catch (failure) {
                 setNotice(
-                    failure instanceof YahooApiError && failure.status === 401 ? HANDOFF_MESSAGE : UNAVAILABLE_MESSAGE
+                    failure instanceof YahooApiError && failure.status === 401
+                        ? HANDOFF_MESSAGE
+                        : YAHOO_UNAVAILABLE_MESSAGE
                 );
             } finally {
                 setChecking(false);
@@ -204,32 +244,55 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
     }, [expireSession, sessionExpired]);
 
     useEffect(() => {
-        // Returning from Yahoo with Back may restore the page from the browser's cache.
-        function resetConnectButton(event: PageTransitionEvent) {
-            if (!event.persisted) return;
+        if (triedInitialSelection.current || !bearer || checking || !leagues.data || sessionExpired) return;
+        triedInitialSelection.current = true;
 
-            sessionStorage.removeItem(CLAIM_KEY);
-            setConnecting(false);
+        const remembered = rememberedLeague();
+        if (remembered && leagues.data.some(({ leagueKey }) => leagueKey === remembered)) {
+            setSelectedLeague(remembered);
+            return;
         }
 
-        window.addEventListener('pageshow', resetConnectButton);
-        return () => window.removeEventListener('pageshow', resetConnectButton);
-    }, []);
-
-    async function connect() {
-        setNotice('');
-        setConnecting(true);
-
-        try {
-            const claim = base64url(crypto.getRandomValues(new Uint8Array(32)));
-            const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(claim));
-            sessionStorage.setItem(CLAIM_KEY, claim);
-            window.location.assign(yahooStartUrl(base64url(new Uint8Array(digest))));
-        } catch {
-            setConnecting(false);
-            setNotice(UNAVAILABLE_MESSAGE);
+        if (remembered) rememberLeague(null);
+        const [current, anotherCurrent] = leagues.data.filter(({ isCurrentSeason }) => isCurrentSeason === true);
+        if (current && !anotherCurrent && leagues.data.every(({ isCurrentSeason }) => isCurrentSeason !== undefined)) {
+            setSelectedLeague(current.leagueKey);
         }
+    }, [bearer, checking, leagues.data, sessionExpired]);
+
+    useEffect(() => {
+        if (!activeLeague || !focusSelectedLeague.current) return;
+
+        focusSelectedLeague.current = false;
+        document.getElementById('league-name')?.focus();
+    }, [activeLeague]);
+
+    function selectLeague(key: string) {
+        if (key === selectedLeague) {
+            setPickerOpen(false);
+            document.getElementById('switch-league')?.focus();
+            return;
+        }
+
+        triedInitialSelection.current = true;
+        focusSelectedLeague.current = true;
+        setSelectedLeague(key);
+        setPickerOpen(false);
     }
+
+    const onLeagueLoaded = useCallback(
+        (key: string) => {
+            if (key === selectedLeague) rememberLeague(key);
+        },
+        [selectedLeague]
+    );
+
+    const onLeagueUnavailable = useCallback(
+        (key: string) => {
+            if (key === selectedLeague && rememberedLeague() === key) rememberLeague(null);
+        },
+        [selectedLeague]
+    );
 
     async function signOut() {
         if (!bearer) return;
@@ -246,89 +309,30 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
         }
     }
 
-    return (
-        <>
-            <section
-                aria-labelledby='yahoo-connection-title'
-                className='rounded-xl border border-border bg-card p-4 sm:p-5'
+    const message = connectionError || notice;
+    const signedIn = bearer !== null && !checking && !sessionExpired;
+    const account = signedIn && (
+        <details className='relative'>
+            <summary
+                className='flex size-11 cursor-pointer list-none items-center justify-center rounded-lg border border-border bg-card hover:bg-muted marker:hidden [&::-webkit-details-marker]:hidden'
+                aria-label='Yahoo account'
             >
-                <div className='flex flex-col items-start gap-4 sm:flex-row sm:justify-between'>
-                    <div className='min-w-0'>
-                        <h2 id='yahoo-connection-title' className='mt-0 mb-1 text-lg font-semibold'>
-                            {bearer && !checking ? 'Your leagues' : 'Yahoo Fantasy'}
-                        </h2>
-                        {!bearer && !checking && (
-                            <p className='my-0 text-muted-foreground'>Connect your account to find your leagues.</p>
-                        )}
-                        {checking && (
-                            <p className='my-0 text-muted-foreground' role='status'>
-                                Checking Yahoo connection…
-                            </p>
-                        )}
-                        {notice && (
-                            <p className='mt-2 mb-0' role='status'>
-                                {notice}
-                            </p>
-                        )}
-                    </div>
-                    {!checking && bearer && (
-                        <Button type='button' variant='outline' disabled={signingOut} onClick={() => void signOut()}>
-                            {signingOut ? 'Signing out…' : 'Sign out'}
-                        </Button>
-                    )}
-                    {!checking && !bearer && (
-                        <Button type='button' disabled={connecting} onClick={() => void connect()}>
-                            {connecting ? 'Opening Yahoo…' : 'Sign in with Yahoo'}
-                        </Button>
-                    )}
-                </div>
+                <Ellipsis aria-hidden='true' className='size-5' />
+            </summary>
+            <div className='absolute top-full right-0 z-30 mt-1 rounded-lg border border-border bg-card p-1'>
+                <Button type='button' variant='ghost' disabled={signingOut} onClick={() => void signOut()}>
+                    {signingOut ? 'Signing out…' : 'Sign out'}
+                </Button>
+            </div>
+        </details>
+    );
+    const picker = leagues.data && (
+        <LeaguePicker leagues={leagues.data} selected={selectedLeague} onSelect={selectLeague} />
+    );
 
-                {bearer && !checking && !signingOut && !sessionExpired && (
-                    <div className='mt-4 flex flex-col gap-4'>
-                        {leagues.isPending && (
-                            <p className='my-0 text-muted-foreground' role='status'>
-                                Loading your leagues…
-                            </p>
-                        )}
-                        {leagues.isError && (
-                            <div className='flex flex-wrap items-center gap-3'>
-                                <p className='my-0' role='status'>
-                                    Couldn’t load your leagues.
-                                </p>
-                                <Button type='button' variant='outline' onClick={() => void leagues.refetch()}>
-                                    Try again
-                                </Button>
-                            </div>
-                        )}
-                        {leagues.data && (
-                            <LeaguePicker
-                                leagues={leagues.data}
-                                selected={selectedLeague}
-                                onSelect={setSelectedLeague}
-                            />
-                        )}
-                        {leagues.data && (
-                            <a
-                                href='https://basketball.fantasysports.yahoo.com/'
-                                className='flex w-fit min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground'
-                                rel='noreferrer'
-                            >
-                                <span className='rounded bg-foreground px-2 py-1.5'>
-                                    <img
-                                        src={yahooFantasyWordmark}
-                                        alt=''
-                                        width='227'
-                                        height='32'
-                                        className='block h-4 w-auto'
-                                    />
-                                </span>
-                                Fantasy data provided by Yahoo Fantasy
-                            </a>
-                        )}
-                    </div>
-                )}
-            </section>
-            {bearer && activeLeague && !checking && !signingOut && !sessionExpired && (
+    if (bearer && signedIn && activeLeague) {
+        return (
+            <>
                 <LeagueWorkspace
                     key={activeLeague.leagueKey}
                     selectedLeague={activeLeague}
@@ -337,8 +341,109 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                     selection={selection}
                     onSelectionChange={setSelection}
                     onExpired={expireSession}
+                    onLeagueLoaded={onLeagueLoaded}
+                    onLeagueUnavailable={onLeagueUnavailable}
+                    headerControls={
+                        <>
+                            <Button
+                                id='switch-league'
+                                type='button'
+                                variant='outline'
+                                aria-expanded={pickerOpen}
+                                aria-controls='switch-league-panel'
+                                onClick={() => setPickerOpen((open) => !open)}
+                            >
+                                Switch league
+                            </Button>
+                            {account}
+                        </>
+                    }
+                    leaguePicker={
+                        <div id='switch-league-panel' hidden={!pickerOpen}>
+                            {picker}
+                        </div>
+                    }
+                    notice={message}
                 />
-            )}
+                <YahooAttribution />
+            </>
+        );
+    }
+
+    let title = 'Connect Yahoo';
+    if (checking || sessionExpired) title = 'Team';
+    else if (signedIn) title = 'Choose your league';
+
+    return (
+        <>
+            <section
+                aria-labelledby='yahoo-connection-title'
+                className='grid max-w-2xl gap-4 rounded-xl border border-border bg-card p-4 sm:p-5'
+            >
+                <div className='flex items-start justify-between gap-3'>
+                    <h1 id='yahoo-connection-title' className='m-0 text-2xl font-semibold tracking-tight'>
+                        {title}
+                    </h1>
+                    {account}
+                </div>
+                {message && (
+                    <p className='m-0' role='status'>
+                        {message}
+                    </p>
+                )}
+                {(checking || sessionExpired) && (
+                    <p className='m-0 text-muted-foreground' role='status'>
+                        Checking Yahoo connection…
+                    </p>
+                )}
+                {!checking && !signedIn && !sessionExpired && (
+                    <>
+                        <p className='m-0 text-muted-foreground'>
+                            Sign in with read-only access to find your leagues and see how your roster fits your build.
+                        </p>
+                        <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+                            <Button
+                                type='button'
+                                disabled={connecting}
+                                onClick={() => {
+                                    setNotice('');
+                                    void connect();
+                                }}
+                            >
+                                {connecting ? 'Opening Yahoo…' : 'Sign in with Yahoo'}
+                            </Button>
+                            <Link
+                                to='/how-it-works'
+                                hash='yahoo-data'
+                                className='flex min-h-11 items-center text-sm text-primary underline underline-offset-4'
+                            >
+                                How we use Yahoo data
+                            </Link>
+                        </div>
+                    </>
+                )}
+                {signedIn && !signingOut && (
+                    <>
+                        {leagues.isPending && (
+                            <p className='m-0 text-muted-foreground' role='status'>
+                                Loading your leagues…
+                            </p>
+                        )}
+                        {leagues.isError && (
+                            <div className='flex flex-wrap items-center gap-3'>
+                                <p className='m-0' role='status'>
+                                    Couldn’t load your leagues.
+                                </p>
+                                <Button type='button' variant='outline' onClick={() => void leagues.refetch()}>
+                                    Try again
+                                </Button>
+                            </div>
+                        )}
+                        {picker}
+                    </>
+                )}
+            </section>
+            {signedIn && leagues.data && <YahooAttribution />}
         </>
     );
 }

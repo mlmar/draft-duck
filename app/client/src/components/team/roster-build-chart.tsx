@@ -1,3 +1,4 @@
+import { strengthLabel } from '@/components/team/roster-insights';
 import type { BuildImpact } from '@/components/team/build-impact';
 import { LeagueStatus, StatPlaceholder } from '@/components/team/league-loading';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -15,17 +16,9 @@ type RosterBuildChartProps = {
     scenario?: YahooRosterBuild;
     impact?: BuildImpact;
     loading: boolean;
-    error?: ReactNode;
 };
 
 const priorityLabels: Record<CatStance, string> = { need: 'Need', neutral: 'Neutral', punt: 'Punt', custom: 'Custom' };
-
-function strengthLabel(percentile: number | null) {
-    if (percentile === null) return 'Unavailable';
-    if (percentile >= 200 / 3) return 'Strong';
-    if (percentile <= 100 / 3) return 'Weak';
-    return 'Middle';
-}
 
 function StrengthCell({
     build,
@@ -99,8 +92,7 @@ export function RosterBuildChart({
     actual,
     scenario,
     impact,
-    loading,
-    error
+    loading
 }: RosterBuildChartProps) {
     const rows = categories.flatMap(({ id, key, label }) => {
         if (!key) return [];
@@ -112,9 +104,7 @@ export function RosterBuildChart({
     });
 
     let notice: ReactNode;
-    if (error) {
-        notice = error;
-    } else if (loading) {
+    if (loading) {
         notice = (
             <p role='status' className='m-0 text-sm'>
                 Loading roster strengths…
