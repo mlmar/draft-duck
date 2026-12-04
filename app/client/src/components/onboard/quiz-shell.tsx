@@ -10,7 +10,6 @@ type QuizShellProps = {
     onBack: () => void;
     onContinue?: () => void;
     continueLabel?: string;
-    continuing?: boolean;
     children: ReactNode;
 };
 
@@ -21,7 +20,6 @@ export function QuizShell({
     onBack,
     onContinue,
     continueLabel = 'Continue',
-    continuing = false,
     children
 }: QuizShellProps) {
     const heading = useRef<HTMLHeadingElement>(null);
@@ -86,7 +84,6 @@ export function QuizShell({
                         <Button
                             type='button'
                             onClick={onContinue}
-                            disabled={continuing}
                             className='h-auto min-h-11 w-full px-4 py-2 text-sm whitespace-normal sm:w-auto sm:text-base'
                         >
                             {continueLabel} <ArrowRight aria-hidden='true' />

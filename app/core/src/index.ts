@@ -8,7 +8,8 @@ export {
     compareMatchupCategories,
     prepareYahooSwapAdvice,
     rankSeasonCategories,
-    recommendYahooSwaps
+    recommendYahooSwaps,
+    yahooBuildWeight
 } from './league-analysis.ts';
 export { isYahooReserveSlot } from './league-data.ts';
 export type {

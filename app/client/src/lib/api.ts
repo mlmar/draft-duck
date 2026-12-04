@@ -29,7 +29,10 @@ export async function rankPlayers(profile: DraftProfile): Promise<RankedPlayer[]
 }
 
 export class YahooApiError extends Error {
-    constructor(readonly status: number) {
+    constructor(
+        readonly status: number,
+        readonly code?: string
+    ) {
         super('Yahoo request failed');
     }
 }
@@ -121,7 +124,13 @@ async function requestYahoo<T>(
     if (request) headers.set('Content-Type', 'application/json');
 
     const response = await fetch(`${API_URL}${path}`, { ...request, headers, signal, cache: 'no-store' });
-    if (!response.ok) throw new YahooApiError(response.status);
+    if (!response.ok) {
+        // The league API distinguishes failures with the same HTTP status. Other responses may have no JSON body.
+        const body: unknown = await response.json().catch(() => null);
+        const code =
+            body && typeof body === 'object' && 'code' in body && typeof body.code === 'string' ? body.code : undefined;
+        throw new YahooApiError(response.status, code);
+    }
 
     return response.json();
 }

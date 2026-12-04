@@ -2,7 +2,6 @@ import { yahooStartUrl } from '@/lib/api';
 import { useEffect, useRef, useState } from 'react';
 
 export const YAHOO_CLAIM_KEY = 'dd.yahooClaim';
-export const YAHOO_SESSION_KEY = 'dd.yahooSession';
 export const YAHOO_UNAVAILABLE_MESSAGE = 'Yahoo connection is unavailable. Try again in a moment.';
 
 function base64url(bytes: Uint8Array) {
@@ -12,15 +11,7 @@ function base64url(bytes: Uint8Array) {
         .replace(/=+$/, '');
 }
 
-export function hasYahooSession() {
-    try {
-        return Boolean(sessionStorage.getItem(YAHOO_SESSION_KEY));
-    } catch {
-        return false;
-    }
-}
-
-/** Start the same-tab connection from the quiz or Team. Team completes the callback. */
+/** Start the same-tab connection from Team, where the callback is also completed. */
 export function useYahooConnect() {
     const launching = useRef(false);
     const [connecting, setConnecting] = useState(false);
@@ -53,6 +44,7 @@ export function useYahooConnect() {
         setError('');
 
         try {
+            // Keep the raw claim in the opener's tab and send only its digest on navigation.
             const claim = base64url(crypto.getRandomValues(new Uint8Array(32)));
             const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(claim));
             sessionStorage.setItem(YAHOO_CLAIM_KEY, claim);

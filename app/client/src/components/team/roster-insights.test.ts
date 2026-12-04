@@ -17,7 +17,8 @@ const profile: DraftProfile = {
     draftType: 'snake',
     enabledCats: ['pts', 'ast', 'fgPct', 'ftPct', 'blk'],
     stances: { ast: 'custom', fgPct: 'punt', ftPct: 'custom' },
-    intensity: { ast: 2, ftPct: 0 }
+    // Retain a stale punt intensity to verify that the explicit stance takes precedence.
+    intensity: { ast: 2, fgPct: 1, ftPct: 0 }
 };
 
 function rosterBuild(strengths: YahooValues, coverage: YahooRosterBuild['coverage'] = 'complete'): YahooRosterBuild {

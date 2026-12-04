@@ -193,6 +193,7 @@ function requiredName(value: unknown): string {
 
 const labelKey = (label: string) => label.toUpperCase().replace(/[^A-Z0-9%/]/g, '');
 
+/** Preserve Yahoo's scoring direction and map familiar categories to Draft Duck keys. */
 function definitions(stats: unknown): StatDefinition[] {
     return collection(stats, 'stat').flatMap((stat) => {
         const id = string(stat.stat_id);
@@ -290,6 +291,7 @@ function shootingTotals(
     return result;
 }
 
+/** Keep the selected roster slot separate from positions the player can fill. */
 function player(data: Fields, roster: Fields): Player {
     const selected = fields(data.selected_position);
     const position = string(selected.position);
@@ -523,6 +525,7 @@ function canFillSlot(slot: string, positions: string[]) {
     return eligible.includes(slot);
 }
 
+/** Normalize Yahoo league reads within the lifetime of one incoming API request. */
 export class YahooLeagueClient {
     // All constituent reads share a deadline, so paging cannot hold a route open indefinitely.
     private readonly deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
@@ -553,6 +556,7 @@ export class YahooLeagueClient {
         }
     }
 
+    /** Retry transient reads within the shared deadline and surface revoked access immediately. */
     private async read(resource: string) {
         const url = new URL(resource, API_ROOT);
         url.searchParams.set('format', 'json');
@@ -613,6 +617,7 @@ export class YahooLeagueClient {
             .flatMap((game) => requiredCollection(game[resource], resource === 'teams' ? 'team' : 'league'));
     }
 
+    /** Identify the current season from Yahoo's game key, even when the user only has archived leagues. */
     async list(): Promise<YahooLeagueOption[]> {
         const [ownedLeagues, gameContent] = await Promise.all([this.nbaChildren('leagues'), this.read('game/nba')]);
         const currentGame = fields(gameContent.game);
@@ -731,6 +736,7 @@ export class YahooLeagueClient {
         return { categories: league.categories, teams, coverage: getYahooCoverage(league.categories, teams) };
     }
 
+    /** Read the manager's pairing and optionally rank the other teams from the same scoreboard. */
     async matchup(league: MemberLeague, { includeWeeklyRanks = false } = {}): Promise<Omit<YahooMatchup, 'results'>> {
         const content = await this.read(`league/${league.leagueKey}/scoreboard`);
         const resource = fields(content.league);
@@ -899,6 +905,7 @@ export class YahooLeagueClient {
         return { source, samples: combined };
     }
 
+    /** Join eligible roster slots to one sample per player, shared across teams if needed. */
     private async currentRosterBuild(league: MemberLeague) {
         const [{ teams }, metadata] = await Promise.all([this.rosters(league), this.playerStatDefinitions(league)]);
         const active = new Set<string>();
@@ -934,6 +941,7 @@ export class YahooLeagueClient {
         return (await this.currentRosterBuild(league)).actual;
     }
 
+    /** Include the manager's samples so the client can compare scenarios against a fixed league snapshot. */
     async teamLab(league: MemberLeague): Promise<YahooTeamLabSnapshot> {
         const { categories, season, userTeamKey } = league;
         if (season === null) {
@@ -1071,6 +1079,7 @@ export class YahooLeagueClient {
         return { candidates: [...candidates.values()], complete: false };
     }
 
+    /** Supply measured roster and availability inputs, with slot rules for each possible drop. */
     async swaps(league: MemberLeague) {
         const [players, metadata] = await Promise.all([
             this.rosterPlayers(league.userTeamKey),

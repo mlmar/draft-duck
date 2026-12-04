@@ -15,7 +15,9 @@ const profile: DraftProfile = {
     draftRounds: 13,
     draftType: 'snake',
     enabledCats: ['pts', 'fgPct', 'tov', 'ast'],
-    stances: { pts: 'need', ast: 'punt' }
+    stances: { pts: 'need', ast: 'punt' },
+    // Legacy profiles can retain a positive intensity for a category marked Punt.
+    intensity: { ast: 1 }
 };
 
 function build(values: YahooValues) {

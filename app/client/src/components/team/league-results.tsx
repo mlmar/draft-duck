@@ -175,7 +175,6 @@ export function LeagueSeason({
         ranked.ranks.filter(({ teamKey }) => teamKey === userTeamKey).map(({ categoryId, rank }) => [categoryId, rank])
     );
     const percentiles = categoryRankPercentiles(ranked.ranks);
-    const leagueSize = season?.teams.length ?? ranked.teams.length;
 
     let notice = error;
     if (loading)
@@ -227,10 +226,9 @@ export function LeagueSeason({
                         {ranked.categories.map((category) => {
                             const rank = yourRanks.get(category.id);
                             const comparison = percentiles.get(category.id)?.get(userTeamKey);
+                            // Match the league heatmap's tie treatment. A lone measurement has no comparison to shade.
                             const rankPercentile =
-                                rank !== undefined && comparison && comparison.comparableTeams >= 2
-                                    ? (100 * (leagueSize - rank)) / (leagueSize - 1)
-                                    : undefined;
+                                comparison && comparison.comparableTeams >= 2 ? comparison.percentile : undefined;
 
                             return (
                                 <TableRow key={category.id}>

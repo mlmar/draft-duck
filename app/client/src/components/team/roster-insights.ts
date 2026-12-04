@@ -1,5 +1,6 @@
-import { profileWeight, type DraftProfile, type YahooCategory, type YahooRosterBuild } from '@draft-duck/core';
+import { yahooBuildWeight, type DraftProfile, type YahooCategory, type YahooRosterBuild } from '@draft-duck/core';
 
+// Use the same cutoffs for the chart labels and roster insights.
 export function strengthLabel(percentile: number | null) {
     if (percentile === null) return 'Unavailable';
     if (percentile >= 200 / 3) return 'Strong';
@@ -7,6 +8,7 @@ export function strengthLabel(percentile: number | null) {
     return 'Middle';
 }
 
+/** Highlight the strongest weighted category and the most important category in the bottom third. */
 export function summarizeRosterFit(
     categories: YahooCategory[],
     profile: DraftProfile,
@@ -14,9 +16,9 @@ export function summarizeRosterFit(
     actual?: YahooRosterBuild
 ) {
     const weighted = categories.flatMap(({ id, key, label }) => {
-        if (!key || !profile.enabledCats.includes(key)) return [];
+        if (!key) return [];
 
-        const weight = profileWeight(profile, key);
+        const weight = yahooBuildWeight(profile, key);
         return weight > 0 ? [{ id, label, weight }] : [];
     });
 
@@ -34,6 +36,8 @@ export function summarizeRosterFit(
     const [strongest] = measured
         .filter(({ percentile }) => strengthLabel(percentile) === 'Strong')
         .sort((left, right) => right.percentile - left.percentile);
+
+    // Address higher-priority categories first when several categories rank in the bottom third.
     const [gap] = measured
         .filter(({ percentile }) => strengthLabel(percentile) === 'Weak')
         .sort((left, right) => right.weight - left.weight || left.percentile - right.percentile);

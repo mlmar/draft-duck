@@ -11,7 +11,6 @@ import {
     draftProfileSchema,
     isNamedBuildVisible,
     NAMED_BUILD_IDS,
-    profileWeight,
     type DraftProfile,
     type NamedBuildId
 } from '@draft-duck/core';
@@ -24,7 +23,6 @@ export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
     const setProfile = useDraftProfileStore((state) => state.setProfile);
     const [weightsOpen, setWeightsOpen] = useState(false);
     const draft = useMemo(() => profileToQuizDraft(profile), [profile]);
-    const tuners = Object.fromEntries(draft.enabledCats.map((cat) => [cat, profileWeight(profile, cat)]));
 
     function saveBuild(next: QuizDraft) {
         const parsed = draftProfileSchema.safeParse(quizDraftToProfile(next));
@@ -59,7 +57,7 @@ export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
             <details>
                 <summary className='w-fit cursor-pointer py-2 text-sm font-medium'>Build weights</summary>
                 <div className='pb-2'>
-                    <WeightChart enabledCats={draft.enabledCats} stances={profile.stances} tuners={tuners} />
+                    <WeightChart enabledCats={draft.enabledCats} stances={draft.stances} tuners={draft.intensity} />
                 </div>
             </details>
         </section>

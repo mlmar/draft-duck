@@ -2,7 +2,11 @@ import { Link } from '@tanstack/react-router';
 
 const HOW_IT_WORKS_LINK = { to: '/how-it-works', label: 'How it works' } as const;
 
-const PRIMARY_LINKS = [{ to: '/team', label: 'Team' }, HOW_IT_WORKS_LINK] as const;
+const PRIMARY_LINKS = [
+    { to: '/team', label: 'Team' },
+    { to: '/draft', label: 'Draft board' },
+    HOW_IT_WORKS_LINK
+] as const;
 
 const SITE_LINKS = [{ to: '/', label: 'Home' }, HOW_IT_WORKS_LINK, { to: '/about', label: 'About' }] as const;
 
@@ -20,7 +24,10 @@ export function AppHeader({ focused = false }: { focused?: boolean }) {
                     draft duck
                 </Link>
                 {!focused ? (
-                    <nav aria-label='Main navigation' className='flex items-center gap-4 text-sm whitespace-nowrap'>
+                    <nav
+                        aria-label='Main navigation'
+                        className='flex items-center gap-3 text-sm whitespace-nowrap sm:gap-4'
+                    >
                         {PRIMARY_LINKS.map(({ to, label }) => (
                             <Link
                                 key={to}
