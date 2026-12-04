@@ -33,8 +33,7 @@ function TeamPage() {
     if (hydrated && !profile) return <Navigate to='/' replace />;
 
     return (
-        <PageShell wide className='grid grid-cols-1 content-start gap-5 py-5 md:py-8'>
-            <h1 className='m-0 text-2xl font-semibold tracking-tight md:text-3xl'>Team</h1>
+        <PageShell wide className='grid grid-cols-1 content-start gap-4 py-4 md:py-6'>
             {hydrated && profile ? <YahooConnection profile={profile} /> : <p role='status'>Loading your build…</p>}
         </PageShell>
     );

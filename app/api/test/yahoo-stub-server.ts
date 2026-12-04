@@ -35,6 +35,7 @@ const service = createYahooAuthService({ store: new YahooTestStore(), provider, 
 const app = await buildApp({
     clientOrigin: teamUrl.origin,
     yahoo: { service, teamUrl },
+    yahooAddDropEnabled: process.env.YAHOO_STUB_ADD_DROP === '1',
     async yahooFetch(input, init) {
         const url = new URL(String(input));
         const bearer = new Headers(init?.headers).get('Authorization');
@@ -45,6 +46,8 @@ const app = await buildApp({
         return yahooLeagueFixture(url.pathname.replace('/fantasy/v2/', ''), {
             empty: bearer === 'Bearer stub:empty',
             previousSeasons: true,
+            singleCurrentLeague: bearer === 'Bearer stub:single' || bearer === 'Bearer stub:unsupported',
+            format: bearer === 'Bearer stub:unsupported' && url.pathname.includes('/461.l.1200/') ? 'point' : undefined,
             currentGameKey: bearer === 'Bearer stub:previous' ? '469' : undefined,
             additionalPair: 'same-week'
         });
@@ -65,6 +68,8 @@ app.get<{ Querystring: { state?: string } }>('/__stub/yahoo/consent', async (req
         .send(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Stub Yahoo consent</title>
         <h1>Stub Yahoo consent</h1>
         <a href="${returnUrl({ code: `leagues.${state}` })}">Allow</a>
+        <a href="${returnUrl({ code: `single.${state}` })}">Allow with one current league</a>
+        <a href="${returnUrl({ code: `unsupported.${state}` })}">Allow with an unsupported current league</a>
         <a href="${returnUrl({ code: `previous.${state}` })}">Allow with previous leagues only</a>
         <a href="${returnUrl({ code: `empty.${state}` })}">Allow without leagues</a>
         <a href="${returnUrl({ error: 'access_denied' })}">Deny</a></html>`);

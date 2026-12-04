@@ -19,7 +19,7 @@ import {
 } from '@/lib/api';
 import type { DraftProfile, YahooLabPlayerSample, YahooLeagueOption } from '@draft-duck/core';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 export const YAHOO_QUERIES = ['yahoo'] as const;
 export const yahooQueryLifetime = {
@@ -30,21 +30,14 @@ export const yahooQueryLifetime = {
 } as const;
 
 const VIEWS = [
-    { key: 'rosters', label: 'Rosters' },
-    { key: 'results', label: 'Results' }
-] as const;
-
-const RESULT_PERIODS = [
+    { key: 'roster', label: 'Roster' },
     { key: 'matchup', label: 'This week' },
     { key: 'season', label: 'Season' }
 ] as const;
 
-type WorkspaceSelection = {
-    view: (typeof VIEWS)[number]['key'];
-    period: (typeof RESULT_PERIODS)[number]['key'];
-};
+type WorkspaceSelection = (typeof VIEWS)[number]['key'];
 
-export const DEFAULT_WORKSPACE_SELECTION: WorkspaceSelection = { view: 'rosters', period: 'matchup' };
+export const DEFAULT_WORKSPACE_SELECTION: WorkspaceSelection = 'roster';
 
 export function isYahooSessionExpired(error: unknown) {
     return error instanceof YahooApiError && error.status === 401;
@@ -88,6 +81,11 @@ type LeagueWorkspaceProps = {
     selection: WorkspaceSelection;
     onSelectionChange: (selection: WorkspaceSelection) => void;
     onExpired: () => void;
+    onLeagueLoaded: (leagueKey: string) => void;
+    onLeagueUnavailable: (leagueKey: string) => void;
+    headerControls: ReactNode;
+    leaguePicker: ReactNode;
+    notice: string;
 };
 
 /** Load only the selected league and view, and request advice after the manager asks for it. */
@@ -97,12 +95,16 @@ export function LeagueWorkspace({
     profile,
     selection,
     onSelectionChange,
-    onExpired
+    onExpired,
+    onLeagueLoaded,
+    onLeagueUnavailable,
+    headerControls,
+    leaguePicker,
+    notice
 }: LeagueWorkspaceProps) {
     const [labOpen, setLabOpen] = useState(false);
     const { leagueKey } = selectedLeague;
-    const { view, period } = selection;
-    const showingRosters = view === 'rosters';
+    const showingRosters = selection === 'roster';
     const leagueQueries = [...YAHOO_QUERIES, leagueKey];
 
     const league = useQuery({
@@ -123,19 +125,19 @@ export function LeagueWorkspace({
         ...yahooQueryLifetime,
         queryKey: [...leagueQueries, 'matchup'],
         queryFn: ({ signal }) => loadYahooMatchup(bearer, leagueKey, signal),
-        enabled: !showingRosters && period === 'matchup' && !!details
+        enabled: selection === 'matchup' && !!details
     });
     const season = useQuery({
         ...yahooQueryLifetime,
         queryKey: [...leagueQueries, 'season'],
         queryFn: ({ signal }) => loadYahooSeason(bearer, leagueKey, signal),
-        enabled: !showingRosters && period === 'season' && !!details
+        enabled: selection === 'season' && !!details
     });
 
     // A refreshed snapshot gets its own samples even if Yahoo returns the same roster.
     const cachedSamples = useMemo(() => new Map<string, YahooLabPlayerSample>(), [snapshot.dataUpdatedAt]);
-    const results = period === 'season' ? season : matchup;
-    const analysisView = showingRosters ? null : period;
+    const results = selection === 'season' ? season : matchup;
+    const analysisView = selection === 'roster' ? null : selection;
     const canOfferAdvice =
         details?.addDropEnabled === true &&
         analysisView !== null &&
@@ -159,12 +161,25 @@ export function LeagueWorkspace({
         if (expired) onExpired();
     }, [expired, onExpired]);
 
+    useEffect(() => {
+        if (expired) return;
+
+        if (details) {
+            onLeagueLoaded(leagueKey);
+            return;
+        }
+
+        const status = league.error instanceof YahooApiError ? league.error.status : null;
+        if (status === 403 || status === 404 || status === 422) onLeagueUnavailable(leagueKey);
+    }, [details, expired, league.error, leagueKey, onLeagueLoaded, onLeagueUnavailable]);
+
     if (expired) return null;
 
     // The picker supplies the header while this league's details are still loading.
     const name = details?.name ?? selectedLeague.name;
     const seasonName = details?.season ?? selectedLeague.season;
-    const metadata = ['NBA head-to-head categories', seasonName].filter(Boolean).join(' · ');
+    const teamName = details?.teams.find(({ teamKey }) => teamKey === details.userTeamKey)?.name;
+    const metadata = [teamName, seasonName].filter(Boolean).join(' · ');
     const loadingRosterStats = hasSeason && !snapshot.data && (snapshot.isPending || snapshot.isFetching);
     const loadingResults = !results.data && (results.isPending || results.isFetching);
     const refreshing = showingRosters ? league.isFetching || snapshot.isFetching : results.isFetching;
@@ -190,46 +205,77 @@ export function LeagueWorkspace({
         />
     );
 
+    const adviceSection = canOfferAdvice ? (
+        <SwapAdvice
+            categories={details.categories}
+            view={analysisView}
+            result={advice.isSuccess ? advice.data : undefined}
+            error={
+                advice.isError && (
+                    <YahooReadError
+                        error={advice.error}
+                        message='Couldn’t load add/drop advice.'
+                        onRetry={() => void advice.refetch()}
+                        retrying={advice.isFetching}
+                    />
+                )
+            }
+            loading={advice.isFetching}
+            onRequest={() => void advice.refetch()}
+        />
+    ) : undefined;
+
     return (
-        <section aria-labelledby='league-name' className='grid min-w-0 grid-cols-1 gap-5'>
-            <header className='border-b border-border pb-4'>
-                <h2 id='league-name' className='m-0 break-words text-2xl font-semibold tracking-tight'>
-                    {name}
-                </h2>
-                {metadata && <p className='mt-1 mb-0 text-sm text-muted-foreground'>{metadata}</p>}
-                <nav aria-label='League views' className='mt-4 flex flex-wrap gap-1.5'>
-                    {VIEWS.map((item) => (
-                        <Button
-                            key={item.key}
-                            type='button'
-                            variant={view === item.key ? 'secondary' : 'ghost'}
-                            aria-pressed={view === item.key}
-                            onClick={() => {
-                                if (item.key !== 'rosters') setLabOpen(false);
-                                onSelectionChange({ ...selection, view: item.key });
-                            }}
-                        >
-                            {item.label}
+        <section aria-labelledby='league-name' className='grid min-w-0 grid-cols-1 gap-4'>
+            <header className='grid gap-2 border-b border-border pb-2'>
+                <div className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1'>
+                    <h1
+                        id='league-name'
+                        tabIndex={-1}
+                        className='col-span-2 m-0 text-2xl font-semibold tracking-tight wrap-anywhere sm:col-span-1'
+                    >
+                        {name}
+                    </h1>
+                    {metadata && (
+                        <p className='col-start-1 row-start-2 m-0 text-sm text-muted-foreground wrap-anywhere'>
+                            {metadata}
+                        </p>
+                    )}
+                    <div className='col-start-2 row-start-2 flex items-center gap-2 sm:row-span-2 sm:row-start-1'>
+                        {headerControls}
+                    </div>
+                </div>
+                {notice && (
+                    <p className='m-0' role='status'>
+                        {notice}
+                    </p>
+                )}
+                {leaguePicker}
+                <div className='flex flex-wrap items-center justify-between gap-2'>
+                    <nav aria-label='League views' className='flex flex-wrap gap-1'>
+                        {VIEWS.map(({ key, label }) => (
+                            <Button
+                                key={key}
+                                type='button'
+                                variant={selection === key ? 'secondary' : 'ghost'}
+                                aria-pressed={selection === key}
+                                onClick={() => {
+                                    if (key !== 'roster') setLabOpen(false);
+                                    onSelectionChange(key);
+                                }}
+                            >
+                                {label}
+                            </Button>
+                        ))}
+                    </nav>
+                    {details && !showingRosters && (
+                        <Button type='button' variant='outline' onClick={refresh} disabled={refreshing}>
+                            {results.data && refreshing ? 'Refreshing…' : 'Refresh'}
                         </Button>
-                    ))}
-                </nav>
+                    )}
+                </div>
             </header>
 
-            {view === 'results' && (
-                <div role='group' aria-label='Results period' className='flex flex-wrap gap-1.5'>
-                    {RESULT_PERIODS.map((item) => (
-                        <Button
-                            key={item.key}
-                            type='button'
-                            variant={period === item.key ? 'secondary' : 'outline'}
-                            aria-pressed={period === item.key}
-                            onClick={() => onSelectionChange({ ...selection, period: item.key })}
-                        >
-                            {item.label}
-                        </Button>
-                    ))}
-                </div>
-            )}
             {league.isPending && <LeagueDetailsPlaceholder />}
             {league.isError && !details && (
                 <YahooReadError
@@ -260,17 +306,13 @@ export function LeagueWorkspace({
             )}
             {details && !showingRosters && (
                 <>
-                    <div className='flex justify-end'>
-                        <Button type='button' variant='outline' onClick={refresh} disabled={refreshing}>
-                            {results.data && refreshing ? 'Refreshing…' : 'Refresh'}
-                        </Button>
-                    </div>
-                    {period === 'season' ? (
+                    {selection === 'season' ? (
                         <LeagueSeason
                             season={season.data}
                             league={details}
                             loading={loadingResults}
                             error={viewError}
+                            beforeTable={adviceSection}
                         />
                     ) : (
                         <>
@@ -279,30 +321,12 @@ export function LeagueWorkspace({
                                 league={details}
                                 loading={loadingResults}
                                 error={viewError}
+                                beforeTable={adviceSection}
                             />
                             <LeagueWeek matchup={matchup.data} league={details} loading={loadingResults} />
                         </>
                     )}
                 </>
-            )}
-            {canOfferAdvice && (
-                <SwapAdvice
-                    categories={details.categories}
-                    view={analysisView}
-                    result={advice.isSuccess ? advice.data : undefined}
-                    error={
-                        advice.isError && (
-                            <YahooReadError
-                                error={advice.error}
-                                message='Couldn’t load add/drop advice.'
-                                onRetry={() => void advice.refetch()}
-                                retrying={advice.isFetching}
-                            />
-                        )
-                    }
-                    loading={advice.isFetching}
-                    onRequest={() => void advice.refetch()}
-                />
             )}
         </section>
     );

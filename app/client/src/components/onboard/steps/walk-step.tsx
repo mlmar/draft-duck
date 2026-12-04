@@ -9,5 +9,12 @@ export function WalkStep({ value, questionId, onWalkAnswer }: QuizStepProps) {
         return <p className='mb-0 text-muted-foreground'>No questions left for these categories.</p>;
     }
 
-    return <WalkChoiceCards left={question.left} right={question.right} onPick={(side) => onWalkAnswer?.(side)} />;
+    return (
+        <WalkChoiceCards
+            left={question.left}
+            right={question.right}
+            enabledCats={value.enabledCats}
+            onPick={(side) => onWalkAnswer?.(side)}
+        />
+    );
 }

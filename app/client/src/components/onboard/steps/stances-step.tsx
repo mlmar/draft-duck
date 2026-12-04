@@ -12,15 +12,17 @@ const STANCES: { value: Exclude<CatStance, 'custom'>; label: string }[] = [
 // Three-segment bar. Custom is empty selection plus a label, not a fourth radio.
 export function StanceBar({ value, onChange }: QuizStepProps) {
     return (
-        <div className='grid gap-3'>
+        <div className='divide-y divide-border'>
             {value.enabledCats.map((cat) => {
                 const selected = value.stances[cat] ?? 'neutral';
                 const isCustom = selected === 'custom';
                 return (
-                    <div key={cat} className='grid gap-2'>
-                        <p className='mb-0 font-medium'>
+                    <div key={cat} className='grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-2 py-1'>
+                        <p className='mb-0 text-sm font-medium'>
                             {CAT_LABELS[cat]}
-                            {isCustom ? <span className='font-normal text-muted-foreground'> Custom</span> : null}
+                            {isCustom ? (
+                                <span className='block text-xs font-normal text-muted-foreground'> Custom</span>
+                            ) : null}
                         </p>
                         <div
                             role='radiogroup'
@@ -37,7 +39,7 @@ export function StanceBar({ value, onChange }: QuizStepProps) {
                                         aria-checked={isSelected}
                                         onClick={() => onChange(setCatStance(value, cat, stance.value))}
                                         className={cn(
-                                            'h-11 rounded-md text-base',
+                                            'h-11 rounded-md px-1 text-sm',
                                             isSelected && stance.value === 'punt' && 'bg-muted text-muted-foreground',
                                             isSelected &&
                                                 stance.value !== 'punt' &&

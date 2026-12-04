@@ -1,39 +1,36 @@
 import { Link } from '@tanstack/react-router';
 
-const SITE_LINKS = [
-    { to: '/', label: 'Home' },
-    { to: '/how-it-works', label: 'Scoring' },
-    { to: '/about', label: 'About' }
-] as const;
+const HOW_IT_WORKS_LINK = { to: '/how-it-works', label: 'How it works' } as const;
+
+const PRIMARY_LINKS = [{ to: '/team', label: 'Team' }, HOW_IT_WORKS_LINK] as const;
+
+const SITE_LINKS = [{ to: '/', label: 'Home' }, HOW_IT_WORKS_LINK, { to: '/about', label: 'About' }] as const;
 
 const linkClass = 'flex min-h-11 items-center text-muted-foreground hover:text-foreground';
 
 export function AppHeader({ focused = false }: { focused?: boolean }) {
     return (
         <header className='border-b border-border bg-card'>
-            <div className='mx-auto flex min-h-18 max-w-[88rem] flex-wrap items-center justify-between gap-x-5 px-4 py-2 md:px-8'>
+            <div className='mx-auto flex min-h-12 max-w-[88rem] flex-wrap items-center justify-between gap-x-4 px-4 md:px-8'>
                 <Link
                     to='/'
-                    className='flex min-h-11 items-center gap-2 font-semibold tracking-tight text-foreground'
+                    className='flex min-h-11 items-center text-lg font-semibold tracking-tight whitespace-nowrap text-foreground'
                     aria-label='Draft Duck home'
                 >
-                    <span className='text-xl'>draft duck</span>
+                    draft duck
                 </Link>
                 {!focused ? (
-                    <nav aria-label='Main navigation' className='flex items-center gap-4 text-sm md:gap-6'>
-                        <Link to='/' className={linkClass} activeProps={{ className: 'font-medium text-primary' }}>
-                            Home
-                        </Link>
-                        <Link to='/team' className={linkClass} activeProps={{ className: 'font-medium text-primary' }}>
-                            Team
-                        </Link>
-                        <Link
-                            to='/how-it-works'
-                            className={linkClass}
-                            activeProps={{ className: 'font-medium text-primary' }}
-                        >
-                            Scoring
-                        </Link>
+                    <nav aria-label='Main navigation' className='flex items-center gap-4 text-sm whitespace-nowrap'>
+                        {PRIMARY_LINKS.map(({ to, label }) => (
+                            <Link
+                                key={to}
+                                to={to}
+                                className={linkClass}
+                                activeProps={{ className: 'font-medium text-primary' }}
+                            >
+                                {label}
+                            </Link>
+                        ))}
                     </nav>
                 ) : (
                     <span className='text-sm text-muted-foreground'>Find your build</span>
