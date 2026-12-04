@@ -19,7 +19,7 @@ import type {
 } from './league-data.ts';
 import { profileWeight } from './profile.ts';
 import { mean } from './stats.ts';
-import type { DraftProfile } from './types.ts';
+import type { CatKey, DraftProfile } from './types.ts';
 
 type ShootingKey = keyof YahooProduction['shooting'];
 type ShootingVolume = NonNullable<YahooProduction['shooting'][ShootingKey]>;
@@ -51,6 +51,13 @@ type MeasuredSwap = {
 };
 
 const RECOMMENDATION_LIMIT = 5;
+
+/** Honor explicit punts and disabled categories even when an older profile stores a positive intensity. */
+export function yahooBuildWeight(profile: DraftProfile, key: CatKey): number {
+    if (!profile.enabledCats.includes(key) || profile.stances[key] === 'punt') return 0;
+
+    return profileWeight(profile, key);
+}
 
 function valueFor(values: YahooValues, categoryId: string): number | null {
     const value = values[categoryId];
@@ -262,9 +269,7 @@ export function prepareYahooSwapAdvice({
         const key = category.key;
         if (!key) return [];
 
-        // Existing profiles can carry stale intensity values for a category explicitly set to Punt.
-        const enabled = profile.enabledCats.includes(key) && profile.stances[key] !== 'punt';
-        const weight = enabled ? profileWeight(profile, key) : 0;
+        const weight = yahooBuildWeight(profile, key);
         return [{ category, weight, target: weight > 0 && targetIds.has(category.id) }];
     });
 

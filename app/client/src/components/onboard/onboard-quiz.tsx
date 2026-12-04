@@ -3,7 +3,6 @@ import { buildStep } from '@/components/onboard/steps';
 import { StancesStep } from '@/components/onboard/steps/stances-step';
 import { WalkStep } from '@/components/onboard/steps/walk-step';
 import { WeightChartPanel } from '@/components/onboard/weight-chart';
-import { hasYahooSession, useYahooConnect } from '@/hooks/use-yahoo-connect';
 import {
     applyArchetype,
     appendWalkAnswer,
@@ -28,37 +27,18 @@ import {
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
-const SAVED_REVIEW_STATE = 'ddYahooQuizSaved';
-
+/** Restore a starting build and guide any quiz questions before handing the saved profile to Team. */
 export function OnboardQuiz() {
     const search = useSearch({ from: '/onboard' });
     const navigate = useNavigate({ from: '/onboard' });
     const setProfile = useDraftProfileStore((state) => state.setProfile);
     const [entry, setEntry] = useState<{ path: OnboardPath; draft: QuizDraft } | null>(null);
     const [saveError, setSaveError] = useState<string | null>(null);
-    const [connected, setConnected] = useState(false);
-    const { connect, connecting, error: connectionError } = useYahooConnect();
-
-    useEffect(() => {
-        function checkSession() {
-            setConnected(hasYahooSession());
-        }
-
-        checkSession();
-        window.addEventListener('pageshow', checkSession);
-        return () => window.removeEventListener('pageshow', checkSession);
-    }, []);
 
     useEffect(() => {
         function applySaved() {
             const profile = useDraftProfileStore.getState().profile;
             const restored = profile ? profileToQuizDraft(profile) : DEFAULT_QUIZ_DRAFT;
-
-            // A full page restore after Yahoo Back should reopen the build the user just saved.
-            if (profile && window.history.state?.[SAVED_REVIEW_STATE] === true) {
-                setEntry({ path: restored.archetypeId === 'custom' ? 'custom' : 'named', draft: restored });
-                return;
-            }
 
             if (search.start === 'not-sure') {
                 const walk = startWalk(restored, newWalkSeed());
@@ -106,18 +86,7 @@ export function OnboardQuiz() {
             return;
         }
 
-        if (hasYahooSession()) {
-            void navigate({ to: '/team' });
-            return;
-        }
-
-        try {
-            window.history.replaceState({ ...window.history.state, [SAVED_REVIEW_STATE]: true }, '');
-        } catch {
-            // The build is already saved, so a blocked history write can still proceed to Yahoo.
-        }
-
-        void connect();
+        void navigate({ to: '/team' });
     }
 
     function handleBack() {
@@ -134,11 +103,6 @@ export function OnboardQuiz() {
             ? previewFromAnswers(draft.walkQuestionIds ?? [], answers, draft.enabledCats)
             : tunersForStances(draft.stances, draft.enabledCats, draft.intensity);
     const buildName = archetypeLabel(draft.archetypeId ?? undefined) ?? 'Custom build';
-    const continueLabel = connected ? 'Open my team' : 'Connect Yahoo to see my roster';
-    const connectionDescription = connected
-        ? 'Use these priorities to see how your Yahoo roster fits.'
-        : 'Connect Yahoo with read-only access to see how your roster fits these priorities.';
-    const error = saveError ?? connectionError;
     const chart = (
         <WeightChartPanel
             draft={{ ...draft, intensity: tuners }}
@@ -157,12 +121,11 @@ export function OnboardQuiz() {
             questionProgress={step.id === 'walk' ? { index: step.index, count: step.count - 1 } : undefined}
             onBack={handleBack}
             onContinue={step.id === 'walk' ? undefined : finishQuiz}
-            continueLabel={connecting ? 'Opening Yahoo…' : continueLabel}
-            continuing={connecting}
+            continueLabel='Save build'
         >
-            {step.id !== 'walk' && error && (
+            {step.id !== 'walk' && saveError && (
                 <p role='alert' className='mt-4 mb-0 text-destructive'>
-                    {error}
+                    {saveError}
                 </p>
             )}
             {step.id === 'walk' && (
@@ -181,9 +144,6 @@ export function OnboardQuiz() {
                     <StancesStep value={draft} onChange={updateDraft} />
                     {chart}
                 </div>
-            )}
-            {step.id !== 'walk' && (
-                <p className='mt-4 mb-0 max-w-2xl text-sm text-muted-foreground'>{connectionDescription}</p>
             )}
             {step.id === 'review' && <div className='mt-4 max-w-2xl'>{chart}</div>}
         </QuizShell>

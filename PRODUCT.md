@@ -16,7 +16,7 @@ Turn category priorities into a ranked draft board. Help managers compare a conn
 
 ## Capabilities and Constraints
 
-The public draft board uses CSV season statistics, weighted category z-scores, and saved or custom builds. Rankings and displayed raw-stat modes are independent. Builds stay on the device. The Team workspace uses authorized Yahoo data for NBA head-to-head categories rosters, league comparisons, and add/drop advice. Yahoo handles transactions. The stack uses TanStack Start, React, Fastify, and a shared TypeScript core.
+The public draft board uses CSV season statistics, weighted category z-scores, and saved or custom builds. Rankings and displayed raw-stat modes are independent. Builds stay on the device. The Team workspace uses authorized Yahoo data for NBA head-to-head categories rosters, league comparisons, and roster scenarios. Yahoo handles transactions. The stack uses TanStack Start, React, Fastify, and a shared TypeScript core.
 
 ## Brand Commitments
 

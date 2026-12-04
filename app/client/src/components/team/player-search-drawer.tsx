@@ -53,6 +53,7 @@ type PlayerSearchDrawerProps = {
     onSelect: (player: YahooLabSearchPlayer, sample: YahooLabPlayerSample) => void;
 };
 
+/** Find a replacement, then load its comparison-period stats before applying it to the scenario. */
 export function PlayerSearchDrawer({
     target,
     triggerRef,
@@ -110,6 +111,7 @@ export function PlayerSearchDrawer({
 
     const applySelection = useCallback(
         (player: YahooLabSearchPlayer, sample: YahooLabPlayerSample) => {
+            // Retry missing data if this player is selected again during the same snapshot.
             if (sample.status !== 'missing') cachedSamples.set(player.playerKey, sample);
 
             onSelect(player, sample);

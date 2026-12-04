@@ -1,4 +1,4 @@
-import { profileWeight, type DraftProfile, type YahooCategory, type YahooRosterBuild } from '@draft-duck/core';
+import { yahooBuildWeight, type DraftProfile, type YahooCategory, type YahooRosterBuild } from '@draft-duck/core';
 
 const deltaFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
@@ -9,6 +9,7 @@ type CategoryImpact = {
 
 export type BuildImpact = ReturnType<typeof measureBuildImpact>;
 
+/** Show measurable changes for every category and count their impact on the weighted build. */
 export function measureBuildImpact(
     categories: YahooCategory[],
     profile: DraftProfile,
@@ -24,7 +25,7 @@ export function measureBuildImpact(
     for (const { id, key, direction } of categories) {
         if (!key) continue;
 
-        const isWeighted = profile.enabledCats.includes(key) && profileWeight(profile, key) > 0;
+        const isWeighted = yahooBuildWeight(profile, key) > 0;
         const previous = before?.[id];
         const next = after?.[id];
         if (previous == null || next == null) {
@@ -38,8 +39,9 @@ export function measureBuildImpact(
         const magnitude = Math.round((Math.abs(difference) + Number.EPSILON) * 10) / 10;
         if (!magnitude) continue;
 
+        const improved = direction === 'lower' ? difference < 0 : difference > 0;
+        const outcome = improved ? 'improved' : 'declined';
         const delta = deltaFormat.format(Math.sign(difference) * magnitude);
-        const outcome = (direction === 'lower' ? difference < 0 : difference > 0) ? 'improved' : 'declined';
         changes.set(id, { delta: shooting ? `${delta} pp` : delta, direction: outcome });
         if (isWeighted) weighted[outcome]++;
     }

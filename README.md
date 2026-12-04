@@ -1,6 +1,6 @@
 # Draft Duck
 
-Draft Duck helps fantasy basketball managers choose a build, prepare for a draft, and analyze a connected Yahoo league. The public draft board uses CSV season data and weighted category z-scores. The Team workspace uses Yahoo data for current rosters, season ranks, matchup scores, and add/drop advice in supported NBA head-to-head categories leagues.
+Draft Duck helps fantasy basketball managers choose a build, prepare for a draft, and analyze a connected Yahoo league. The public draft board uses CSV season data and weighted category z-scores. The Team workspace uses Yahoo data for current rosters, season ranks, matchup scores, and roster scenarios in supported NBA head-to-head categories leagues.
 
 ## Run locally
 

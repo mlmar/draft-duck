@@ -36,6 +36,7 @@ type TeamLabProps = {
     onExpired: () => void;
 };
 
+/** Keep the build's headline findings and the scenario entry point together. */
 function RosterFitSummary({
     profile,
     categories,
@@ -114,6 +115,7 @@ function RosterFitSummary({
     );
 }
 
+/** Model replacements against the loaded roster while keeping Yahoo's actual roster intact. */
 export function TeamLab({
     league,
     bearer,
@@ -134,6 +136,8 @@ export function TeamLab({
     const headingId = useId();
     const yourTeam = league.teams.find(({ teamKey }) => teamKey === league.userTeamKey);
     const roster = snapshot?.roster ?? yourTeam?.players ?? [];
+
+    // A player can replace only one slot. Leave this slot's current replacement selectable.
     const excluded = new Set(roster.map(({ playerKey }) => playerKey));
     for (const [playerKey, replacement] of replacements) {
         if (playerKey !== target?.playerKey) excluded.add(replacement.player.playerKey);
@@ -177,6 +181,8 @@ export function TeamLab({
 
     const categories = snapshot?.categories ?? league.categories;
     const actual = snapshot?.actual;
+
+    // Use the snapshot's peer teams for both the actual and hypothetical calculations.
     const scenario =
         open && snapshot
             ? analyzeYahooRosterScenario(snapshot, new Map([...replacements].map(([key, { sample }]) => [key, sample])))

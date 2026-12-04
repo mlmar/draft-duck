@@ -38,6 +38,7 @@ const VIEWS = [
 type WorkspaceSelection = (typeof VIEWS)[number]['key'];
 
 export const DEFAULT_WORKSPACE_SELECTION: WorkspaceSelection = 'roster';
+const UNKNOWN_SEASON_MESSAGE = 'Yahoo did not return the season for this league.';
 
 export function isYahooSessionExpired(error: unknown) {
     return error instanceof YahooApiError && error.status === 401;
@@ -55,10 +56,19 @@ function YahooReadError({
     onRetry: () => void;
     retrying: boolean;
 }) {
-    const status = error instanceof YahooApiError ? error.status : null;
+    const { status, code } = error instanceof YahooApiError ? error : {};
     if (status === 403) return <p role='status'>Your Yahoo account doesn’t have access to this league.</p>;
-    if (status === 422)
+    if (status === 422 && code === 'YAHOO_FORMAT') {
         return <p role='status'>This league format is unsupported. Choose an NBA head-to-head categories league.</p>;
+    }
+    if (status === 422 && code === 'YAHOO_TEAM_AMBIGUOUS') {
+        return (
+            <p role='status'>Yahoo returned multiple teams for your account in this league. Choose another league.</p>
+        );
+    }
+    if (status === 422 && code === 'YAHOO_SEASON_UNKNOWN') {
+        return <p role='status'>{UNKNOWN_SEASON_MESSAGE}</p>;
+    }
     if (status === 404) return <p role='status'>Yahoo couldn’t find the requested league data.</p>;
     if (status === 401) return null;
 
@@ -196,14 +206,20 @@ export function LeagueWorkspace({
         }
     }
 
-    const viewError = refreshError && (
-        <YahooReadError
-            error={refreshError}
-            message={showingRosters ? 'Couldn’t load roster strength.' : 'Couldn’t load Yahoo results.'}
-            onRetry={refresh}
-            retrying={refreshing || labOpen}
-        />
-    );
+    let viewError: ReactNode;
+    if (refreshError) {
+        viewError = (
+            <YahooReadError
+                error={refreshError}
+                message={showingRosters ? 'Couldn’t load roster strength.' : 'Couldn’t load Yahoo results.'}
+                onRetry={refresh}
+                retrying={refreshing || labOpen}
+            />
+        );
+    } else if (showingRosters && details && !hasSeason) {
+        // The chart skips its stats request when league details already report a missing season.
+        viewError = <p role='status'>{UNKNOWN_SEASON_MESSAGE}</p>;
+    }
 
     const adviceSection = canOfferAdvice ? (
         <SwapAdvice
