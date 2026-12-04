@@ -8,15 +8,15 @@ web
 
 ## Users
 
-Newer and experienced fantasy basketball category-league managers preparing a build and consulting rankings during a draft.
+Newer and experienced fantasy basketball category-league managers choosing a build, preparing for a draft, or managing a Yahoo team during the season.
 
 ## Product Purpose
 
-Turn category priorities into a ranked player board. Help users find a build, configure their league, and understand why players fit.
+Turn category priorities into a ranked draft board. Help managers compare a connected Yahoo roster with their build, understand category results, and evaluate possible roster moves.
 
 ## Capabilities and Constraints
 
-CSV-backed season statistics, weighted category z-scores, named and custom builds, guided build discovery, optional draft-slot references, and player explanations. Rankings and displayed raw-stat modes are independent. Profiles stay on the device; no accounts, live league imports, pick tracking, or availability predictions. TanStack Start, React, Fastify, and the shared TypeScript core remain the stack.
+The public draft board uses CSV season statistics, weighted category z-scores, and saved or custom builds. Rankings and displayed raw-stat modes are independent. Builds stay on the device. The Team workspace uses authorized Yahoo data for NBA head-to-head categories rosters, league comparisons, and add/drop advice. Yahoo handles transactions. The stack uses TanStack Start, React, Fastify, and a shared TypeScript core.
 
 ## Brand Commitments
 

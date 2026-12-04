@@ -7,14 +7,26 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { YahooSessionError, type YahooAuthOptions } from './auth.ts';
-import { YahooLeagueClient, YahooLeagueError, yahooLeagueKeyPattern } from './client.ts';
+import { YahooLeagueClient, YahooLeagueError, yahooLeagueKeyPattern, yahooPlayerKeyPattern } from './client.ts';
 
 const leagueParams = z.object({ leagueKey: z.string().max(32).regex(yahooLeagueKeyPattern) });
 const recommendationsBody = z.object({ view: z.enum(['season', 'matchup']), profile: draftProfileSchema });
+const playerSearchBody = z.object({ name: z.string().trim().min(2).max(80) });
+const playerStatsBody = z.object({
+    playerKey: z.string().max(32).regex(yahooPlayerKeyPattern),
+    season: z.string().regex(/^\d{4}$/),
+    source: z.enum(['season', 'average_season'])
+});
 
-type YahooRoutesOptions = Pick<YahooAuthOptions, 'service'> & { fetcher?: typeof fetch };
+type YahooRoutesOptions = Pick<YahooAuthOptions, 'service'> & {
+    fetcher?: typeof fetch;
+    addDropEnabled: boolean;
+};
 
-export async function registerYahooLeagueRoutes(app: FastifyInstance, { service, fetcher }: YahooRoutesOptions) {
+export async function registerYahooLeagueRoutes(
+    app: FastifyInstance,
+    { service, fetcher, addDropEnabled }: YahooRoutesOptions
+) {
     /** Bind each live read to the authorized session without retaining Yahoo data or credentials. */
     async function signedIn(request: FastifyRequest) {
         if (!service) throw new YahooSessionError(503);
@@ -73,7 +85,7 @@ export async function registerYahooLeagueRoutes(app: FastifyInstance, { service,
 
             routes.get('/leagues/:leagueKey', async (request) => {
                 const { yahoo, league } = await signedInLeague(request);
-                return yahoo.rosters(league);
+                return { ...(await yahoo.rosters(league)), addDropEnabled };
             });
 
             routes.get('/leagues/:leagueKey/season', async (request) => {
@@ -87,14 +99,42 @@ export async function registerYahooLeagueRoutes(app: FastifyInstance, { service,
                 return yahoo.rosterBuild(league);
             });
 
+            routes.get('/leagues/:leagueKey/team-lab', async (request) => {
+                const { yahoo, league } = await signedInLeague(request);
+                return yahoo.teamLab(league);
+            });
+
+            routes.post('/leagues/:leagueKey/player-search', { bodyLimit: 2_048 }, async (request) => {
+                const { yahoo, league } = await signedInLeague(request);
+                const body = playerSearchBody.safeParse(request.body);
+                if (!body.success) throw new YahooLeagueError(400, 'INVALID_SEARCH', 'Enter a Yahoo player name.');
+
+                return { players: await yahoo.searchPlayers(league, body.data.name) };
+            });
+
+            routes.post('/leagues/:leagueKey/player-stats', { bodyLimit: 2_048 }, async (request) => {
+                const { yahoo, league } = await signedInLeague(request);
+                const body = playerStatsBody.safeParse(request.body);
+                if (!body.success) throw new YahooLeagueError(400, 'INVALID_PLAYER', 'Choose a valid Yahoo player.');
+
+                const { playerKey, season, source } = body.data;
+                return yahoo.teamLabPlayerStats(league, playerKey, season, source);
+            });
+
             routes.get('/leagues/:leagueKey/matchup', async (request) => {
                 const { yahoo, league } = await signedInLeague(request);
-                const matchup = await yahoo.matchup(league);
+                const matchup = await yahoo.matchup(league, { includeWeeklyRanks: true });
                 const results = compareMatchupCategories(matchup.categories, matchup.teams, league.userTeamKey);
                 return { ...matchup, results };
             });
 
             routes.post('/leagues/:leagueKey/recommendations', { bodyLimit: 16_384 }, async (request, reply) => {
+                if (!addDropEnabled) {
+                    return reply
+                        .code(404)
+                        .send({ code: 'YAHOO_ADVICE_DISABLED', message: 'Add/drop advice is unavailable.' });
+                }
+
                 const body = recommendationsBody.safeParse(request.body);
                 if (!body.success) {
                     return reply

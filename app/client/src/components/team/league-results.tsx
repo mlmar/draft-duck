@@ -1,22 +1,29 @@
-import { LinkButton } from '@/components/link-button';
+import { LeagueStatus, StatPlaceholder } from '@/components/team/league-loading';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { categoryRankPercentiles } from '@draft-duck/core';
+import { categoryRankPercentiles, compareMatchupCategories, ordinal } from '@draft-duck/core';
 import type {
     YahooAnalysisView,
     YahooCategory,
     YahooCategoryChange,
     YahooLeague,
     YahooMatchup,
+    YahooMatchupResult,
     YahooRecommendations,
     YahooRoster,
-    YahooSeason
+    YahooRosterBuild,
+    YahooSeason,
+    YahooTeamStats
 } from '@draft-duck/core';
+import { cn } from 'cn';
+import { useId } from 'react';
 import type { ReactNode } from 'react';
 
-const statFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
-const percentFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
-const deltaFormat = new Intl.NumberFormat(undefined, { signDisplay: 'exceptZero', maximumFractionDigits: 2 });
+// Format only at render time so comparisons and rank shading use the original values.
+const statPrecision = { maximumFractionDigits: 1, roundingMode: 'trunc' } as const;
+const statFormat = new Intl.NumberFormat(undefined, statPrecision);
+const percentFormat = new Intl.NumberFormat(undefined, { ...statPrecision, style: 'percent' });
+const deltaFormat = new Intl.NumberFormat(undefined, { ...statPrecision, signDisplay: 'exceptZero' });
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const statCell = 'text-right tabular-nums';
 
@@ -35,28 +42,48 @@ function shortDate(date: string | null) {
     return Number.isNaN(parsed.getTime()) ? null : dateFormat.format(parsed);
 }
 
+function TeamName({ name, isYours, className }: { name: string; isYours?: boolean; className?: string }) {
+    return (
+        <span className={cn('flex min-w-0 items-baseline gap-1', className)}>
+            <span className='truncate' title={name}>
+                {name}
+            </span>
+            {isYours && <span className='shrink-0 whitespace-nowrap'> (you)</span>}
+        </span>
+    );
+}
+
 function Roster({ team }: { team: YahooRoster }) {
     if (team.players.length === 0) {
         return <p className='text-muted-foreground'>No players on this roster.</p>;
     }
 
     return (
-        <Table containerLabel={`${team.name} roster`}>
+        <Table containerLabel={`${team.name} roster`} className='table-fixed'>
+            <colgroup>
+                <col />
+                <col className='w-16' />
+                <col className='w-32 sm:w-48' />
+            </colgroup>
             <TableHeader>
                 <TableRow>
                     <TableHead scope='col'>Player</TableHead>
                     <TableHead scope='col'>Slot</TableHead>
-                    <TableHead scope='col'>Eligible positions</TableHead>
+                    <TableHead scope='col' className='whitespace-normal'>
+                        Eligible positions
+                    </TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {team.players.map((player) => (
                     <TableRow key={player.playerKey}>
-                        <TableHead scope='row' className='h-auto py-2 font-medium'>
+                        <TableHead scope='row' className='h-auto py-2 font-medium whitespace-normal wrap-anywhere'>
                             {player.name}
                         </TableHead>
-                        <TableCell>{player.position ?? 'Unavailable'}</TableCell>
-                        <TableCell>{player.eligiblePositions.join(', ') || 'Unavailable'}</TableCell>
+                        <TableCell className='whitespace-normal wrap-anywhere'>{player.position ?? '—'}</TableCell>
+                        <TableCell className='whitespace-normal wrap-anywhere'>
+                            {player.eligiblePositions.join(', ') || '—'}
+                        </TableCell>
                     </TableRow>
                 ))}
             </TableBody>
@@ -64,74 +91,57 @@ function Roster({ team }: { team: YahooRoster }) {
     );
 }
 
-/** Keep the manager’s roster open and let other teams expand independently. */
-export function LeagueRosters({ league, buildChart }: { league: YahooLeague; buildChart: ReactNode }) {
-    const yourTeam = league.teams.find((team) => team.teamKey === league.userTeamKey);
+/** Put the selected roster workspace before the other teams and league settings. */
+export function LeagueRosters({ league, children }: { league: YahooLeague; children: ReactNode }) {
     const otherTeams = league.teams.filter((team) => team.teamKey !== league.userTeamKey);
 
     return (
-        <div className='grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]'>
-            <section
-                aria-labelledby='your-roster-title'
-                className='min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5'
-            >
-                <h3 id='your-roster-title' className='m-0 text-lg font-semibold'>
-                    Your roster
-                </h3>
-                {yourTeam ? (
-                    <>
-                        <p className='mt-1 mb-3 text-muted-foreground'>{yourTeam.name}</p>
-                        {buildChart}
-                        <Roster team={yourTeam} />
-                    </>
-                ) : (
-                    <p className='mb-0 text-muted-foreground'>Yahoo didn’t return your roster.</p>
-                )}
-            </section>
+        <div className='grid min-w-0 grid-cols-1 gap-6'>
+            {children}
 
-            <div className='grid min-w-0 content-start gap-6'>
-                {otherTeams.length > 0 && (
-                    <section aria-labelledby='league-rosters-title'>
-                        <h3 id='league-rosters-title' className='mt-0 mb-2 text-lg font-semibold'>
-                            Other league rosters
-                        </h3>
-                        <div className='divide-y divide-border rounded-xl border border-border bg-card'>
-                            {otherTeams.map((team) => (
-                                <details key={team.teamKey} className='px-4'>
-                                    <summary className='min-h-11 cursor-pointer py-2.5 font-medium'>
-                                        {team.name}
-                                    </summary>
-                                    <div className='pb-3'>
-                                        <Roster team={team} />
-                                    </div>
-                                </details>
-                            ))}
-                        </div>
-                    </section>
-                )}
-
-                <section aria-labelledby='league-settings-title'>
-                    <h3 id='league-settings-title' className='mt-0 mb-2 text-lg font-semibold'>
-                        League settings
+            {otherTeams.length > 0 && (
+                <section aria-labelledby='league-rosters-title'>
+                    <h3 id='league-rosters-title' className='mt-0 mb-2 text-lg font-semibold'>
+                        Other league rosters
                     </h3>
-                    <dl className='m-0 grid gap-3 text-sm'>
-                        <div>
-                            <dt className='font-medium'>Scoring categories</dt>
-                            <dd className='m-0 text-muted-foreground'>
-                                {league.categories.map((category) => category.label).join(', ') || 'Unavailable'}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt className='font-medium'>Roster slots</dt>
-                            <dd className='m-0 text-muted-foreground'>
-                                {league.rosterPositions
-                                    .map(({ position, count }) => `${count} ${position}`)
-                                    .join(', ') || 'Unavailable'}
-                            </dd>
-                        </div>
-                    </dl>
+                    <div className='divide-y divide-border rounded-xl border border-border bg-card'>
+                        {otherTeams.map((team) => (
+                            <details key={team.teamKey} className='px-4'>
+                                <summary
+                                    className='min-h-11 list-inside cursor-pointer truncate py-2.5 font-medium'
+                                    title={team.name}
+                                >
+                                    {team.name}
+                                </summary>
+                                <div className='pb-3'>
+                                    <Roster team={team} />
+                                </div>
+                            </details>
+                        ))}
+                    </div>
                 </section>
-            </div>
+            )}
+
+            <section aria-labelledby='league-settings-title'>
+                <h3 id='league-settings-title' className='mt-0 mb-2 text-lg font-semibold'>
+                    League settings
+                </h3>
+                <dl className='m-0 grid gap-3 text-sm'>
+                    <div>
+                        <dt className='font-medium'>Scoring categories</dt>
+                        <dd className='m-0 text-muted-foreground'>
+                            {league.categories.map((category) => category.label).join(', ') || 'Unavailable'}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt className='font-medium'>Roster slots</dt>
+                        <dd className='m-0 text-muted-foreground'>
+                            {league.rosterPositions.map(({ position, count }) => `${count} ${position}`).join(', ') ||
+                                'Unavailable'}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
         </div>
     );
 }
@@ -145,21 +155,45 @@ function rankBackground(percentile: number | undefined) {
 }
 
 /** Show the manager's category positions followed by every Yahoo team total. */
-export function LeagueSeason({ season, userTeamKey }: { season: YahooSeason; userTeamKey: string }) {
-    if (season.coverage === 'unavailable') {
-        return <p role='status'>Yahoo credited season totals are unavailable for this league.</p>;
-    }
+export function LeagueSeason({
+    season,
+    league,
+    loading,
+    error
+}: {
+    season?: YahooSeason;
+    league: YahooLeague;
+    loading: boolean;
+    error?: ReactNode;
+}) {
+    const { userTeamKey } = league;
+    const ranked = withLeagueTeams(league, season?.coverage === 'unavailable' ? undefined : season);
+    const yourTeam = ranked.teams.find((team) => team.teamKey === userTeamKey);
+    const yourRanks = new Map(
+        ranked.ranks.filter(({ teamKey }) => teamKey === userTeamKey).map(({ categoryId, rank }) => [categoryId, rank])
+    );
+    const percentiles = categoryRankPercentiles(ranked.ranks);
+    const leagueSize = season?.teams.length ?? ranked.teams.length;
 
-    const yourTeam = season.teams.find((team) => team.teamKey === userTeamKey);
-    const otherTeams = season.teams.filter((team) => team.teamKey !== userTeamKey);
-    const orderedTeams = yourTeam ? [yourTeam, ...otherTeams] : otherTeams;
-    const percentiles = categoryRankPercentiles(season.ranks);
-    const ranks = new Map<string, Map<string, number>>();
-
-    for (const { categoryId, teamKey, rank } of season.ranks) {
-        const categoryRanks = ranks.get(categoryId) ?? new Map<string, number>();
-        categoryRanks.set(teamKey, rank);
-        ranks.set(categoryId, categoryRanks);
+    let notice = error;
+    if (loading)
+        notice = (
+            <p role='status' className='m-0'>
+                Loading Yahoo results…
+            </p>
+        );
+    if (season?.coverage === 'unavailable') {
+        notice = (
+            <p role='status' className='m-0'>
+                Yahoo credited season totals are unavailable for this league.
+            </p>
+        );
+    } else if (season?.coverage === 'partial' && !error) {
+        notice = (
+            <p role='status' className='m-0'>
+                Some Yahoo credited totals are unavailable.
+            </p>
+        );
     }
 
     return (
@@ -168,14 +202,12 @@ export function LeagueSeason({ season, userTeamKey }: { season: YahooSeason; use
                 <h3 id='season-title' className='mt-0 mb-2 text-lg font-semibold'>
                     Season category ranks
                 </h3>
-                {season.coverage === 'partial' && (
-                    <p className='mt-0 text-sm text-muted-foreground' role='status'>
-                        Some Yahoo credited totals are unavailable.
-                    </p>
-                )}
+                <LeagueStatus>{notice}</LeagueStatus>
                 <Table
+                    aria-busy={loading}
                     containerLabel='Your season category ranks'
                     containerClassName='rounded-xl border border-border bg-card'
+                    className='table-fixed'
                 >
                     <TableHeader>
                         <TableRow>
@@ -189,156 +221,398 @@ export function LeagueSeason({ season, userTeamKey }: { season: YahooSeason; use
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {season.categories.map((category) => (
-                            <TableRow key={category.id}>
-                                <TableHead scope='row'>{category.label}</TableHead>
-                                <TableCell className={statCell}>
-                                    {statValue(category, yourTeam?.values[category.id])}
-                                </TableCell>
-                                <TableCell className={statCell}>
-                                    {ranks.get(category.id)?.get(userTeamKey) ?? 'Unavailable'}
-                                </TableCell>
-                            </TableRow>
-                        ))}
+                        {ranked.categories.map((category) => {
+                            const rank = yourRanks.get(category.id);
+                            const comparison = percentiles.get(category.id)?.get(userTeamKey);
+                            const rankPercentile =
+                                rank !== undefined && comparison && comparison.comparableTeams >= 2
+                                    ? (100 * (leagueSize - rank)) / (leagueSize - 1)
+                                    : undefined;
+
+                            return (
+                                <TableRow key={category.id}>
+                                    <TableHead scope='row' className='whitespace-normal'>
+                                        {category.label}
+                                    </TableHead>
+                                    <TableCell className={statCell}>
+                                        {loading ? (
+                                            <StatPlaceholder />
+                                        ) : (
+                                            statValue(category, yourTeam?.values[category.id])
+                                        )}
+                                    </TableCell>
+                                    <TableCell className={statCell} style={rankBackground(rankPercentile)}>
+                                        {loading ? <StatPlaceholder /> : (rank ?? 'Unavailable')}
+                                    </TableCell>
+                                </TableRow>
+                            );
+                        })}
                     </TableBody>
                 </Table>
             </section>
 
-            <section aria-labelledby='all-teams-title' className='min-w-0'>
-                <h3 id='all-teams-title' className='mt-0 mb-2 text-lg font-semibold'>
-                    All teams’ Yahoo totals and ranks
-                </h3>
-                <Table
-                    containerLabel='All teams’ season category totals'
-                    containerClassName='rounded-xl border border-border bg-card'
-                >
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead scope='col'>Team</TableHead>
-                            {season.categories.map((category) => (
-                                <TableHead key={category.id} scope='col' className={statCell}>
-                                    {category.label}
-                                </TableHead>
-                            ))}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {orderedTeams.map((team) => (
-                            <TableRow key={team.teamKey}>
-                                <TableHead
-                                    scope='row'
-                                    className={team.teamKey === userTeamKey ? 'bg-secondary font-semibold' : undefined}
-                                >
-                                    {team.name}
-                                    {team.teamKey === userTeamKey && ' (you)'}
-                                </TableHead>
-                                {season.categories.map((category) => {
-                                    const rank = ranks.get(category.id)?.get(team.teamKey);
-                                    const strength = percentiles.get(category.id)?.get(team.teamKey);
-                                    return (
-                                        <TableCell
-                                            key={category.id}
-                                            className={statCell}
-                                            style={rankBackground(strength?.percentile)}
-                                        >
-                                            {statValue(category, team.values[category.id])}
-                                            {rank !== undefined && (
-                                                <span className='block text-xs text-muted-foreground'>Rank {rank}</span>
-                                            )}
-                                        </TableCell>
-                                    );
-                                })}
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </section>
+            <LeagueRankHeatmap
+                ranked={ranked}
+                userTeamKey={userTeamKey}
+                title='All teams’ Yahoo totals and ranks'
+                label='All teams’ season category totals'
+                loading={loading}
+            />
         </>
+    );
+}
+
+function countCategoryOutcomes(outcomes: YahooMatchupResult['outcome'][]) {
+    const score = { ahead: 0, behind: 0, tied: 0, unavailable: 0 };
+    for (const outcome of outcomes) score[outcome]++;
+    return score;
+}
+
+function TeamComparisonScore({
+    categories,
+    yourTeam,
+    opponent
+}: {
+    categories: YahooCategory[];
+    yourTeam: YahooTeamStats;
+    opponent: YahooTeamStats;
+}) {
+    // Score each opponent against the manager using the totals for this heatmap's period.
+    const results = compareMatchupCategories(categories, [yourTeam, opponent], yourTeam.teamKey);
+    const { ahead, behind, tied, unavailable } = countCategoryOutcomes(results.map(({ outcome }) => outcome));
+    if (ahead + behind + tied === 0) return null;
+
+    const record = tied ? `${ahead}–${behind}–${tied}` : `${ahead}–${behind}`;
+
+    return (
+        <span className='block text-xs font-normal text-muted-foreground tabular-nums'>
+            <span aria-hidden='true'>({record})</span>
+            <span className='sr-only'>
+                Your category score. Wins {ahead}, losses {behind}, ties {tied}.
+                {unavailable > 0 &&
+                    ` ${unavailable} ${unavailable === 1 ? 'category was' : 'categories were'} unavailable.`}
+            </span>
+        </span>
+    );
+}
+
+export function LeagueRankHeatmap({
+    ranked,
+    userTeamKey,
+    title,
+    label,
+    notice,
+    loading = false,
+    basis = 'credited'
+}: {
+    ranked: Pick<YahooSeason, 'categories' | 'ranks'> & { teams: (YahooTeamStats & { partial?: boolean })[] };
+    userTeamKey: string;
+    title: string;
+    label: string;
+    notice?: string;
+    loading?: boolean;
+    basis?: 'credited' | 'roster' | 'weekly';
+}) {
+    const headingId = useId();
+    const isRoster = basis === 'roster';
+    const teamColumn = cn('w-36', isRoster && 'sticky left-0 z-10 bg-card');
+    const categoryCell = cn(statCell, 'px-2 sm:px-3');
+    const yourTeam = ranked.teams.find((team) => team.teamKey === userTeamKey);
+    const otherTeams = ranked.teams.filter((team) => team.teamKey !== userTeamKey);
+    const orderedTeams = yourTeam ? [yourTeam, ...otherTeams] : otherTeams;
+    const percentiles = categoryRankPercentiles(ranked.ranks);
+    const ranks = new Map<string, Map<string, number>>();
+
+    for (const { categoryId, teamKey, rank } of ranked.ranks) {
+        const categoryRanks = ranks.get(categoryId) ?? new Map<string, number>();
+        categoryRanks.set(teamKey, rank);
+        ranks.set(categoryId, categoryRanks);
+    }
+
+    return (
+        <section aria-labelledby={headingId} className='min-w-0'>
+            <h3 id={headingId} className='mt-0 mb-2 text-lg font-semibold'>
+                {title}
+            </h3>
+            {isRoster && (
+                <p className='mt-0 max-w-prose text-sm text-muted-foreground'>
+                    Current rosters compared using Yahoo season rates. Counting stats are averaged per player, shooting
+                    percentages use combined makes and attempts, and fewer turnovers rank higher.
+                </p>
+            )}
+            {basis === 'weekly' && (
+                <LeagueStatus>
+                    {notice && (
+                        <p role='status' className='m-0'>
+                            {notice}
+                        </p>
+                    )}
+                </LeagueStatus>
+            )}
+            <Table
+                aria-busy={loading}
+                containerLabel={label}
+                containerClassName='rounded-xl border border-border bg-card'
+                className='table-fixed'
+                style={{ minWidth: `${9 + 6.5 * ranked.categories.length}rem` }}
+            >
+                <TableHeader>
+                    <TableRow>
+                        <TableHead scope='col' className={teamColumn}>
+                            Team
+                        </TableHead>
+                        {ranked.categories.map((category) => (
+                            <TableHead key={category.id} scope='col' className={cn(categoryCell, 'whitespace-normal')}>
+                                {category.label}
+                            </TableHead>
+                        ))}
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {orderedTeams.map((team) => (
+                        <TableRow key={team.teamKey}>
+                            <TableHead
+                                scope='row'
+                                className={cn(teamColumn, team.teamKey === userTeamKey && 'bg-secondary font-semibold')}
+                            >
+                                <TeamName name={team.name} isYours={team.teamKey === userTeamKey} />
+                                <div className='min-h-4 text-xs leading-4 font-normal text-muted-foreground'>
+                                    {isRoster && team.partial && 'Partial stats'}
+                                    {!isRoster && !loading && yourTeam && team.teamKey !== userTeamKey && (
+                                        <TeamComparisonScore
+                                            categories={ranked.categories}
+                                            yourTeam={yourTeam}
+                                            opponent={team}
+                                        />
+                                    )}
+                                </div>
+                            </TableHead>
+                            {ranked.categories.map((category) => {
+                                const value = team.values[category.id];
+                                const rank = ranks.get(category.id)?.get(team.teamKey);
+                                const strength = percentiles.get(category.id)?.get(team.teamKey);
+
+                                return (
+                                    <TableCell
+                                        key={category.id}
+                                        className={categoryCell}
+                                        style={rankBackground(strength?.percentile)}
+                                    >
+                                        <span className='block h-6 leading-6'>
+                                            {loading && <StatPlaceholder />}
+                                            {!loading && value == null && (
+                                                <>
+                                                    <span aria-hidden='true'>—</span>
+                                                    <span className='sr-only'>Unavailable</span>
+                                                </>
+                                            )}
+                                            {!loading && value != null && statValue(category, value)}
+                                        </span>
+                                        <span className='block h-4 text-xs leading-4 text-muted-foreground'>
+                                            {rank !== undefined && ordinal(rank)}
+                                        </span>
+                                    </TableCell>
+                                );
+                            })}
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </section>
+    );
+}
+
+export function LeagueRosterHeatmap({
+    league,
+    build,
+    loading
+}: {
+    league: Pick<YahooLeague, 'categories' | 'teams' | 'userTeamKey'>;
+    build?: YahooRosterBuild;
+    loading: boolean;
+}) {
+    const categories = league.categories.filter(({ key }) => key !== null);
+    if (!categories.length) return null;
+
+    return (
+        <LeagueRankHeatmap
+            ranked={{
+                categories,
+                teams: build?.teams ?? league.teams.map(({ teamKey, name }) => ({ teamKey, name, values: {} })),
+                ranks: build?.ranks ?? []
+            }}
+            userTeamKey={league.userTeamKey}
+            title='All league rosters'
+            label='All league rosters by category'
+            basis='roster'
+            loading={loading}
+        />
+    );
+}
+
+/** Supply the team rows during loading and fill in teams omitted from a Yahoo result. */
+function withLeagueTeams(league: YahooLeague, season?: YahooSeason) {
+    const teams = new Map<string, YahooTeamStats>();
+    for (const { teamKey, name } of league.teams) teams.set(teamKey, { teamKey, name, values: {} });
+    for (const team of season?.teams ?? []) teams.set(team.teamKey, team);
+
+    return {
+        categories: season?.categories ?? league.categories,
+        teams: [...teams.values()],
+        ranks: season?.ranks ?? []
+    };
+}
+
+/** Reuse the season heatmap for all credited totals from the current scoreboard. */
+export function LeagueWeek({
+    matchup,
+    league,
+    loading
+}: {
+    matchup?: YahooMatchup;
+    league: YahooLeague;
+    loading: boolean;
+}) {
+    const weeklyRanks = matchup?.weeklyRanks;
+    const ranked = withLeagueTeams(league, weeklyRanks);
+    const week = matchup?.week;
+    let notice: string | undefined;
+
+    if (!loading && (!weeklyRanks || weeklyRanks.coverage === 'unavailable' || week == null)) {
+        notice = 'Yahoo league-wide matchup totals are unavailable for this week.';
+    } else if (weeklyRanks && (weeklyRanks.coverage === 'partial' || ranked.teams.length > weeklyRanks.teams.length)) {
+        notice = 'Some Yahoo credited totals are unavailable.';
+    }
+
+    return (
+        <LeagueRankHeatmap
+            ranked={ranked}
+            userTeamKey={league.userTeamKey}
+            title={week == null ? 'Weekly league ranks' : `Week ${week} league ranks`}
+            label='All teams’ weekly category totals'
+            notice={notice}
+            loading={loading}
+            basis='weekly'
+        />
     );
 }
 
 const leadingCell = `${statCell} bg-[var(--heat-good)] font-semibold`;
 
 /** Display the Yahoo scoreboard from the manager’s side of the current pairing. */
-export function LeagueMatchup({ matchup, userTeamKey }: { matchup: YahooMatchup; userTeamKey: string }) {
-    const yourTeam = matchup.teams.find((team) => team.teamKey === userTeamKey);
-    const opponent = matchup.teams.find((team) => team.teamKey !== userTeamKey);
+export function LeagueMatchup({
+    matchup,
+    league,
+    loading,
+    error
+}: {
+    matchup?: YahooMatchup;
+    league: YahooLeague;
+    loading: boolean;
+    error?: ReactNode;
+}) {
+    const { userTeamKey } = league;
+    const yourTeam = matchup?.teams.find((team) => team.teamKey === userTeamKey);
+    const opponent = matchup?.teams.find((team) => team.teamKey !== userTeamKey);
+    const yourName = yourTeam?.name ?? league.teams.find((team) => team.teamKey === userTeamKey)?.name ?? 'Your team';
+    const unavailable = matchup?.coverage === 'unavailable' || !yourTeam || !opponent;
 
-    if (matchup.coverage === 'unavailable' || !yourTeam || !opponent) {
-        return <p role='status'>Yahoo’s current matchup results are unavailable for this league.</p>;
-    }
-
-    const startsOn = shortDate(matchup.startsOn);
-    const endsOn = shortDate(matchup.endsOn);
-    const week = matchup.week === null ? null : `Week ${matchup.week}`;
+    const startsOn = shortDate(matchup?.startsOn ?? null);
+    const endsOn = shortDate(matchup?.endsOn ?? null);
+    const week = matchup?.week == null ? null : `Week ${matchup.week}`;
     const period = [week, [startsOn, endsOn].filter(Boolean).join(' – ')].filter(Boolean).join(' · ');
-    const outcomes = new Map(matchup.results.map(({ categoryId, outcome }) => [categoryId, outcome]));
-    const score = { ahead: 0, behind: 0, tied: 0, unavailable: 0 };
-    for (const { id } of matchup.categories) score[outcomes.get(id) ?? 'unavailable']++;
+    const categories = matchup?.categories ?? league.categories;
+    const outcomes = new Map(matchup?.results.map(({ categoryId, outcome }) => [categoryId, outcome]));
+    const score = countCategoryOutcomes(categories.map(({ id }) => outcomes.get(id) ?? 'unavailable'));
     const hasScore = score.ahead + score.behind + score.tied > 0;
+    let notice = error;
+
+    if (loading) {
+        notice = (
+            <p role='status' className='m-0'>
+                Loading Yahoo results…
+            </p>
+        );
+    } else if (!error && unavailable) {
+        notice = (
+            <p role='status' className='m-0'>
+                Yahoo’s current matchup results are unavailable for this league.
+            </p>
+        );
+    } else if (!error && !hasScore) {
+        notice = (
+            <p role='status' className='m-0'>
+                No categories have comparable results yet.
+            </p>
+        );
+    } else if (!error && score.unavailable > 0) {
+        notice = (
+            <p role='status' className='m-0'>
+                Yahoo results are unavailable for {score.unavailable} categories.
+            </p>
+        );
+    }
 
     return (
         <section aria-labelledby='matchup-title' className='min-w-0'>
             <h3 id='matchup-title' className='mt-0 mb-2 text-lg font-semibold'>
-                Current matchup
+                Matchup
             </h3>
-            {period && <p className='mt-0 mb-2 text-sm text-muted-foreground'>{period}</p>}
-            {hasScore ? (
-                <p className='mt-0 mb-3 flex flex-wrap items-baseline gap-x-2'>
-                    <span className='text-sm font-medium'>Category score</span>
-                    <strong className='text-xl tabular-nums'>
-                        <span aria-hidden='true'>
-                            {score.ahead}–{score.behind}–{score.tied}
+            <p className='mt-0 mb-2 min-h-5 text-sm text-muted-foreground'>
+                {loading ? <StatPlaceholder className='w-24' /> : period}
+            </p>
+            <div className='mb-2 flex min-h-7 items-baseline gap-x-2'>
+                {hasScore && !unavailable && (
+                    <>
+                        <span className='text-sm font-medium'>Category score</span>
+                        <strong className='text-xl tabular-nums'>
+                            <span aria-hidden='true'>
+                                {score.ahead}–{score.behind}–{score.tied}
+                            </span>
+                            <span className='sr-only'>
+                                {score.ahead} wins, {score.behind} losses, {score.tied} ties
+                            </span>
+                        </strong>
+                        <span className='text-sm text-muted-foreground' aria-hidden='true'>
+                            W–L–T
                         </span>
-                        <span className='sr-only'>
-                            {score.ahead} wins, {score.behind} losses, {score.tied} ties
-                        </span>
-                    </strong>
-                    <span className='text-sm text-muted-foreground' aria-hidden='true'>
-                        W–L–T
-                    </span>
-                </p>
-            ) : (
-                <p className='mt-0 text-sm text-muted-foreground' role='status'>
-                    No categories have comparable results yet.
-                </p>
-            )}
-            {score.unavailable > 0 && (
-                <p className='mt-0 text-sm text-muted-foreground' role='status'>
-                    Yahoo results are unavailable for {score.unavailable}{' '}
-                    {score.unavailable === 1 ? 'category' : 'categories'}.
-                </p>
-            )}
+                    </>
+                )}
+                {loading && <StatPlaceholder className='self-center w-32' />}
+            </div>
+            <LeagueStatus>{notice}</LeagueStatus>
             <Table
+                aria-busy={loading}
                 containerLabel='Yahoo current matchup results'
                 containerClassName='rounded-xl border border-border bg-card'
+                className='table-fixed'
             >
                 <TableHeader>
                     <TableRow>
                         <TableHead scope='col'>Category</TableHead>
                         <TableHead scope='col' className={statCell}>
-                            {yourTeam.name} (you)
+                            <TeamName name={yourName} isYours className='justify-end' />
                         </TableHead>
                         <TableHead scope='col' className={statCell}>
-                            {opponent.name}
+                            <TeamName name={opponent?.name ?? 'Opponent'} className='justify-end' />
                         </TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {matchup.categories.map((category) => {
+                    {categories.map((category) => {
                         const outcome = outcomes.get(category.id);
                         return (
                             <TableRow key={category.id}>
-                                <TableHead scope='row'>
+                                <TableHead scope='row' className='whitespace-normal'>
                                     {category.label}
                                     {outcome === 'tied' && <span className='sr-only'> Tied</span>}
                                 </TableHead>
                                 <TableCell className={outcome === 'ahead' ? leadingCell : statCell}>
-                                    {statValue(category, yourTeam.values[category.id])}
+                                    {loading ? <StatPlaceholder /> : statValue(category, yourTeam?.values[category.id])}
                                     {outcome === 'ahead' && <span className='sr-only'> Leading</span>}
                                 </TableCell>
                                 <TableCell className={outcome === 'behind' ? leadingCell : statCell}>
-                                    {statValue(category, opponent.values[category.id])}
+                                    {loading ? <StatPlaceholder /> : statValue(category, opponent?.values[category.id])}
                                     {outcome === 'behind' && <span className='sr-only'> Leading</span>}
                                 </TableCell>
                             </TableRow>
@@ -392,7 +666,6 @@ function emptyAdviceMessage(view: YahooAnalysisView, reason: YahooRecommendation
 export function SwapAdvice({
     categories,
     view,
-    hasProfile,
     result,
     error,
     loading,
@@ -400,7 +673,6 @@ export function SwapAdvice({
 }: {
     categories: YahooCategory[];
     view: YahooAnalysisView;
-    hasProfile: boolean;
     result: YahooRecommendations | undefined;
     error: ReactNode;
     loading: boolean;
@@ -414,17 +686,7 @@ export function SwapAdvice({
             <h3 id='advice-title' className='mt-0 mb-2 text-lg font-semibold'>
                 Add/drop advice
             </h3>
-            {!hasProfile && (
-                <div className='flex flex-wrap items-center gap-3'>
-                    <p className='m-0 text-muted-foreground'>
-                        Set your category priorities for personalized suggestions.
-                    </p>
-                    <LinkButton to='/onboard' search={{ start: 'not-sure' }} variant='outline'>
-                        Take the quiz
-                    </LinkButton>
-                </div>
-            )}
-            {hasProfile && !error && !loading && (
+            {!error && !loading && (
                 <Button type='button' variant='outline' onClick={onRequest}>
                     {result ? 'Refresh advice' : 'Find add/drop options'}
                 </Button>

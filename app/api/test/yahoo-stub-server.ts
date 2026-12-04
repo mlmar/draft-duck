@@ -42,7 +42,12 @@ const app = await buildApp({
             return new Response(null, { status: 401 });
         }
 
-        return yahooLeagueFixture(url.pathname.replace('/fantasy/v2/', ''), { empty: bearer === 'Bearer stub:empty' });
+        return yahooLeagueFixture(url.pathname.replace('/fantasy/v2/', ''), {
+            empty: bearer === 'Bearer stub:empty',
+            previousSeasons: true,
+            currentGameKey: bearer === 'Bearer stub:previous' ? '469' : undefined,
+            additionalPair: 'same-week'
+        });
     }
 });
 
@@ -60,6 +65,7 @@ app.get<{ Querystring: { state?: string } }>('/__stub/yahoo/consent', async (req
         .send(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Stub Yahoo consent</title>
         <h1>Stub Yahoo consent</h1>
         <a href="${returnUrl({ code: `leagues.${state}` })}">Allow</a>
+        <a href="${returnUrl({ code: `previous.${state}` })}">Allow with previous leagues only</a>
         <a href="${returnUrl({ code: `empty.${state}` })}">Allow without leagues</a>
         <a href="${returnUrl({ error: 'access_denied' })}">Deny</a></html>`);
 });

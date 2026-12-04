@@ -1,4 +1,10 @@
 const leagueKeys = ['461.l.1200', '461.l.1201'];
+const previousLeagueKeys = ['454.l.1202', '446.l.1203'];
+const leagueSeasons = new Map([
+    ['461', '2026'],
+    ['454', '2025'],
+    ['446', '2024']
+]);
 
 function items(key: string, entries: unknown[]) {
     return {
@@ -20,6 +26,31 @@ function stats(points: number, turnovers: number, fgPercent: string, shooting: s
         coverage_type: 'season',
         season: '2026',
         stats: values.map(([stat_id, value]) => ({ stat: { stat_id, value } }))
+    };
+}
+
+function averages(totals: ReturnType<typeof stats>, omitGames: boolean) {
+    const games = Number(totals.stats.find(({ stat }) => stat.stat_id === 0)?.stat.value);
+    const perGame = totals.stats.map(({ stat }) => {
+        const { stat_id, value } = stat;
+        if (!(games > 0)) return { stat };
+
+        if (stat_id === 12 || stat_id === 19) return { stat: { stat_id, value: Number(value) / games } };
+        if (stat_id === 9004003) {
+            const volume = String(value)
+                .split('/')
+                .map((part) => Number(part) / games)
+                .join('/');
+            return { stat: { stat_id, value: volume } };
+        }
+
+        return { stat };
+    });
+
+    return {
+        ...totals,
+        coverage_type: 'average_season',
+        stats: omitGames ? perGame.filter(({ stat }) => stat.stat_id !== 0) : perGame
     };
 }
 
@@ -49,7 +80,7 @@ function player(
         { selected_position: [{ coverage_type: 'date', position: selected }] },
         { player_stats: production },
         ...(waiverDate ? [{ ownership: { ownership_type: 'waivers', waiver_date: waiverDate } }] : [])
-    ];
+    ] as const;
 }
 
 const ownPlayers = [
@@ -76,6 +107,8 @@ const waiver = player(31, 'Fixture Waiver Player', stats(400, 10, '.650', '65/10
 
 export type YahooFixtureOptions = {
     empty?: boolean;
+    previousSeasons?: boolean;
+    currentGameKey?: string;
     format?: string;
     moreCategories?: boolean;
     absentMatchup?: boolean;
@@ -83,6 +116,10 @@ export type YahooFixtureOptions = {
     seasonCoverage?: string;
     reportedSeason?: string;
     malformedMatchup?: 'wrong-team' | 'duplicate-team' | 'wrong-week';
+    additionalPair?: 'same-week' | 'wrong-week' | 'wrong-stat-week' | 'duplicate-team' | 'stale-duplicate';
+    staleOwnedPair?: 'dated' | 'undated';
+    malformedUnrelatedPair?: boolean;
+    omitAdditionalPairWeek?: boolean;
     paginated?: boolean;
     indexedRoster?: boolean;
     indexedScoreboard?: boolean;
@@ -91,15 +128,24 @@ export type YahooFixtureOptions = {
     missingRosterSample?: boolean;
     missingEligibleSample?: boolean;
     conflictingAvailability?: boolean;
+    rosterStatSource?: 'totals' | 'averages-without-volume' | 'wrong-period' | 'wrong-season';
+    extraRosterPlayers?: boolean;
 };
 
 export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = {}) {
+    const ownedLeagueKeys = options.previousSeasons ? [...leagueKeys, ...previousLeagueKeys] : leagueKeys;
+    const currentGameKey = options.currentGameKey ?? '461';
     const league = (leagueKey: string, ...subresources: object[]) => [
         [
             { league_key: leagueKey },
-            { name: leagueKey === leagueKeys[0] ? 'Stub NBA League' : 'Second Stub League' },
-            { num_teams: 2 },
-            { season: '2026' }
+            {
+                name:
+                    ['Stub NBA League', 'Second Stub League', 'Last Season League', 'Older Season League'][
+                        ownedLeagueKeys.indexOf(leagueKey)
+                    ] ?? 'Stub League'
+            },
+            { num_teams: options.additionalPair ? 4 : 2 },
+            { season: leagueSeasons.get(leagueKey.split('.')[0] ?? '') }
         ],
         ...subresources
     ];
@@ -117,6 +163,8 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
     const leagueKey = path.match(/(\d+\.l\.\d+)/)?.[1] ?? leagueKeys[0]!;
     const ownedTeamKey = `${leagueKey}.t.1`;
     const opponentKey = `${leagueKey}.t.2`;
+    const thirdTeamKey = `${leagueKey}.t.3`;
+    const fourthTeamKey = `${leagueKey}.t.4`;
     const yourTeam = 'Your Fixture Team';
     const opponent = 'Fixture Opponent';
     const rosterPlayers = [...ownPlayers];
@@ -127,6 +175,33 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
         );
     }
     if (options.missingRosterSample) rosterPlayers.push(player(15, 'Fixture Missing Sample', stats(0, 0, '-', '-')));
+    const labPlayers = [freeAgent, waiver, player(32, 'Fixture No Games Free Agent', stats(0, 0, '-', '-', 0))];
+    const preferTotals =
+        options.rosterStatSource === 'totals' || options.rosterStatSource === 'averages-without-volume';
+    const opponentGames = preferTotals ? 2 : 25;
+    const opponentPlayers = [
+        player(
+            20,
+            'Fixture Opponent Center',
+            stats(
+                25 * opponentGames,
+                opponentGames,
+                '.600',
+                `${6 * opponentGames}/${10 * opponentGames}`,
+                opponentGames
+            ),
+            { position: 'C', selected: 'C' }
+        )
+    ];
+    if (options.extraRosterPlayers) {
+        // Share a key across teams and add enough unique keys to require three stats batches.
+        opponentPlayers.push(ownPlayers[0]!);
+        opponentPlayers.push(
+            ...Array.from({ length: 24 }, (_, index) =>
+                player(200 + index, `Fixture Bench Player ${index}`, stats(250, 10, '.600', '60/100', 10))
+            )
+        );
+    }
     const extraCategories = options.moreCategories
         ? [
               { stat: { stat_id: 10, display_name: '3PTM', sort_order: '1' } },
@@ -145,21 +220,29 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
 
     const signedInUser = 'users;use_login=1/games;game_codes=nba';
     let fantasyContent;
-    if (path === `${signedInUser}/leagues` || path === `${signedInUser}/teams`) {
-        const gameChildren = path.endsWith('/leagues')
-            ? {
-                  leagues: items(
-                      'league',
-                      leagueKeys.map((key) => league(key))
-                  )
-              }
-            : {
-                  teams: items(
-                      'team',
-                      leagueKeys.map((key) => team(`${key}.t.1`, yourTeam))
-                  )
-              };
-        const nba = [[{ code: 'nba' }, { game_key: '461' }], gameChildren];
+    if (path === 'game/nba') {
+        fantasyContent = {
+            game: [{ code: 'nba' }, { game_key: currentGameKey }, { season: leagueSeasons.get(currentGameKey) }]
+        };
+    } else if (path === `${signedInUser}/leagues` || path === `${signedInUser}/teams`) {
+        const gameKeys = options.previousSeasons ? ['461', '454', '446'] : ['461'];
+        const nba = gameKeys.map((gameKey) => {
+            const keys = ownedLeagueKeys.filter((key) => key.startsWith(`${gameKey}.`));
+            const children = path.endsWith('/leagues')
+                ? {
+                      leagues: items(
+                          'league',
+                          keys.map((key) => league(key))
+                      )
+                  }
+                : {
+                      teams: items(
+                          'team',
+                          keys.map((key) => team(`${key}.t.1`, yourTeam))
+                      )
+                  };
+            return [[{ code: 'nba' }, { game_key: gameKey }], children];
+        });
         // Another sport must never confer authority, even when it carries a matching key.
         const nfl = [
             [{ code: 'nfl' }, { game_key: '123' }],
@@ -168,14 +251,20 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
                 teams: items('team', [team('123.l.321.t.1', 'Football fixture')])
             }
         ];
-        const games = items('game', options.empty ? [] : [nba, nfl]);
+        const games = items('game', options.empty ? [] : [...nba, nfl]);
         fantasyContent = { users: items('user', [[{ guid: 'fixture-only' }, { games }]]) };
     } else if (path.endsWith('/settings')) {
         fantasyContent = { league: league(leagueKey, { settings: [settings] }) };
     } else if (path.endsWith('/teams/roster')) {
         const teams = items('team', [
             team(ownedTeamKey, yourTeam, { roster: roster(rosterPlayers) }),
-            team(opponentKey, opponent, { roster: roster(otherPlayers) })
+            team(opponentKey, opponent, { roster: roster(opponentPlayers) }),
+            ...(options.additionalPair
+                ? [
+                      team(thirdTeamKey, 'Fixture Third Team', { roster: roster([]) }),
+                      team(fourthTeamKey, 'Fixture Fourth Team', { roster: roster([]) })
+                  ]
+                : [])
         ]);
         fantasyContent = { league: league(leagueKey, { teams }) };
     } else if (path.endsWith('/teams/stats')) {
@@ -188,7 +277,13 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
               };
         const teams = items('team', [
             team(ownedTeamKey, yourTeam, { team_stats: options.indexedTeamStats ? { 0: teamStats } : teamStats }),
-            team(opponentKey, opponent, { team_stats: stats(150, 20, '.500', '50/100') })
+            team(opponentKey, opponent, { team_stats: stats(150, 20, '.500', '50/100') }),
+            ...(options.additionalPair
+                ? [
+                      team(thirdTeamKey, 'Fixture Third Team', { team_stats: stats(120, 25, '.420', '42/100') }),
+                      team(fourthTeamKey, 'Fixture Fourth Team', { team_stats: stats(90, 30, '.410', '41/100') })
+                  ]
+                : [])
         ]);
         fantasyContent = { league: league(leagueKey, { teams }) };
     } else if (path.endsWith('/scoreboard')) {
@@ -196,27 +291,110 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
         if (options.malformedMatchup === 'wrong-team') matchupOpponentKey = '461.l.9999.t.2';
         if (options.malformedMatchup === 'duplicate-team') matchupOpponentKey = ownedTeamKey;
 
-        const teams = items('team', [
-            team(ownedTeamKey, yourTeam, {
-                team_stats: { ...stats(15, 5, '.500', '5/10'), coverage_type: 'week', week: '6' }
-            }),
-            team(matchupOpponentKey, opponent, {
-                team_stats: { ...stats(28, 4, '.500', '10/20'), coverage_type: 'week', week: '6' }
-            })
-        ]);
+        const ownedPairTeams = (week: string) =>
+            items('team', [
+                team(ownedTeamKey, yourTeam, {
+                    team_stats: { ...stats(15, 5, '.500', '5/10'), coverage_type: 'week', week }
+                }),
+                team(matchupOpponentKey, opponent, {
+                    team_stats: { ...stats(28, 4, '.500', '10/20'), coverage_type: 'week', week }
+                })
+            ]);
+        const teams = ownedPairTeams('6');
         const matchup = {
             week: options.malformedMatchup === 'wrong-week' ? '7' : '6',
             week_start: '2026-11-23',
             week_end: '2026-11-29',
             ...(options.indexedScoreboard ? { 0: { teams } } : { teams })
         };
-        const matchups = items('matchup', options.absentMatchup ? [] : [matchup]);
+        const pairings: unknown[] = options.absentMatchup ? [] : [matchup];
+        if (options.staleOwnedPair) {
+            const staleTeams = ownedPairTeams('5');
+            pairings.unshift({
+                ...matchup,
+                week: options.staleOwnedPair === 'dated' ? '5' : undefined,
+                ...(options.indexedScoreboard ? { 0: { teams: staleTeams } } : { teams: staleTeams })
+            });
+        }
+        if (options.malformedUnrelatedPair) pairings.unshift(null);
+
+        if (options.additionalPair) {
+            const pairWeek = options.additionalPair === 'wrong-week' ? '5' : '6';
+            const duplicatesOpponent =
+                options.additionalPair === 'duplicate-team' || options.additionalPair === 'stale-duplicate';
+            const thirdKey = duplicatesOpponent ? opponentKey : thirdTeamKey;
+            const hasStaleStats =
+                options.additionalPair === 'wrong-stat-week' || options.additionalPair === 'stale-duplicate';
+            const thirdWeek = hasStaleStats ? '5' : pairWeek;
+            const additionalTeams = items('team', [
+                team(thirdKey, 'Fixture Third Team', {
+                    team_stats: { ...stats(40, 2, '.600', '6/10'), coverage_type: 'week', week: thirdWeek }
+                }),
+                team(fourthTeamKey, 'Fixture Fourth Team', {
+                    team_stats: { ...stats(15, 9, '.350', '7/20'), coverage_type: 'week', week: pairWeek }
+                })
+            ]);
+            pairings.unshift({
+                ...matchup,
+                week: options.omitAdditionalPairWeek ? undefined : pairWeek,
+                ...(options.indexedScoreboard ? { 0: { teams: additionalTeams } } : { teams: additionalTeams })
+            });
+        }
+        const matchups = items('matchup', pairings);
         const scoreboard = options.indexedScoreboard ? { week: '6', 0: { matchups } } : { week: '6', matchups };
         fantasyContent = { league: league(leagueKey, { scoreboard }) };
+    } else if (path.includes('/players;search=')) {
+        const name = decodeURIComponent(path.split(';search=')[1]?.split(';')[0] ?? '').toLowerCase();
+        const catalog = [...rosterPlayers, ...opponentPlayers, ...labPlayers];
+        const players = catalog.flatMap((entry) => {
+            const [metadata] = entry;
+            if (!metadata[1].name.full.toLowerCase().includes(name)) return [];
+
+            let ownership: string | undefined;
+            if (rosterPlayers.includes(entry) || opponentPlayers.includes(entry)) ownership = 'team';
+            if (entry === freeAgent) ownership = 'freeagents';
+
+            return [ownership ? [...entry, { ownership: { ownership_type: ownership } }] : entry];
+        });
+
+        fantasyContent = { league: league(leagueKey, { players: items('player', players) }) };
+    } else if (path.includes('players;player_keys=') && path.includes('/stats')) {
+        const keys = new Set(path.split('players;player_keys=')[1]?.split('/')[0]?.split(','));
+        const averageRequest = path.endsWith(';type=average_season');
+        const matches = [...rosterPlayers, ...opponentPlayers, ...labPlayers].flatMap(
+            ([metadata, , { player_stats: source }]) => {
+                const [{ player_key: key }] = metadata;
+                if (!keys.delete(key)) return [];
+
+                let production = averageRequest ? averages(source, key === '461.p.10') : source;
+                if (
+                    options.rosterStatSource === 'wrong-period' ||
+                    (averageRequest && options.rosterStatSource === 'totals')
+                ) {
+                    production = { ...production, coverage_type: 'date' };
+                }
+                if (options.rosterStatSource === 'wrong-season') production = { ...production, season: '2025' };
+                if (averageRequest && options.rosterStatSource === 'averages-without-volume') {
+                    production = {
+                        ...production,
+                        stats: production.stats.filter(({ stat }) => stat.stat_id !== 9004003)
+                    };
+                }
+
+                return [[metadata, { 0: { player_stats: production } }]];
+            }
+        );
+        const players = items('player', matches);
+        fantasyContent = averageRequest ? { players } : { game: [[{ game_key: '461' }], { players }] };
     } else if (path.endsWith('/roster/players/stats')) {
-        fantasyContent = path.startsWith(`team/${opponentKey}/`)
-            ? { team: team(opponentKey, opponent, { roster: roster(otherPlayers) }) }
-            : { team: team(ownedTeamKey, yourTeam, { roster: roster(rosterPlayers) }) };
+        const teamKey = path.split('/')[1]!;
+        let name = yourTeam;
+        let players = rosterPlayers;
+        if (teamKey !== ownedTeamKey) {
+            name = teamKey === opponentKey ? opponent : 'Other Fixture Team';
+            players = otherPlayers;
+        }
+        fantasyContent = { team: team(teamKey, name, { roster: roster(players) }) };
     } else if (path.endsWith('/stat_categories')) {
         fantasyContent = { game: [[{ code: 'nba' }, { game_key: '461' }], { stat_categories: { stats: gameStats } }] };
     } else if (path.includes('/players;status=')) {

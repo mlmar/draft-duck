@@ -49,13 +49,13 @@ export function BuildCardFace({
             >
                 {namedBuildHelper(id, cats)}
             </span>
-            {/* The link description carries exact weights; hiding the plot prevents repeating them as an image label. */}
-            <div id={weightSummaryId} className='grid w-full gap-1'>
+            {/* The control description carries exact weights so the plot can stay hidden from screen readers. */}
+            <span id={weightSummaryId} className='grid w-full gap-1'>
                 <span className='sr-only'>Category weights: {weightSummary}</span>
-                <div aria-hidden='true'>
+                <span aria-hidden='true'>
                     <WeightChart enabledCats={cats} tuners={tuners} stances={stances} variant='mini' compact />
-                </div>
-            </div>
+                </span>
+            </span>
         </>
     );
 }

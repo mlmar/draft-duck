@@ -20,9 +20,10 @@ function isBrowser() {
 const profileStorage: StateStorage = {
     getItem(name) {
         if (!isBrowser()) return null;
-        const raw = localStorage.getItem(name);
-        if (raw == null) return null;
         try {
+            const raw = localStorage.getItem(name);
+            if (raw === null) return null;
+
             const parsed = draftProfileSchema.safeParse(JSON.parse(raw));
             if (!parsed.success) {
                 localStorage.removeItem(name);
@@ -30,7 +31,11 @@ const profileStorage: StateStorage = {
             }
             return JSON.stringify({ state: { profile: parsed.data }, version: 0 });
         } catch {
-            localStorage.removeItem(name);
+            try {
+                localStorage.removeItem(name);
+            } catch {
+                // Restricted storage is equivalent to starting without a saved build.
+            }
             return null;
         }
     },
@@ -54,9 +59,22 @@ const profileStorage: StateStorage = {
 
 export const useDraftProfileStore = create<DraftProfileState>()(
     persist(
-        (set) => ({
+        (set, get) => ({
             profile: null,
-            setProfile: (profile) => set({ profile }),
+            setProfile: (profile) => {
+                const previous = get().profile;
+                try {
+                    set({ profile });
+                } catch (error) {
+                    // Zustand changes the in-memory state before writing. Restore it if the save failed.
+                    try {
+                        set({ profile: previous });
+                    } catch {
+                        // The previous profile is back in memory even if storage is still blocked.
+                    }
+                    throw error;
+                }
+            },
             clearProfile: () => {
                 set({ profile: null });
                 if (isBrowser()) localStorage.removeItem(STORAGE_KEY);

@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router';
-import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
 
 const SITE_LINKS = [
     { to: '/', label: 'Home' },
@@ -10,7 +9,6 @@ const SITE_LINKS = [
 const linkClass = 'flex min-h-11 items-center text-muted-foreground hover:text-foreground';
 
 export function AppHeader({ focused = false }: { focused?: boolean }) {
-    const { profile } = useHydratedProfile();
     return (
         <header className='border-b border-border bg-card'>
             <div className='mx-auto flex min-h-18 max-w-[88rem] flex-wrap items-center justify-between gap-x-5 px-4 py-2 md:px-8'>
@@ -26,15 +24,6 @@ export function AppHeader({ focused = false }: { focused?: boolean }) {
                         <Link to='/' className={linkClass} activeProps={{ className: 'font-medium text-primary' }}>
                             Home
                         </Link>
-                        {profile ? (
-                            <Link
-                                to='/draft'
-                                className={linkClass}
-                                activeProps={{ className: 'font-medium text-primary' }}
-                            >
-                                Board
-                            </Link>
-                        ) : null}
                         <Link to='/team' className={linkClass} activeProps={{ className: 'font-medium text-primary' }}>
                             Team
                         </Link>

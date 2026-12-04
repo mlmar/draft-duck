@@ -1,8 +1,7 @@
 import { LinkButton } from '@/components/link-button';
 import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
-import { boardSearch } from '@/lib/quiz';
 import { restoreSummary } from '@draft-duck/core';
-import { LayoutList } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 // Cards on home are the first-run start. Returning users skip the quiz from here.
 export function EntryCtas({ inline = false }: { inline?: boolean }) {
@@ -22,8 +21,8 @@ export function EntryCtas({ inline = false }: { inline?: boolean }) {
                 <span className='text-sm text-muted-foreground'>Your saved build</span>
                 <span className='font-medium'>{restoreSummary(profile)}</span>
             </div>
-            <LinkButton to='/draft' search={boardSearch()}>
-                <LayoutList aria-hidden='true' /> Open your board
+            <LinkButton to='/team'>
+                Continue to Team <ArrowRight aria-hidden='true' />
             </LinkButton>
         </div>
     );

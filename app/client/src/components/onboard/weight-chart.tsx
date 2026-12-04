@@ -43,7 +43,7 @@ export function WeightChart({ enabledCats, tuners, stances, variant = 'default',
     if (variant === 'mini') {
         // Compact is opt-in for preset cards so onboarding retains its responsive mini-chart sizing.
         return (
-            <div
+            <span
                 role='img'
                 aria-label={summary}
                 className={cn('grid gap-x-1', compact ? 'h-20' : 'h-20 lg:h-48 lg:gap-x-3')}
@@ -54,21 +54,21 @@ export function WeightChart({ enabledCats, tuners, stances, variant = 'default',
                     const punted = isPunt(stances, cat, value);
                     const pct = Math.max(0, Math.min(100, (value / TUNER_MAX) * 100));
                     return (
-                        <div key={cat} className='flex min-w-0 flex-col items-center justify-end gap-1'>
-                            <div
+                        <span key={cat} className='flex min-w-0 flex-col items-center justify-end gap-1'>
+                            <span
                                 className={cn(
                                     'relative w-full overflow-hidden rounded-sm bg-muted',
                                     compact ? 'h-12' : 'h-12 lg:h-40'
                                 )}
                             >
-                                <div
+                                <span
                                     className={cn(
                                         'absolute inset-x-0 bottom-0 rounded-sm',
                                         punted ? 'bg-muted-foreground/40' : 'bg-primary'
                                     )}
                                     style={{ height: `${pct}%` }}
                                 />
-                            </div>
+                            </span>
                             <span
                                 className={cn(
                                     'max-w-full truncate text-muted-foreground',
@@ -78,10 +78,10 @@ export function WeightChart({ enabledCats, tuners, stances, variant = 'default',
                             >
                                 {CAT_LABELS[cat]}
                             </span>
-                        </div>
+                        </span>
                     );
                 })}
-            </div>
+            </span>
         );
     }
 

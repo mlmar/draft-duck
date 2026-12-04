@@ -1,6 +1,6 @@
 # Draft Duck
 
-Draft Duck is a CSV-backed fantasy basketball category draft helper. The onboarding quiz saves a `DraftProfile`; the Fastify API ranks players with weighted category z-scores; the draft board can group the ranked list into rounds.
+Draft Duck helps fantasy basketball managers choose a build, prepare for a draft, and analyze a connected Yahoo league. The public draft board uses CSV season data and weighted category z-scores. The Team workspace uses Yahoo data for current rosters, season ranks, matchup scores, and add/drop advice in supported NBA head-to-head categories leagues.
 
 ## Run locally
 
@@ -25,10 +25,10 @@ Five consecutive season sets, including advanced-stat CSVs, support reproducible
 
 ## Project map
 
-- `app/client`: TanStack Start quiz and draft board
-- `app/api`: Fastify `/health`, `/players`, and `/rank`
-- `app/core`: CSV provider, profile schema, category ranker, and draft helpers
+- `app/client`: TanStack Start quiz, draft board, and Yahoo Team workspace
+- `app/api`: Fastify draft ranking, Yahoo OAuth, and authenticated league reads
+- `app/core`: Profile schema, CSV draft ranking, and Yahoo category analysis
 - `app/data`: season CSV exports
 - `docs`: [roadmap](docs/README.md), milestone history, experiment records, and [deployment guide](docs/deploy.md)
 
-The saved browser profile uses `dd.draftProfile`. There are no accounts, live league imports, or market ADP.
+The saved build lives in `dd.draftProfile` in the browser. The Team workspace requires Yahoo authorization, while the draft board is public. [Yahoo workspace behavior and verification](docs/changes/2026-12-02-yahoo-roster-analysis.md)

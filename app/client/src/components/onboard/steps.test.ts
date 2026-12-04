@@ -1,30 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { nextOnboardStepId, previousOnboardStepId, stepsForPath } from '@/components/onboard/steps';
-import { applyArchetype, DEFAULT_QUIZ_DRAFT, startWalk } from '@/lib/quiz';
+import { buildStep } from '@/components/onboard/steps';
+import { appendWalkAnswer, DEFAULT_QUIZ_DRAFT, startWalk, undoLastWalkAnswer } from '@/lib/quiz';
 
-describe('stepsForPath Continue and Back', () => {
-    it('named Continue is league then review', () => {
-        const draft = applyArchetype(DEFAULT_QUIZ_DRAFT, 'puntFt');
-        expect(stepsForPath('named', draft).map((step) => step.id)).toEqual(['league', 'review']);
-        expect(nextOnboardStepId('named', draft, 'league')).toBe('review');
-        expect(nextOnboardStepId('named', draft, 'review')).toBeUndefined();
-        expect(previousOnboardStepId('named', draft, 'league')).toBeUndefined();
-        expect(previousOnboardStepId('named', draft, 'review')).toBe('league');
+describe('buildStep', () => {
+    it('lets the custom editor and legacy named build review save directly', () => {
+        expect(buildStep('custom', DEFAULT_QUIZ_DRAFT)).toMatchObject({ id: 'stances', index: 0, count: 1 });
+        expect(buildStep('named', DEFAULT_QUIZ_DRAFT)).toMatchObject({ id: 'review', index: 0, count: 1 });
     });
 
-    it('custom Continue is stances then league then review', () => {
-        const draft = applyArchetype(DEFAULT_QUIZ_DRAFT, 'custom');
-        expect(stepsForPath('custom', draft).map((step) => step.id)).toEqual(['stances', 'league', 'review']);
-        expect(nextOnboardStepId('custom', draft, 'stances')).toBe('league');
-        expect(nextOnboardStepId('custom', draft, 'league')).toBe('review');
-        expect(previousOnboardStepId('custom', draft, 'league')).toBe('stances');
-    });
+    it('shows only category questions and an editable review, with Back returning to the final question', () => {
+        const walk = startWalk(DEFAULT_QUIZ_DRAFT, 7);
+        const questions = walk.walkQuestionIds ?? [];
+        expect(questions.length).toBeGreaterThan(0);
+        expect(buildStep('not-sure', walk)).toMatchObject({ id: 'walk', index: 0, questionId: questions[0] });
 
-    it('Not sure Continue after snap is league then review', () => {
-        const draft = startWalk(DEFAULT_QUIZ_DRAFT, 7);
-        expect(stepsForPath('not-sure', draft).map((step) => step.id)).toEqual(['walk', 'league', 'review']);
-        expect(nextOnboardStepId('not-sure', draft, 'walk')).toBe('league');
-        expect(nextOnboardStepId('not-sure', draft, 'league')).toBe('review');
-        expect(previousOnboardStepId('not-sure', draft, 'league')).toBe('walk');
+        const complete = questions.reduce((draft, _, index) => appendWalkAnswer(draft, 'left', index), walk);
+        expect(buildStep('not-sure', complete)).toMatchObject({
+            id: 'review',
+            index: questions.length,
+            count: questions.length + 1
+        });
+
+        const reopened = undoLastWalkAnswer(complete);
+        expect(buildStep('not-sure', reopened)).toMatchObject({
+            id: 'walk',
+            index: questions.length - 1,
+            questionId: questions.at(-1)
+        });
     });
 });

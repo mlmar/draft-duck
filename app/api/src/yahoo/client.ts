@@ -1,9 +1,13 @@
 import {
     analyzeYahooRosterBuild,
+    isYahooReserveSlot,
+    rankSeasonCategories,
     type CatKey,
     type YahooCategory,
     type YahooCoverage,
     type YahooDropCandidate,
+    type YahooLabPlayerSample,
+    type YahooLabSearchPlayer,
     type YahooLeague,
     type YahooLeagueOption,
     type YahooMatchup,
@@ -12,18 +16,24 @@ import {
     type YahooRoster,
     type YahooRosterPlayer,
     type YahooSeason,
+    type YahooSeasonStatSource,
+    type YahooTeamLabSnapshot,
     type YahooTeamStats
 } from '@draft-duck/core';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const API_ROOT = 'https://fantasysports.yahooapis.com/fantasy/v2/';
 const NBA_GAMES = 'users;use_login=1/games;game_codes=nba';
 const PAGE_SIZE = 25;
 const MAX_PLAYER_PAGES = 36;
-const ROSTER_READ_CONCURRENCY = 4;
+const PLAYER_STAT_BATCH_SIZE = 10;
+const PLAYER_STAT_CONCURRENCY = 2;
+const REQUEST_TIMEOUT_MS = 25_000;
+const READ_TIMEOUT_MS = 8_000;
+const RETRY_DELAYS_MS = [250, 500];
 const LEAGUE_KEY = /^\d+\.l\.\d+$/;
 const TEAM_KEY = /^\d+\.l\.\d+\.t\.\d+$/;
 const PLAYER_KEY = /^\d+\.p\.\d+$/;
-const RESERVE_SLOTS = new Set(['IL', 'IL+', 'IR', 'IR+', 'NA']);
 const CATEGORY_KEYS = new Map<string, CatKey>([
     ['PTS', 'pts'],
     ['POINTS', 'pts'],
@@ -66,10 +76,12 @@ type MemberLeague = Omit<YahooLeague, 'teams'> & {
     statDefinitions: StatDefinition[];
     finished: boolean;
 };
-type Player = { roster: YahooRosterPlayer; totals: Fields; stats: Map<string, string | number> };
+type PlayerStats = { reported: Fields; stats: Map<string, string | number> };
+type Player = PlayerStats & { roster: YahooRosterPlayer };
 type PlayerProduction = { player: YahooDropCandidate; sample: 'ready' | 'no-games' | 'missing' };
 
 export const yahooLeagueKeyPattern = LEAGUE_KEY;
+export const yahooPlayerKeyPattern = PLAYER_KEY;
 
 export class YahooLeagueError extends Error {
     constructor(
@@ -83,6 +95,18 @@ export class YahooLeagueError extends Error {
 
 function invalidYahooResponse() {
     return new YahooLeagueError(502, 'YAHOO_UPSTREAM', 'Yahoo returned an unexpected league response.');
+}
+
+function unavailableYahoo() {
+    return new YahooLeagueError(503, 'YAHOO_UNAVAILABLE', 'Yahoo is temporarily unavailable. Try again shortly.');
+}
+
+function retryAfterMs(header: string | null) {
+    if (header === null) return 0;
+    if (/^\d+$/.test(header)) return Number(header) * 1_000;
+
+    const date = Date.parse(header);
+    return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 0;
 }
 
 function object(value: unknown): Fields | null {
@@ -125,11 +149,11 @@ function collection(value: unknown, key: string): Fields[] {
     return members.map((member) => fields(fields(member)[key]));
 }
 
-function requiredCollection(value: unknown, key: string): Fields[] {
+function requiredCollection(value: unknown, key: string, { allowMalformedEntries = false } = {}): Fields[] {
     const raw = object(value);
     const entries = collection(value, key);
     const unrecognized = !entries.length && !Array.isArray(value) && numeric(raw?.count) !== 0;
-    const malformed = entries.some((entry) => !Object.keys(entry).length);
+    const malformed = !allowMalformedEntries && entries.some((entry) => !Object.keys(entry).length);
     if (unrecognized || malformed) throw invalidYahooResponse();
 
     return entries;
@@ -201,6 +225,10 @@ function statValues(stats: unknown) {
         if (id && (typeof value === 'string' || typeof value === 'number')) values.set(id, value);
     }
     return values;
+}
+
+function playerStats(data: unknown): PlayerStats {
+    return { reported: fieldsWithIndexedEntry(data), stats: statValues(data) };
 }
 
 function percentage(value: string | number | undefined) {
@@ -280,7 +308,7 @@ function player(data: Fields, roster: Fields): Player {
         flag(data.is_editable) !== false &&
         flag(roster.is_editable) !== false &&
         position !== null &&
-        !RESERVE_SLOTS.has(position.toUpperCase());
+        !isYahooReserveSlot(position);
 
     return {
         roster: {
@@ -290,31 +318,57 @@ function player(data: Fields, roster: Fields): Player {
             eligiblePositions,
             canDrop
         },
-        totals: fieldsWithIndexedEntry(data.player_stats),
-        stats: statValues(data.player_stats)
+        ...playerStats(data.player_stats)
     };
 }
 
-/** A missing game count or unexpected split cannot be used as a per-game sample. */
 function production(entry: Player, league: MemberLeague, metadata: StatDefinition[]): PlayerProduction {
-    const base = {
-        playerKey: entry.roster.playerKey,
-        name: entry.roster.name,
-        positions: entry.roster.eligiblePositions
+    const sample = normalizePlayerProduction(entry, league, metadata);
+    return {
+        player: {
+            playerKey: entry.roster.playerKey,
+            name: entry.roster.name,
+            positions: entry.roster.eligiblePositions,
+            ...(sample.status === 'ready' ? sample.production : { values: {}, shooting: {} })
+        },
+        sample: sample.status
     };
-    const season = string(entry.totals.season);
-    const split = string(entry.totals.coverage_type);
-    const games = numeric(findStat(entry.stats, metadata, ['GP', 'GAMESPLAYED']));
-    const expectedPeriod = (!split || split === 'season') && (!season || !league.season || season === league.season);
+}
 
-    if (!expectedPeriod || games === null || !Number.isInteger(games) || games < 1) {
-        return {
-            player: { ...base, values: {}, shooting: {} },
-            sample: expectedPeriod && games === 0 ? 'no-games' : 'missing'
-        };
-    }
+/** Only season totals need a games-played divisor. An unlabeled batch cannot establish the stat period. */
+function normalizePlayerProduction(
+    { reported, stats }: PlayerStats,
+    league: MemberLeague,
+    metadata: StatDefinition[],
+    batchSource?: YahooSeasonStatSource
+): YahooLabPlayerSample {
+    const missing = { status: 'missing' } as const;
+    const season = string(reported.season);
+    const split = string(reported.coverage_type);
+    const expectedSplit = split === (batchSource ?? 'season');
+    const expectedSeason = league.season !== null && season === league.season;
+    const wrongPeriod = batchSource
+        ? !expectedSplit || !expectedSeason
+        : (split !== null && !expectedSplit) || (season !== null && league.season !== null && !expectedSeason);
+    if (wrongPeriod) return missing;
 
-    const values = creditedValues(league.categories, entry.stats);
+    const reportedGames = findStat(stats, metadata, ['GP', 'GAMESPLAYED']);
+    const games = numeric(reportedGames);
+    if (games === 0) return { status: 'no-games' };
+
+    const averages = batchSource === 'average_season';
+    const validGames = games !== null && Number.isInteger(games) && games > 0;
+    if (!validGames && (!averages || reportedGames !== undefined)) return missing;
+
+    const divisor = averages ? 1 : (games ?? 1);
+    const values = creditedValues(league.categories, stats);
+    const shooting = shootingTotals(stats, metadata, divisor);
+    const hasProduction =
+        Object.values(values).some((value) => value !== null && value > 0) ||
+        Object.values(shooting).some(({ attempted }) => attempted > 0);
+    // Without GP, an empty or all-zero average can be Yahoo's placeholder for a player who never appeared.
+    if (!validGames && !hasProduction) return missing;
+
     for (const category of league.categories) {
         const value = values[category.id];
         if (
@@ -324,11 +378,23 @@ function production(entry: Player, league: MemberLeague, metadata: StatDefinitio
             category.key !== 'ftPct' &&
             !category.label.includes('%')
         ) {
-            values[category.id] = value / games;
+            values[category.id] = value / divisor;
         }
     }
 
-    return { player: { ...base, values, shooting: shootingTotals(entry.stats, metadata, games) }, sample: 'ready' };
+    return { status: 'ready', production: { values, shooting } };
+}
+
+function matchesStatPeriod(reported: Fields, league: MemberLeague, coverage: 'season' | 'week', week?: number | null) {
+    const sourceCoverage = string(reported.coverage_type);
+    const sourceSeason = string(reported.season);
+    const sourceWeek = numeric(reported.week);
+    const wrongCoverage = sourceCoverage !== null && sourceCoverage !== coverage;
+    const wrongSeason = sourceSeason !== null && league.season !== null && sourceSeason !== league.season;
+    const wrongWeek =
+        coverage === 'week' && week !== undefined && week !== null && sourceWeek !== null && sourceWeek !== week;
+
+    return !wrongCoverage && !wrongSeason && !wrongWeek;
 }
 
 function teamStats(
@@ -338,16 +404,10 @@ function teamStats(
     week?: number | null
 ): YahooTeamStats {
     const reported = fieldsWithIndexedEntry(team.team_stats);
-    const sourceCoverage = string(reported.coverage_type);
-    const sourceSeason = string(reported.season);
-    const sourceWeek = numeric(reported.week);
-    const wrongCoverage = sourceCoverage !== null && sourceCoverage !== coverage;
-    const wrongSeason = sourceSeason !== null && league.season !== null && sourceSeason !== league.season;
-    const wrongWeek =
-        coverage === 'week' && week !== undefined && week !== null && sourceWeek !== null && sourceWeek !== week;
-
     // A response for another scoring window cannot establish a credited result for this view.
-    const stats = wrongCoverage || wrongSeason || wrongWeek ? new Map<string, string | number>() : statValues(reported);
+    const stats = matchesStatPeriod(reported, league, coverage, week)
+        ? statValues(reported)
+        : new Map<string, string | number>();
     return {
         teamKey: requiredKey(team.team_key, TEAM_KEY),
         name: requiredName(team.name),
@@ -370,6 +430,79 @@ function getYahooCoverage(categories: YahooCategory[], teams: YahooTeamStats[]):
     return available === categories.length * teams.length ? 'complete' : 'partial';
 }
 
+function inScoreboardWeek(matchup: Fields, week: number | null) {
+    if (week === null) return true;
+
+    const reportedWeek = numeric(matchup.week);
+    if (reportedWeek !== null) return reportedWeek === week;
+
+    // An undated pairing inherits the scoreboard week unless its stat rows identify a different week.
+    const teamWeeks = collection(matchup.teams, 'team')
+        .map((team) => numeric(fieldsWithIndexedEntry(team.team_stats).week))
+        .filter((teamWeek) => teamWeek !== null);
+    return teamWeeks.length === 0 || teamWeeks.includes(week);
+}
+
+/** A scoreboard can omit teams on a bye, or contain results for different scoring weeks. */
+function scoreboardRanks(league: MemberLeague, matchups: Fields[], week: number | null): YahooSeason {
+    const { categories, expectedTeams, leagueKey } = league;
+    if (week === null || !Number.isInteger(week) || week < 1) {
+        return { categories, teams: [], ranks: [], coverage: 'unavailable' };
+    }
+
+    const teamsByKey = new Map<string, YahooTeamStats | null>();
+    let partial = false;
+    for (const matchup of matchups) {
+        if (!inScoreboardWeek(matchup, week)) {
+            partial = true;
+            continue;
+        }
+
+        const pairing = collection(matchup.teams, 'team');
+        if (!pairing.length) partial = true;
+
+        for (const team of pairing) {
+            const key = string(team.team_key);
+            const reported = fieldsWithIndexedEntry(team.team_stats);
+            if (
+                !key ||
+                !TEAM_KEY.test(key) ||
+                !key.startsWith(`${leagueKey}.t.`) ||
+                !string(team.name) ||
+                !matchesStatPeriod(reported, league, 'week', week)
+            ) {
+                partial = true;
+                continue;
+            }
+
+            const stats = teamStats(team, league, 'week', week);
+            if (getYahooCoverage(categories, [stats]) === 'unavailable') {
+                partial = true;
+                continue;
+            }
+
+            if (teamsByKey.has(key)) {
+                // Conflicting credited rows make this team's totals ambiguous for the league-wide ranking.
+                teamsByKey.set(key, null);
+                partial = true;
+                continue;
+            }
+
+            teamsByKey.set(key, stats);
+        }
+    }
+
+    const teams = [...teamsByKey.values()].filter((team) => team !== null);
+    const coverage = getYahooCoverage(categories, teams);
+    const missingTeams = expectedTeams !== null && teams.length !== expectedTeams;
+    return {
+        categories,
+        teams,
+        ranks: rankSeasonCategories(categories, teams),
+        coverage: coverage === 'complete' && (partial || missingTeams) ? 'partial' : coverage
+    };
+}
+
 function validateTeams(teams: { teamKey: string }[], league: MemberLeague) {
     const keys = new Set(teams.map((team) => team.teamKey));
     if (keys.size !== teams.length || (league.expectedTeams !== null && teams.length !== league.expectedTeams)) {
@@ -383,7 +516,7 @@ function validateTeams(teams: { teamKey: string }[], league: MemberLeague) {
 function canFillSlot(slot: string, positions: string[]) {
     const eligible = positions
         .map((position) => position.toUpperCase())
-        .filter((position) => !RESERVE_SLOTS.has(position));
+        .filter((position) => !isYahooReserveSlot(position));
     if (slot === 'BN' || slot === 'UTIL') return eligible.length > 0;
     if (slot === 'G') return eligible.some((position) => position === 'PG' || position === 'SG' || position === 'G');
     if (slot === 'F') return eligible.some((position) => position === 'SF' || position === 'PF' || position === 'F');
@@ -392,57 +525,84 @@ function canFillSlot(slot: string, positions: string[]) {
 
 export class YahooLeagueClient {
     // All constituent reads share a deadline, so paging cannot hold a route open indefinitely.
-    private readonly deadline = AbortSignal.timeout(25_000);
+    private readonly deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    private readonly expiresAt = performance.now() + REQUEST_TIMEOUT_MS;
+    private throttledUntil = 0;
 
     constructor(
         private readonly accessToken: string,
         private readonly fetcher: typeof fetch = fetch
     ) {}
 
+    private async waitToRead(backoff: number | null) {
+        if (backoff === null) throw unavailableYahoo();
+
+        const retryAt = performance.now() + backoff;
+        // A concurrent read can extend Yahoo's cooldown while this read is waiting.
+        while (true) {
+            const now = performance.now();
+            const readAt = Math.max(retryAt, this.throttledUntil);
+            if (this.deadline.aborted || Math.max(now, readAt) >= this.expiresAt) throw unavailableYahoo();
+            if (readAt <= now) return;
+
+            try {
+                await delay(readAt - now, undefined, { signal: this.deadline });
+            } catch {
+                throw unavailableYahoo();
+            }
+        }
+    }
+
     private async read(resource: string) {
         const url = new URL(resource, API_ROOT);
         url.searchParams.set('format', 'json');
 
-        try {
-            const response = await this.fetcher(url, {
-                headers: { Authorization: `Bearer ${this.accessToken}`, Accept: 'application/json' },
-                redirect: 'error',
-                signal: AbortSignal.any([this.deadline, AbortSignal.timeout(8_000)])
-            });
+        await this.waitToRead(0);
+        for (const backoff of [...RETRY_DELAYS_MS, null]) {
+            const signal = AbortSignal.any([this.deadline, AbortSignal.timeout(READ_TIMEOUT_MS)]);
+            let response: Response;
+            try {
+                response = await this.fetcher(url, {
+                    headers: { Authorization: `Bearer ${this.accessToken}`, Accept: 'application/json' },
+                    redirect: 'error',
+                    signal
+                });
+            } catch (error) {
+                if (!signal.aborted && !(error instanceof TypeError)) throw invalidYahooResponse();
+                await this.waitToRead(backoff);
+                continue;
+            }
 
             if (response.status === 401) {
                 throw new YahooLeagueError(401, 'YAHOO_RECONNECT', 'Reconnect your Yahoo account to continue.');
             }
 
             if (response.status === 429 || response.status >= 500) {
-                throw new YahooLeagueError(
-                    503,
-                    'YAHOO_UNAVAILABLE',
-                    'Yahoo is temporarily unavailable. Try again shortly.'
-                );
+                const wait = retryAfterMs(response.headers.get('Retry-After'));
+                this.throttledUntil = Math.max(this.throttledUntil, performance.now() + wait);
+                await response.body?.cancel().catch(() => undefined);
+                await this.waitToRead(backoff);
+                continue;
             }
 
             if (!response.ok) throw invalidYahooResponse();
 
-            const content = object(object(await response.json())?.fantasy_content);
+            let body: unknown;
+            try {
+                body = await response.json();
+            } catch {
+                if (!signal.aborted) throw invalidYahooResponse();
+                await this.waitToRead(backoff);
+                continue;
+            }
+
+            const content = object(object(body)?.fantasy_content);
             if (!content) throw invalidYahooResponse();
 
             return content;
-        } catch (error) {
-            if (error instanceof YahooLeagueError) throw error;
-            if (
-                this.deadline.aborted ||
-                (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name))
-            ) {
-                throw new YahooLeagueError(
-                    503,
-                    'YAHOO_UNAVAILABLE',
-                    'Yahoo is temporarily unavailable. Try again shortly.'
-                );
-            }
-
-            throw invalidYahooResponse();
         }
+
+        throw unavailableYahoo();
     }
 
     private async nbaChildren(resource: 'teams' | 'leagues') {
@@ -454,10 +614,21 @@ export class YahooLeagueClient {
     }
 
     async list(): Promise<YahooLeagueOption[]> {
+        const [ownedLeagues, gameContent] = await Promise.all([this.nbaChildren('leagues'), this.read('game/nba')]);
+        const currentGame = fields(gameContent.game);
+        const currentGameKey = requiredKey(currentGame.game_key, /^\d+$/);
+        if (currentGame.code !== 'nba') throw invalidYahooResponse();
+
         const leagues = new Map<string, YahooLeagueOption>();
-        for (const league of await this.nbaChildren('leagues')) {
+        for (const league of ownedLeagues) {
             const leagueKey = requiredKey(league.league_key, LEAGUE_KEY);
-            leagues.set(leagueKey, { leagueKey, name: requiredName(league.name) });
+            const isCurrentSeason = leagueKey.startsWith(`${currentGameKey}.l.`);
+            leagues.set(leagueKey, {
+                leagueKey,
+                name: requiredName(league.name),
+                season: string(league.season) ?? (isCurrentSeason ? string(currentGame.season) : null),
+                isCurrentSeason
+            });
         }
 
         return [...leagues.values()].sort((first, second) => {
@@ -557,30 +728,41 @@ export class YahooLeagueClient {
         const teams = requiredCollection(resource.teams, 'team').map((team) => teamStats(team, league, 'season'));
         validateTeams(teams, league);
 
-        // Preserve Yahoo's credited totals as received. Weekly reconstruction needs live reconciliation.
         return { categories: league.categories, teams, coverage: getYahooCoverage(league.categories, teams) };
     }
 
-    async matchup(league: MemberLeague): Promise<Omit<YahooMatchup, 'results'>> {
+    async matchup(league: MemberLeague, { includeWeeklyRanks = false } = {}): Promise<Omit<YahooMatchup, 'results'>> {
         const content = await this.read(`league/${league.leagueKey}/scoreboard`);
         const resource = fields(content.league);
         if (resource.league_key !== league.leagueKey) throw invalidYahooResponse();
 
         const scoreboard = fieldsWithIndexedEntry(resource.scoreboard);
         const scoreboardWeek = numeric(scoreboard.week);
-        const matchups = scoreboard.matchups === undefined ? [] : requiredCollection(scoreboard.matchups, 'matchup');
-        const owned = matchups
-            .map(fieldsWithIndexedEntry)
-            .filter((matchup) =>
-                collection(matchup.teams, 'team').some((team) => team.team_key === league.userTeamKey)
+        const matchups =
+            scoreboard.matchups === undefined
+                ? []
+                : requiredCollection(scoreboard.matchups, 'matchup', { allowMalformedEntries: true }).map(
+                      fieldsWithIndexedEntry
+                  );
+        const isOwnedPairing = (matchup: Fields) =>
+            collection(matchup.teams, 'team').some((team) => team.team_key === league.userTeamKey);
+        const currentMatchups = matchups.filter((matchup) => inScoreboardWeek(matchup, scoreboardWeek));
+        const currentOwned = currentMatchups.filter(isOwnedPairing);
+        const [matchup] = currentOwned;
+        if (currentOwned.length > 1) throw invalidYahooResponse();
+
+        // A stale owned pairing can coexist with a valid current scoreboard when the manager has a bye.
+        if (!matchup && matchups.some(isOwnedPairing)) {
+            const hasCurrentPairing = currentMatchups.some((entry) =>
+                collection(entry.teams, 'team').some((team) => {
+                    const key = string(team.team_key);
+                    return key && TEAM_KEY.test(key) && key.startsWith(`${league.leagueKey}.t.`);
+                })
             );
-        const [matchup] = owned;
-        const matchupWeek = numeric(matchup?.week);
-        if (owned.length > 1 || (matchupWeek !== null && scoreboardWeek !== null && matchupWeek !== scoreboardWeek)) {
-            throw invalidYahooResponse();
+            if (!hasCurrentPairing) throw invalidYahooResponse();
         }
 
-        const week = matchupWeek ?? scoreboardWeek;
+        const week = scoreboardWeek ?? numeric(matchup?.week);
         const teams = collection(matchup?.teams, 'team').map((team) => teamStats(team, league, 'week', week));
         const teamKeys = new Set(teams.map((team) => team.teamKey));
         if (
@@ -598,7 +780,8 @@ export class YahooLeagueClient {
             coverage: getYahooCoverage(league.categories, teams),
             week,
             startsOn: string(matchup?.week_start),
-            endsOn: string(matchup?.week_end)
+            endsOn: string(matchup?.week_end),
+            ...(includeWeeklyRanks && { weeklyRanks: scoreboardRanks(league, matchups, week) })
         };
     }
 
@@ -608,7 +791,8 @@ export class YahooLeagueClient {
         if (team.team_key !== teamKey) throw invalidYahooResponse();
 
         const roster = fieldsWithIndexedEntry(team.roster);
-        const players = requiredCollection(roster.players, 'player').map((data) => player(data, roster));
+        const entries = requiredCollection(roster.players, 'player');
+        const players = entries.map((data) => player(data, roster));
         if (new Set(players.map(({ roster }) => roster.playerKey)).size !== players.length)
             throw invalidYahooResponse();
         return players;
@@ -621,38 +805,205 @@ export class YahooLeagueClient {
         return [...league.statDefinitions, ...definitions(fields(game.stat_categories).stats)];
     }
 
-    async rosterBuild(league: MemberLeague) {
-        const [{ teams }, metadata] = await Promise.all([this.rosters(league), this.playerStatDefinitions(league)]);
-        const rosters = [];
+    private async readPlayerStatsBatch(
+        league: MemberLeague,
+        playerKeys: string[],
+        metadata: StatDefinition[],
+        source: YahooSeasonStatSource
+    ) {
+        const requested = new Set(playerKeys);
+        const players = `players;player_keys=${[...requested].join(',')}`;
+        const gameKey = league.leagueKey.split('.')[0];
+        const resource =
+            source === 'average_season' ? `${players}/stats;type=average_season` : `game/${gameKey}/${players}/stats`;
+        const samples = new Map<string, YahooLabPlayerSample>();
+        const content = await this.read(resource);
+        const data = source === 'average_season' ? content : fieldsWithIndexedEntry(content.game);
+        const rows = requiredCollection(data.players, 'player', { allowMalformedEntries: true });
 
-        // League membership supplies the team keys. Batch reads under the shared provider deadline.
-        for (let start = 0; start < teams.length; start += ROSTER_READ_CONCURRENCY) {
-            const batch = teams.slice(start, start + ROSTER_READ_CONCURRENCY);
-            const results = await Promise.all(
-                batch.map(async ({ teamKey }) => {
-                    const entries = await this.rosterPlayers(teamKey);
-                    let partial = false;
-                    const players = entries.flatMap((entry) => {
-                        const position = entry.roster.position?.toUpperCase();
-                        if (position && RESERVE_SLOTS.has(position)) return [];
+        // Duplicate rows are ambiguous even if only one of them has usable stats.
+        const seen = new Set<string>();
+        for (const entry of rows) {
+            const row = fieldsWithIndexedEntry(entry);
+            const key = string(row.player_key);
+            if (!key || !requested.has(key)) continue;
 
-                        const { sample, player } = production(entry, league, metadata);
-                        if (sample === 'no-games') return [];
+            if (seen.has(key)) {
+                samples.delete(key);
+                continue;
+            }
 
-                        // Compare the sampled roster and mark coverage when a slot or season sample is missing.
-                        if (!position || sample === 'missing') {
-                            partial = true;
-                            return [];
-                        }
-                        return [player];
-                    });
-                    return { teamKey, players, partial };
-                })
-            );
-            rosters.push(...results);
+            seen.add(key);
+            const normalized = normalizePlayerProduction(playerStats(row.player_stats), league, metadata, source);
+            if (normalized.status !== 'missing') samples.set(key, normalized);
         }
 
-        return analyzeYahooRosterBuild(league.categories, rosters, league.userTeamKey);
+        return samples;
+    }
+
+    private async seasonPlayerStats(league: MemberLeague, playerKeys: string[], metadata: StatDefinition[]) {
+        const batches: string[][] = [];
+        for (let start = 0; start < playerKeys.length; start += PLAYER_STAT_BATCH_SIZE) {
+            batches.push(playerKeys.slice(start, start + PLAYER_STAT_BATCH_SIZE));
+        }
+
+        // Bulk scoring can still use other batches after an upstream failure.
+        const readBatch = async (batch: string[], source: YahooSeasonStatSource) => {
+            try {
+                return await this.readPlayerStatsBatch(league, batch, metadata, source);
+            } catch (error) {
+                if (error instanceof YahooLeagueError && error.statusCode === 503) return null;
+                if (error instanceof YahooLeagueError && error.statusCode === 502)
+                    return new Map<string, YahooLabPlayerSample>();
+                throw error;
+            }
+        };
+
+        const [first, ...remaining] = batches;
+        let source: YahooSeasonStatSource = 'average_season';
+        if (!first) return { source, samples: new Map<string, YahooLabPlayerSample>() };
+
+        // Select one source for the whole comparison so every roster is measured on the same basis.
+        let samples = await readBatch(first, source);
+        if (samples) {
+            const shootingKeys = league.categories
+                .map(({ key }) => key)
+                .filter((key) => key === 'fgPct' || key === 'ftPct');
+            const shootingCoverage = (rows: Map<string, YahooLabPlayerSample>) => {
+                const values = [...rows.values()];
+                return shootingKeys.filter((key) =>
+                    values.some((sample) => sample.status === 'ready' && sample.production.shooting[key] !== undefined)
+                ).length;
+            };
+
+            const measured = shootingCoverage(samples);
+            if (samples.size === 0 || measured < shootingKeys.length) {
+                const totals = await readBatch(first, 'season');
+                const preservesSamples = totals && [...samples.keys()].every((key) => totals.has(key));
+                if (totals?.size && preservesSamples && (samples.size === 0 || shootingCoverage(totals) > measured)) {
+                    source = 'season';
+                    samples = totals;
+                }
+            }
+        }
+
+        const combined = new Map(samples);
+        for (let start = 0; start < remaining.length; start += PLAYER_STAT_CONCURRENCY) {
+            const group = remaining.slice(start, start + PLAYER_STAT_CONCURRENCY);
+            const results = await Promise.all(group.map((batch) => readBatch(batch, source)));
+            for (const result of results) {
+                for (const [key, sample] of result ?? []) combined.set(key, sample);
+            }
+        }
+
+        return { source, samples: combined };
+    }
+
+    private async currentRosterBuild(league: MemberLeague) {
+        const [{ teams }, metadata] = await Promise.all([this.rosters(league), this.playerStatDefinitions(league)]);
+        const active = new Set<string>();
+        for (const { players } of teams) {
+            for (const { playerKey, position } of players) {
+                if (position && !isYahooReserveSlot(position)) active.add(playerKey);
+            }
+        }
+
+        const { samples, source } = await this.seasonPlayerStats(league, [...active], metadata);
+        const rosters = teams.map(({ teamKey, name, players: roster }) => {
+            let partial = false;
+            const players = roster.flatMap(({ playerKey, position }) => {
+                if (position && isYahooReserveSlot(position)) return [];
+
+                const sample = samples.get(playerKey);
+                if (sample?.status === 'no-games') return [];
+                if (!position || sample?.status !== 'ready') {
+                    partial = true;
+                    return [];
+                }
+
+                return [sample.production];
+            });
+            return { teamKey, name, players, partial };
+        });
+
+        const actual = analyzeYahooRosterBuild(league.categories, rosters, league.userTeamKey);
+        return { teams, samples, source, actual };
+    }
+
+    async rosterBuild(league: MemberLeague) {
+        return (await this.currentRosterBuild(league)).actual;
+    }
+
+    async teamLab(league: MemberLeague): Promise<YahooTeamLabSnapshot> {
+        const { categories, season, userTeamKey } = league;
+        if (season === null) {
+            throw new YahooLeagueError(422, 'YAHOO_SEASON_UNKNOWN', 'Yahoo did not return the league season.');
+        }
+
+        const { teams, samples, source, actual } = await this.currentRosterBuild(league);
+        const team = teams.find(({ teamKey }) => teamKey === userTeamKey);
+        if (!team) throw invalidYahooResponse();
+
+        const roster = team.players.map((entry) => {
+            const position = entry.position?.toUpperCase();
+            const included = !!position && !isYahooReserveSlot(position);
+            const sample = included ? samples.get(entry.playerKey) : undefined;
+
+            return { ...entry, included, sample: sample ?? { status: 'missing' as const } };
+        });
+
+        return { userTeamKey, categories, season, source, roster, actual };
+    }
+
+    async searchPlayers(league: MemberLeague, name: string): Promise<YahooLabSearchPlayer[]> {
+        const content = await this.read(
+            `league/${league.leagueKey}/players;search=${encodeURIComponent(name)};count=20;out=ownership`
+        );
+        const resource = fieldsWithIndexedEntry(content.league);
+        if (resource.league_key !== league.leagueKey) throw invalidYahooResponse();
+
+        const gamePrefix = `${league.leagueKey.split('.')[0]}.p.`;
+        const players = new Map<string, YahooLabSearchPlayer>();
+        for (const row of requiredCollection(resource.players, 'player', { allowMalformedEntries: true })) {
+            const entry = fieldsWithIndexedEntry(row);
+            const key = string(entry.player_key);
+            if (!key || !PLAYER_KEY.test(key) || !key.startsWith(gamePrefix) || players.has(key)) continue;
+
+            const fullName = string(fields(entry.name).full ?? entry.name);
+            if (!fullName) continue;
+
+            const { eligiblePositions } = player(entry, {}).roster;
+            const ownershipType = string(fields(entry.ownership).ownership_type)?.toLowerCase();
+            const ownership = {
+                freeagents: 'free-agent',
+                waivers: 'waiver',
+                team: 'rostered'
+            } as const;
+            const label = Object.hasOwn(ownership, ownershipType ?? '')
+                ? ownership[ownershipType as keyof typeof ownership]
+                : null;
+
+            players.set(key, { playerKey: key, name: fullName, eligiblePositions, ownership: label });
+            if (players.size === 20) break;
+        }
+
+        return [...players.values()];
+    }
+
+    async teamLabPlayerStats(
+        league: MemberLeague,
+        playerKey: string,
+        season: string,
+        source: YahooSeasonStatSource
+    ): Promise<YahooLabPlayerSample> {
+        const gamePrefix = `${league.leagueKey.split('.')[0]}.p.`;
+        if (!playerKey.startsWith(gamePrefix) || league.season !== season) {
+            throw new YahooLeagueError(400, 'INVALID_PLAYER', 'Choose a player from this Yahoo league season.');
+        }
+
+        const metadata = await this.playerStatDefinitions(league);
+        const samples = await this.readPlayerStatsBatch(league, [playerKey], metadata, source);
+        return samples.get(playerKey) ?? { status: 'missing' };
     }
 
     /** Read only candidates Yahoo currently places in each league availability pool. */
@@ -738,7 +1089,7 @@ export class YahooLeagueClient {
         for (const entry of players) {
             const { position, canDrop } = entry.roster;
             const slot = position?.toUpperCase();
-            if (slot && RESERVE_SLOTS.has(slot)) continue;
+            if (slot && isYahooReserveSlot(slot)) continue;
 
             const { sample, player } = production(entry, league, metadata);
             if (sample === 'no-games') continue;

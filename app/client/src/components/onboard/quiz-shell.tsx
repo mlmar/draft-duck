@@ -1,9 +1,9 @@
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ArrowLeft, ArrowRight, LayoutList } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
-// Quiet progress plus the question. Sticky Back / Continue. Copy and order stay in STEPS.
+// Keep step actions within reach while the category controls scroll.
 
 type QuizShellProps = {
     title: string;
@@ -13,8 +13,6 @@ type QuizShellProps = {
     onBack?: () => void;
     onContinue?: () => void;
     continueLabel?: string;
-    continueDisabled?: boolean;
-    banner?: ReactNode;
     children: ReactNode;
 };
 
@@ -26,8 +24,6 @@ export function QuizShell({
     onBack,
     onContinue,
     continueLabel = 'Continue',
-    continueDisabled = false,
-    banner,
     children
 }: QuizShellProps) {
     // First paint already sits at the current fraction. Turn on the ease after that so mount does not tween from empty.
@@ -43,7 +39,6 @@ export function QuizShell({
     return (
         <div className='flex min-h-[calc(100dvh-10rem)] flex-col'>
             <header className='grid gap-3'>
-                {banner}
                 <div
                     role='progressbar'
                     aria-valuenow={stepIndex + 1}
@@ -75,20 +70,8 @@ export function QuizShell({
                             </Button>
                         ) : null}
                         {onContinue ? (
-                            <Button
-                                type='button'
-                                onClick={onContinue}
-                                disabled={continueDisabled}
-                                size='lg'
-                                className='ml-auto px-6'
-                            >
-                                {continueLabel.toLowerCase().includes('board') ? (
-                                    <LayoutList aria-hidden='true' />
-                                ) : null}
-                                {continueLabel}
-                                {!continueLabel.toLowerCase().includes('board') ? (
-                                    <ArrowRight aria-hidden='true' />
-                                ) : null}
+                            <Button type='button' onClick={onContinue} size='lg' className='ml-auto px-6'>
+                                {continueLabel} <ArrowRight aria-hidden='true' />
                             </Button>
                         ) : null}
                     </div>

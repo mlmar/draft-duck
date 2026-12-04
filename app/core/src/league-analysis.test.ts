@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     analyzeYahooRosterBuild,
+    analyzeYahooRosterScenario,
     categoryRankPercentiles,
     compareMatchupCategories,
     rankSeasonCategories,
@@ -13,6 +14,7 @@ import type {
     YahooPickupCandidate,
     YahooProduction,
     YahooSeason,
+    YahooTeamLabSnapshot,
     YahooTeamStats,
     YahooValues
 } from './league-data.ts';
@@ -148,6 +150,8 @@ describe('Yahoo roster strengths', () => {
         const rosters = [
             {
                 teamKey: 'you',
+                name: 'Your team',
+                partial: false,
                 players: [
                     drop('volume', { '12': 16, '15': 1, '19': 2 }, { fgPct: { made: 9, attempted: 20 } }),
                     drop('one-shot', { '12': 8, '15': 2, '19': 0 }, { fgPct: { made: 1, attempted: 1 } })
@@ -155,18 +159,105 @@ describe('Yahoo roster strengths', () => {
             },
             {
                 teamKey: 'opponent',
+                name: 'League opponent',
+                partial: true,
                 players: [drop('regular', { '12': 12, '19': 3 }, { fgPct: { made: 5, attempted: 10 } })]
             }
         ];
 
         expect(analyzeYahooRosterBuild(categories, rosters, 'you')).toEqual({
             strengths: { '12': 50, '15': null, '5': 0, '19': 100 },
-            coverage: 'partial'
+            coverage: 'partial',
+            teams: [
+                {
+                    teamKey: 'you',
+                    name: 'Your team',
+                    partial: false,
+                    values: { '12': 12, '15': 1.5, '5': 10 / 21, '19': 1 }
+                },
+                {
+                    teamKey: 'opponent',
+                    name: 'League opponent',
+                    partial: true,
+                    values: { '12': 12, '15': null, '5': 0.5, '19': 3 }
+                }
+            ],
+            ranks: [
+                { categoryId: '12', teamKey: 'you', rank: 1 },
+                { categoryId: '12', teamKey: 'opponent', rank: 1 },
+                { categoryId: '5', teamKey: 'opponent', rank: 1 },
+                { categoryId: '5', teamKey: 'you', rank: 2 },
+                { categoryId: '19', teamKey: 'you', rank: 1 },
+                { categoryId: '19', teamKey: 'opponent', rank: 2 }
+            ]
         });
+
         expect(analyzeYahooRosterBuild([assists], rosters, 'you')).toEqual({
             strengths: { '15': null },
-            coverage: 'unavailable'
+            coverage: 'unavailable',
+            teams: [
+                { teamKey: 'you', name: 'Your team', partial: false, values: { '15': 1.5 } },
+                { teamKey: 'opponent', name: 'League opponent', partial: true, values: { '15': null } }
+            ],
+            ranks: []
         });
+    });
+});
+
+describe('Yahoo roster scenarios', () => {
+    const categories = [points, fieldGoals, turnovers];
+    const guard = drop('guard', { '12': 8, '19': 1 }, { fgPct: { made: 1, attempted: 2 } });
+    const bench = drop('bench', { '12': 12, '19': 1 }, { fgPct: { made: 4, attempted: 8 } });
+    const opponent = drop('opponent-player', { '12': 12, '19': 2 }, { fgPct: { made: 6, attempted: 10 } });
+    const snapshot: YahooTeamLabSnapshot = {
+        userTeamKey: 'you',
+        season: '2026',
+        source: 'season',
+        categories,
+        roster: [guard, bench].map((production) => ({
+            playerKey: production.playerKey,
+            name: production.name,
+            eligiblePositions: production.positions,
+            position: production === bench ? 'BN' : 'SG',
+            included: true,
+            canDrop: true,
+            sample: { status: 'ready', production }
+        })),
+        actual: analyzeYahooRosterBuild(
+            categories,
+            [
+                { teamKey: 'you', name: 'Your team', players: [guard, bench], partial: false },
+                { teamKey: 'peer', name: 'Peer', players: [opponent], partial: false }
+            ],
+            'you'
+        )
+    };
+
+    it('keeps the trade target on its peer team when scoring the scenario and restores Actual on reset', () => {
+        const edited = analyzeYahooRosterScenario(
+            snapshot,
+            new Map([['guard', { status: 'ready', production: opponent }]])
+        );
+        const reset = analyzeYahooRosterScenario(snapshot, new Map());
+
+        expect(edited.teams[1]).toBe(snapshot.actual.teams[1]);
+        expect(edited.teams[0]?.values).toEqual({ '12': 12, '19': 1.5, '5': 10 / 18 });
+        expect(edited.strengths).toEqual({ '12': 50, '19': 100, '5': 0 });
+        expect(reset).toBe(snapshot.actual);
+        expect(snapshot.actual.strengths).toEqual({ '12': 0, '19': 100, '5': 0 });
+    });
+
+    it('does not improve a category by dropping a replacement with missing inputs', () => {
+        const partial = analyzeYahooRosterScenario(
+            snapshot,
+            new Map([['bench', { status: 'ready', production: { values: { '12': 20, '19': 0 }, shooting: {} } }]])
+        );
+        const noGames = analyzeYahooRosterScenario(snapshot, new Map([['bench', { status: 'no-games' }]]));
+
+        expect(partial.strengths).toEqual({ '12': 100, '19': 100, '5': null });
+        expect(partial.coverage).toBe('partial');
+        expect(noGames.strengths).toEqual({ '12': null, '19': null, '5': null });
+        expect(noGames.coverage).toBe('unavailable');
     });
 });
 
