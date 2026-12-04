@@ -3,18 +3,22 @@ export type { ArchetypeId, CatKey, CatStance, DataMode, DraftProfile, PlayerSeas
 export { ARCHETYPE_IDS, CAT_KEYS, CAT_LABELS, DATA_MODES } from './types.ts';
 export {
     analyzeYahooRosterBuild,
+    analyzeYahooRosterScenario,
     categoryRankPercentiles,
     compareMatchupCategories,
     prepareYahooSwapAdvice,
     rankSeasonCategories,
     recommendYahooSwaps
 } from './league-analysis.ts';
+export { isYahooReserveSlot } from './league-data.ts';
 export type {
     YahooAnalysisView,
     YahooCategory,
     YahooCategoryChange,
     YahooCoverage,
     YahooDropCandidate,
+    YahooLabPlayerSample,
+    YahooLabSearchPlayer,
     YahooLeague,
     YahooLeagueOption,
     YahooMatchup,
@@ -28,6 +32,8 @@ export type {
     YahooRosterPlayer,
     YahooSeason,
     YahooSeasonRank,
+    YahooSeasonStatSource,
+    YahooTeamLabSnapshot,
     YahooTeamStats,
     YahooValues
 } from './league-data.ts';

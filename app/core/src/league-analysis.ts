@@ -3,6 +3,7 @@ import type {
     YahooCategory,
     YahooCategoryChange,
     YahooDropCandidate,
+    YahooLabPlayerSample,
     YahooMatchup,
     YahooMatchupResult,
     YahooPickupCandidate,
@@ -12,6 +13,7 @@ import type {
     YahooRosterBuild,
     YahooSeason,
     YahooSeasonRank,
+    YahooTeamLabSnapshot,
     YahooTeamStats,
     YahooValues
 } from './league-data.ts';
@@ -22,7 +24,7 @@ import type { DraftProfile } from './types.ts';
 type ShootingKey = keyof YahooProduction['shooting'];
 type ShootingVolume = NonNullable<YahooProduction['shooting'][ShootingKey]>;
 type ScoringCategory = { category: YahooCategory; weight: number; target: boolean };
-type RosterProduction = { teamKey: string; players: YahooProduction[]; partial?: boolean };
+type RosterProduction = { teamKey: string; name: string; players: YahooProduction[]; partial: boolean };
 type Percentile = { percentile: number; comparableTeams: number };
 type SwapContext = {
     view: YahooAnalysisView;
@@ -63,7 +65,7 @@ function materialThreshold(category: YahooCategory): number {
     return category.key === 'fgPct' || category.key === 'ftPct' ? 0.0005 : 0.05;
 }
 
-/** Sort comparable credited values independently in each category and leave unavailable values unranked. */
+/** Rank comparable team values independently in each category. */
 export function rankSeasonCategories(categories: YahooCategory[], teams: YahooTeamStats[]): YahooSeasonRank[] {
     return categories.flatMap((category) => {
         const comparable = teams
@@ -117,17 +119,63 @@ export function analyzeYahooRosterBuild(
     userTeamKey: string
 ): YahooRosterBuild {
     const mapped = categories.filter(({ key }) => key !== null);
-    const teams = rosters.map(({ teamKey, players }) => ({
+    const teams = rosters.map(({ teamKey, name, players, partial }) => ({
         teamKey,
-        name: teamKey,
+        name,
+        partial,
         values: Object.fromEntries(mapped.map((category) => [category.id, rosterCategoryRate(category, players)]))
     }));
-    const percentiles = categoryRankPercentiles(rankSeasonCategories(mapped, teams));
+
+    return rankRosterBuild(mapped, teams, userTeamKey);
+}
+
+/** Replace only the manager's row, using the same peer values for every scenario. */
+export function analyzeYahooRosterScenario(
+    { actual, categories, roster, userTeamKey }: YahooTeamLabSnapshot,
+    replacements: ReadonlyMap<string, YahooLabPlayerSample>
+): YahooRosterBuild {
+    if (!replacements.size) return actual;
+
+    const mapped = categories.filter(({ key }) => key !== null);
+    let partial = false;
+    const players = roster.flatMap(({ playerKey, position, included, sample }) => {
+        if (!included) {
+            partial ||= position === null;
+            return [];
+        }
+
+        const replacement = replacements.get(playerKey);
+        if (replacement?.status === 'ready') return [replacement.production];
+        if (replacement) {
+            // An unmeasured pickup must not improve the scenario by disappearing from the calculation.
+            partial = true;
+            return [{ values: {}, shooting: {} }];
+        }
+        if (sample.status === 'ready') return [sample.production];
+
+        partial ||= sample.status === 'missing';
+        return [];
+    });
+    const values = Object.fromEntries(mapped.map((category) => [category.id, rosterCategoryRate(category, players)]));
+    const teams = actual.teams.map((team) => (team.teamKey === userTeamKey ? { ...team, partial, values } : team));
+
+    return rankRosterBuild(mapped, teams, userTeamKey);
+}
+
+function rankRosterBuild(
+    categories: YahooCategory[],
+    teams: YahooRosterBuild['teams'],
+    userTeamKey: string
+): YahooRosterBuild {
+    const observedRanks = rankSeasonCategories(categories, teams);
+    const percentiles = categoryRankPercentiles(observedRanks);
+    const ranks = observedRanks.filter(({ categoryId }) => (percentiles.get(categoryId)?.size ?? 0) >= 2);
+
     let measured = 0;
-    let complete = rosters.every(({ partial }) => !partial);
+    let complete = teams.every(({ partial }) => !partial);
     const strengths: YahooValues = {};
 
-    for (const { id } of mapped) {
+    for (const { id } of categories) {
         const rank = percentiles.get(id)?.get(userTeamKey);
         strengths[id] = null;
         if (!rank || rank.comparableTeams < 2) {
@@ -137,11 +185,13 @@ export function analyzeYahooRosterBuild(
 
         strengths[id] = rank.percentile;
         measured++;
-        if (rank.comparableTeams !== rosters.length) complete = false;
+        if (rank.comparableTeams !== teams.length) complete = false;
     }
 
-    if (measured === 0) return { strengths, coverage: 'unavailable' };
-    return { strengths, coverage: complete ? 'complete' : 'partial' };
+    let coverage: YahooRosterBuild['coverage'] = complete ? 'complete' : 'partial';
+    if (measured === 0) coverage = 'unavailable';
+
+    return { strengths, coverage, teams, ranks };
 }
 
 function rosterCategoryRate({ id, key }: YahooCategory, players: YahooProduction[]) {

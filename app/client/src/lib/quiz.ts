@@ -17,6 +17,7 @@ import {
     type CatStance,
     type DataMode,
     type DraftProfile,
+    type NamedBuildId,
     type WalkChoiceId
 } from '@draft-duck/core';
 
@@ -131,6 +132,12 @@ export function applyArchetype(draft: QuizDraft, id: ArchetypeId): QuizDraft {
     };
 }
 
+/** Match the nine-category preset shown on Home while retaining saved draft settings. */
+export function namedBuildDraft(id: NamedBuildId, profile: DraftProfile | null): QuizDraft {
+    const draft = profile ? profileToQuizDraft(profile) : DEFAULT_QUIZ_DRAFT;
+    return applyArchetype(applyPreset(draft, '9cat'), id);
+}
+
 export function setCatStance(draft: QuizDraft, cat: CatKey, stance: Exclude<CatStance, 'custom'>): QuizDraft {
     const next = applyCatStance(draft.stances, draft.intensity, cat, stance, draft.enabledCats);
     return withArchetypeFromStances({ ...draft, stances: next.stances, intensity: next.intensity });
@@ -195,7 +202,7 @@ export function appendWalkAnswer(draft: QuizDraft, side: WalkChoiceId, q: number
     };
 }
 
-// Pop one answer and replay from an empty preview. From League this also clears the snapped named build.
+// Pop one answer and clear the snapped build when returning from review.
 export function undoLastWalkAnswer(draft: QuizDraft): QuizDraft {
     const answers = (draft.walkAnswers ?? []).slice(0, -1);
     return {
@@ -244,26 +251,8 @@ export function profileToQuizDraft(profile: DraftProfile): QuizDraft {
     };
 }
 
-export function onboardPath(draft: QuizDraft): OnboardPath {
-    // In-memory Not sure flag, including []. Keep walk ids after snap so League Back can undo.
-    if (draft.walkQuestionIds !== undefined) return 'not-sure';
-    if (draft.archetypeId === 'custom') return 'custom';
-    return 'named';
-}
-
-export function canContinue(stepId: string, draft: QuizDraft): boolean {
-    if (stepId === 'league') {
-        return Number.isInteger(draft.draftRounds) && draft.draftRounds > 0;
-    }
-    return true;
-}
-
 export function canPersist(draft: QuizDraft): boolean {
     return Number.isInteger(draft.draftRounds) && draft.draftRounds > 0 && draft.enabledCats.length >= 1;
-}
-
-export function boardSearch(): Record<string, never> {
-    return {};
 }
 
 export function newWalkSeed(): number {

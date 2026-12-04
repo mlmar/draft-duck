@@ -1,135 +1,222 @@
-import { LinkButton } from '@/components/link-button';
+import type { BuildImpact } from '@/components/team/build-impact';
+import { LeagueStatus, StatPlaceholder } from '@/components/team/league-loading';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatTuner, profileWeight, TUNER_MAX, TUNER_NEUTRAL, TUNER_PUNT } from '@draft-duck/core';
-import type { DraftProfile, YahooCategory, YahooRosterBuild } from '@draft-duck/core';
+import { formatTuner, ordinal, profileWeight } from '@draft-duck/core';
+import type { CatStance, DraftProfile, YahooCategory, YahooRosterBuild } from '@draft-duck/core';
+import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
 type RosterBuildChartProps = {
+    headingId: string;
     categories: YahooCategory[];
-    profile: DraftProfile | null;
-    profileLoading: boolean;
-    build?: YahooRosterBuild;
+    profile: DraftProfile;
+    userTeamKey: string;
+    actual?: YahooRosterBuild;
+    scenario?: YahooRosterBuild;
+    impact?: BuildImpact;
     loading: boolean;
-    error: ReactNode;
+    error?: ReactNode;
 };
 
-/** Align a neutral saved weight with the 50th percentile on the shared track. */
-function priorityWidth(weight: number) {
-    if (weight <= TUNER_NEUTRAL) return (weight / TUNER_NEUTRAL) * 50;
-    return 50 + ((weight - TUNER_NEUTRAL) / (TUNER_MAX - TUNER_NEUTRAL)) * 50;
+const priorityLabels: Record<CatStance, string> = { need: 'Need', neutral: 'Neutral', punt: 'Punt', custom: 'Custom' };
+
+function strengthLabel(percentile: number | null) {
+    if (percentile === null) return 'Unavailable';
+    if (percentile >= 200 / 3) return 'Strong';
+    if (percentile <= 100 / 3) return 'Weak';
+    return 'Middle';
+}
+
+function StrengthCell({
+    build,
+    categoryId,
+    userTeamKey,
+    needsCategory,
+    loading,
+    inactive,
+    impact
+}: {
+    build?: YahooRosterBuild;
+    categoryId: string;
+    userTeamKey: string;
+    needsCategory: boolean;
+    loading?: boolean;
+    inactive?: boolean;
+    impact?: BuildImpact;
+}) {
+    const percentile = build?.strengths[categoryId] ?? null;
+    const strength = strengthLabel(percentile);
+    const rank = build?.ranks.find((row) => row.categoryId === categoryId && row.teamKey === userTeamKey)?.rank;
+    const weakNeed = strength === 'Weak' && needsCategory;
+    const change = impact?.changes.get(categoryId);
+
+    let label: ReactNode = strength;
+    if (loading) label = <StatPlaceholder />;
+    else if (inactive || percentile === null) {
+        label = (
+            <>
+                <span aria-hidden='true'>—</span>
+                <span className='sr-only'>{inactive ? 'No scenario' : 'Unavailable'}</span>
+            </>
+        );
+    }
+
+    return (
+        <TableCell className={cn('px-2 py-1.5 whitespace-normal', weakNeed && 'bg-[var(--heat-bad)]')}>
+            <span
+                className={cn('block min-h-5 leading-5', percentile === null ? 'text-muted-foreground' : 'font-medium')}
+            >
+                {label}
+                {weakNeed && <span className='sr-only'> for your build</span>}
+                {rank !== undefined && percentile !== null && (
+                    <span className='ml-1 text-xs font-normal text-muted-foreground tabular-nums'>{ordinal(rank)}</span>
+                )}
+            </span>
+            <span className='block min-h-4 text-xs leading-4 tabular-nums'>
+                {change && (
+                    <span
+                        className={cn(
+                            'font-medium',
+                            change.direction === 'improved'
+                                ? 'text-[color-mix(in_srgb,var(--strength-good)_80%,var(--foreground))]'
+                                : 'text-[color-mix(in_srgb,var(--strength-bad)_80%,var(--foreground))]'
+                        )}
+                    >
+                        {change.delta}
+                        <span className='sr-only'> {change.direction}</span>
+                    </span>
+                )}
+            </span>
+        </TableCell>
+    );
 }
 
 export function RosterBuildChart({
+    headingId,
     categories,
     profile,
-    profileLoading,
-    build,
+    userTeamKey,
+    actual,
+    scenario,
+    impact,
     loading,
     error
 }: RosterBuildChartProps) {
     const rows = categories.flatMap(({ id, key, label }) => {
         if (!key) return [];
 
-        let weight: number | null = null;
-        if (profile?.enabledCats.includes(key)) {
-            weight = profile.stances[key] === 'punt' ? TUNER_PUNT : profileWeight(profile, key);
-        }
-        return [{ id, label, weight, strength: build?.strengths[id] ?? null }];
+        const stance = profile.enabledCats.includes(key) ? (profile.stances[key] ?? 'neutral') : null;
+        const weight = stance === 'custom' ? formatTuner(profileWeight(profile, key)) : null;
+
+        return [{ id, label, stance, weight }];
     });
 
-    if (!rows.length) return null;
+    let notice: ReactNode;
+    if (error) {
+        notice = error;
+    } else if (loading) {
+        notice = (
+            <p role='status' className='m-0 text-sm'>
+                Loading roster strengths…
+            </p>
+        );
+    } else if (scenario && scenario !== actual && scenario.coverage !== 'complete') {
+        notice = (
+            <p role='status' className='m-0 text-sm'>
+                Some scenario categories use incomplete Yahoo stats.
+            </p>
+        );
+    } else if (actual?.coverage === 'partial') {
+        notice = (
+            <p role='status' className='m-0 text-sm'>
+                Ranks use the teams with available Yahoo stats.
+            </p>
+        );
+    } else if (!actual || actual.coverage === 'unavailable') {
+        notice = (
+            <p role='status' className='m-0 text-sm'>
+                Yahoo roster strengths are unavailable.
+            </p>
+        );
+    } else {
+        notice = <p className='m-0 text-sm'>Strong and Weak mark the top and bottom third of the league.</p>;
+    }
 
     return (
-        <section className='mb-5 border-b border-border pb-4' aria-labelledby='roster-build-title'>
-            <h4 id='roster-build-title' className='m-0 text-base font-semibold'>
-                Roster build
-            </h4>
-            <p className='mt-1 mb-3 text-sm text-muted-foreground'>
-                Current roster percentiles compare your players’ Yahoo season production with other league rosters. A
-                weight of 1 aligns with the 50th percentile on the chart.
-            </p>
-            {!profile && !profileLoading && (
-                <div className='mb-3 flex flex-wrap items-center gap-2'>
-                    <p className='m-0 text-sm text-muted-foreground'>Save a build to compare your priorities.</p>
-                    <LinkButton to='/onboard' search={{ start: 'not-sure' }} variant='outline' size='sm'>
-                        Take the quiz
-                    </LinkButton>
-                </div>
-            )}
-            {loading && (
-                <p role='status' className='my-2 text-sm'>
-                    Loading roster strengths…
+        <section className='min-w-0 px-4 py-3 sm:px-5' aria-labelledby={headingId}>
+            <h3 id={headingId} tabIndex={-1} className='m-0 scroll-mt-24 text-lg font-semibold lg:scroll-mt-4'>
+                Build fit
+            </h3>
+            {rows.length === 0 ? (
+                <p className='mt-1 mb-0 text-sm text-muted-foreground'>
+                    Yahoo didn’t return categories we can compare with your build.
                 </p>
+            ) : (
+                <>
+                    <LeagueStatus>{notice}</LeagueStatus>
+                    <Table
+                        aria-label='Saved priorities, actual roster, and scenario'
+                        aria-busy={loading}
+                        className='table-fixed text-sm'
+                    >
+                        <colgroup>
+                            <col className='w-11 sm:w-16' />
+                            <col />
+                            <col />
+                            <col />
+                        </colgroup>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead scope='col' className='p-0'>
+                                    Cat.
+                                </TableHead>
+                                <TableHead scope='col' className='px-2 whitespace-normal'>
+                                    Saved priority
+                                </TableHead>
+                                <TableHead scope='col' className='px-2 whitespace-normal'>
+                                    Actual roster
+                                </TableHead>
+                                <TableHead scope='col' className='px-2 whitespace-normal'>
+                                    Scenario
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {rows.map(({ id, label, stance, weight }) => (
+                                <TableRow key={id}>
+                                    <TableHead
+                                        scope='row'
+                                        className='h-auto py-1.5 pr-1 pl-0 whitespace-normal wrap-anywhere'
+                                    >
+                                        {label}
+                                    </TableHead>
+                                    <TableCell className='px-2 py-1.5 whitespace-normal'>
+                                        {stance ? priorityLabels[stance] : 'Outside build'}
+                                        {weight !== null && (
+                                            <span className='block text-xs text-muted-foreground'>Weight {weight}</span>
+                                        )}
+                                    </TableCell>
+                                    <StrengthCell
+                                        build={actual}
+                                        categoryId={id}
+                                        userTeamKey={userTeamKey}
+                                        needsCategory={stance === 'need'}
+                                        loading={loading}
+                                    />
+                                    <StrengthCell
+                                        build={scenario}
+                                        categoryId={id}
+                                        userTeamKey={userTeamKey}
+                                        needsCategory={stance === 'need'}
+                                        inactive={!scenario}
+                                        impact={impact}
+                                    />
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </>
             )}
-            {error}
-            {build?.coverage === 'partial' && (
-                <p role='status' className='my-2 text-sm text-muted-foreground'>
-                    Some league roster stats are unavailable.
-                </p>
-            )}
-            {build?.coverage === 'unavailable' && (
-                <p role='status' className='my-2 text-sm text-muted-foreground'>
-                    Yahoo returned too few comparable roster stats.
-                </p>
-            )}
-            <Table aria-label='Saved priorities and current roster strength' className='table-fixed text-sm'>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead scope='col' className='w-12 px-0'>
-                            Cat.
-                        </TableHead>
-                        <TableHead scope='col' className='px-0'>
-                            Overlay
-                        </TableHead>
-                        <TableHead scope='col' className='w-[4.75rem] px-1 text-right'>
-                            <span className='mr-1 inline-block h-2 w-2 rounded-xs bg-primary/25' aria-hidden='true' />
-                            Weight
-                        </TableHead>
-                        <TableHead scope='col' className='w-[5.25rem] px-0 text-right'>
-                            <span className='mr-1 inline-block h-2 w-2 rounded-xs bg-primary' aria-hidden='true' />
-                            Percentile
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {rows.map(({ id, label, weight, strength }) => (
-                        <TableRow key={id}>
-                            <TableHead scope='row' className='h-auto py-2 pr-2 pl-0'>
-                                {label}
-                            </TableHead>
-                            <TableCell className='px-0'>
-                                <div className='relative h-6 rounded-sm bg-muted' aria-hidden='true'>
-                                    {weight !== null && weight > 0 && (
-                                        <div
-                                            className='absolute inset-y-0 left-0 rounded-sm bg-primary/25'
-                                            style={{ width: `${priorityWidth(weight)}%` }}
-                                        />
-                                    )}
-                                    <div className='absolute inset-y-0 left-1/2 w-px bg-foreground/25' />
-                                    {strength !== null && (
-                                        <div
-                                            className='absolute inset-y-2 left-0 min-w-0.5 rounded-xs bg-primary'
-                                            style={{ width: `${strength}%` }}
-                                        />
-                                    )}
-                                </div>
-                            </TableCell>
-                            <TableCell className='px-1 text-right tabular-nums'>
-                                {weight === null ? '—' : formatTuner(weight)}
-                            </TableCell>
-                            <TableCell className='px-0 text-right tabular-nums'>
-                                {strength !== null ? (
-                                    Math.round(strength)
-                                ) : (
-                                    <>
-                                        —<span className='sr-only'> {loading ? 'Loading' : 'Unavailable'}</span>
-                                    </>
-                                )}
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
         </section>
     );
 }

@@ -1,12 +1,14 @@
 import type {
     DraftProfile,
     RankedPlayer,
+    YahooLabPlayerSample,
+    YahooLabSearchPlayer,
     YahooLeague,
     YahooLeagueOption,
     YahooMatchup,
     YahooRecommendations,
-    YahooRosterBuild,
-    YahooSeason
+    YahooSeason,
+    YahooTeamLabSnapshot
 } from '@draft-duck/core';
 
 // Thin POST /rank. The draft query owns loading and error UI.
@@ -63,8 +65,28 @@ export function loadYahooSeason(bearer: string, leagueKey: string, signal: Abort
     return requestYahoo<YahooSeason>(`${leaguePath(leagueKey)}/season`, bearer, signal);
 }
 
-export function loadYahooRosterBuild(bearer: string, leagueKey: string, signal: AbortSignal) {
-    return requestYahoo<YahooRosterBuild>(`${leaguePath(leagueKey)}/roster-build`, bearer, signal);
+export function loadYahooTeamLab(bearer: string, leagueKey: string, signal: AbortSignal) {
+    return requestYahoo<YahooTeamLabSnapshot>(`${leaguePath(leagueKey)}/team-lab`, bearer, signal);
+}
+
+export function searchYahooPlayers(bearer: string, leagueKey: string, name: string, signal: AbortSignal) {
+    return requestYahoo<{ players: YahooLabSearchPlayer[] }>(`${leaguePath(leagueKey)}/player-search`, bearer, signal, {
+        method: 'POST',
+        body: JSON.stringify({ name })
+    });
+}
+
+export function loadYahooLabPlayerStats(
+    bearer: string,
+    leagueKey: string,
+    playerKey: string,
+    { season, source }: Pick<YahooTeamLabSnapshot, 'season' | 'source'>,
+    signal: AbortSignal
+) {
+    return requestYahoo<YahooLabPlayerSample>(`${leaguePath(leagueKey)}/player-stats`, bearer, signal, {
+        method: 'POST',
+        body: JSON.stringify({ playerKey, season, source })
+    });
 }
 
 export function loadYahooMatchup(bearer: string, leagueKey: string, signal: AbortSignal) {

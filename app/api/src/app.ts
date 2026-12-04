@@ -16,11 +16,13 @@ export async function buildApp({
     clientOrigin,
     yahoo = {},
     yahooFetch,
+    yahooAddDropEnabled = false,
     logger = false
 }: {
     clientOrigin: string;
     yahoo?: YahooAuthOptions;
     yahooFetch?: typeof fetch;
+    yahooAddDropEnabled?: boolean;
     logger?: boolean;
 }) {
     const dataPaths = {
@@ -69,6 +71,10 @@ export async function buildApp({
     });
 
     await registerYahooAuthRoutes(app, yahoo);
-    await registerYahooLeagueRoutes(app, { service: yahoo.service, fetcher: yahooFetch });
+    await registerYahooLeagueRoutes(app, {
+        service: yahoo.service,
+        fetcher: yahooFetch,
+        addDropEnabled: yahooAddDropEnabled
+    });
     return app;
 }

@@ -1,8 +1,15 @@
 // Official white wordmark published by Yahoo Fantasy Basketball. Keep its colors and aspect ratio.
 import yahooFantasyWordmark from '@/assets/yahoo-fantasy-wordmark.png';
-import { isYahooSessionExpired, LeagueWorkspace, YAHOO_QUERIES } from '@/components/team/league-workspace';
+import {
+    DEFAULT_WORKSPACE_SELECTION,
+    isYahooSessionExpired,
+    LeagueWorkspace,
+    YAHOO_QUERIES,
+    yahooQueryLifetime
+} from '@/components/team/league-workspace';
 import { Button } from '@/components/ui/button';
 import { deleteYahooSession, exchangeYahooTicket, loadYahooLeagues, YahooApiError, yahooStartUrl } from '@/lib/api';
+import type { DraftProfile, YahooLeagueOption } from '@draft-duck/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -26,8 +33,86 @@ function returnMessage(error: string | null) {
     return UNAVAILABLE_MESSAGE;
 }
 
+function LeaguePicker({
+    leagues,
+    selected,
+    onSelect
+}: {
+    leagues: YahooLeagueOption[];
+    selected: string;
+    onSelect: (key: string) => void;
+}) {
+    if (!leagues.length) return <p className='my-0'>Yahoo returned no NBA leagues for this account.</p>;
+
+    const hasSeasonInfo = leagues.every(({ isCurrentSeason }) => isCurrentSeason !== undefined);
+    const current = leagues.filter(({ isCurrentSeason }) => isCurrentSeason === true);
+    const previous = new Map<string, YahooLeagueOption[]>();
+
+    // The API orders leagues by game key, so earlier groups represent newer seasons.
+    for (const league of leagues) {
+        if (league.isCurrentSeason !== false) continue;
+        const season = league.season ?? 'Season unavailable';
+        const group = previous.get(season) ?? [];
+        group.push(league);
+        previous.set(season, group);
+    }
+
+    function leagueButtons(options: YahooLeagueOption[]) {
+        return (
+            <div className='flex flex-wrap gap-2'>
+                {options.map(({ leagueKey, name }) => (
+                    <Button
+                        key={leagueKey}
+                        type='button'
+                        variant={selected === leagueKey ? 'secondary' : 'outline'}
+                        aria-pressed={selected === leagueKey}
+                        onClick={() => onSelect(leagueKey)}
+                        className='h-auto min-h-11 w-full justify-start py-2 text-left whitespace-normal sm:w-auto'
+                    >
+                        {name}
+                    </Button>
+                ))}
+            </div>
+        );
+    }
+
+    if (!hasSeasonInfo) {
+        return (
+            <div className='grid gap-2'>
+                <p className='m-0 text-sm text-muted-foreground' role='status'>
+                    Yahoo season information is unavailable.
+                </p>
+                {leagueButtons(leagues)}
+            </div>
+        );
+    }
+
+    return (
+        <div className='grid gap-4'>
+            {current.length ? (
+                leagueButtons(current)
+            ) : (
+                <p className='m-0 text-muted-foreground'>No leagues for the current Yahoo season.</p>
+            )}
+            {previous.size > 0 && (
+                <details className='border-t border-border pt-2'>
+                    <summary className='min-h-11 cursor-pointer py-2.5 font-medium'>Show previous seasons</summary>
+                    <div className='grid gap-4 pt-1'>
+                        {[...previous].map(([season, options]) => (
+                            <div key={season} className='grid gap-2'>
+                                <h3 className='m-0 text-sm font-semibold'>{season}</h3>
+                                {leagueButtons(options)}
+                            </div>
+                        ))}
+                    </div>
+                </details>
+            )}
+        </div>
+    );
+}
+
 /** Restore the tab's Yahoo session, then hand the selected league to its workspace. */
-export function YahooConnection() {
+export function YahooConnection({ profile }: { profile: DraftProfile }) {
     const router = useRouter();
     const queryClient = useQueryClient();
     const started = useRef(false);
@@ -37,8 +122,11 @@ export function YahooConnection() {
     const [signingOut, setSigningOut] = useState(false);
     const [notice, setNotice] = useState('');
     const [selectedLeague, setSelectedLeague] = useState('');
+    // Keep navigation in the connection so a league switch resets only league data.
+    const [selection, setSelection] = useState(DEFAULT_WORKSPACE_SELECTION);
 
     const leagues = useQuery({
+        ...yahooQueryLifetime,
         queryKey: [...YAHOO_QUERIES, 'leagues'],
         queryFn: ({ signal }) => loadYahooLeagues(bearer ?? '', signal),
         enabled: bearer !== null && !checking && !signingOut
@@ -57,6 +145,7 @@ export function YahooConnection() {
 
             setBearer(null);
             setSelectedLeague('');
+            setSelection(DEFAULT_WORKSPACE_SELECTION);
             setNotice(message);
             queryClient.removeQueries({ queryKey: YAHOO_QUERIES });
         },
@@ -165,9 +254,9 @@ export function YahooConnection() {
             >
                 <div className='flex flex-col items-start gap-4 sm:flex-row sm:justify-between'>
                     <div className='min-w-0'>
-                        <p id='yahoo-connection-title' className='mt-0 mb-1 text-lg font-semibold'>
-                            Yahoo Fantasy
-                        </p>
+                        <h2 id='yahoo-connection-title' className='mt-0 mb-1 text-lg font-semibold'>
+                            {bearer && !checking ? 'Your leagues' : 'Yahoo Fantasy'}
+                        </h2>
                         {!bearer && !checking && (
                             <p className='my-0 text-muted-foreground'>Connect your account to find your leagues.</p>
                         )}
@@ -189,7 +278,7 @@ export function YahooConnection() {
                     )}
                     {!checking && !bearer && (
                         <Button type='button' disabled={connecting} onClick={() => void connect()}>
-                            {connecting ? 'Opening Yahoo…' : 'Connect Yahoo'}
+                            {connecting ? 'Opening Yahoo…' : 'Sign in with Yahoo'}
                         </Button>
                     )}
                 </div>
@@ -211,28 +300,12 @@ export function YahooConnection() {
                                 </Button>
                             </div>
                         )}
-                        {leagues.data?.length === 0 && (
-                            <p className='my-0'>Yahoo returned no NBA leagues for this account.</p>
-                        )}
-                        {!!leagues.data?.length && (
-                            <div className='grid max-w-md gap-1.5'>
-                                <label htmlFor='yahoo-league' className='font-medium'>
-                                    League
-                                </label>
-                                <select
-                                    id='yahoo-league'
-                                    className='h-11 min-w-0 w-full rounded-lg border border-input bg-card px-3 text-base'
-                                    value={activeLeague?.leagueKey ?? ''}
-                                    onChange={(event) => setSelectedLeague(event.target.value)}
-                                >
-                                    <option value=''>Choose a league</option>
-                                    {leagues.data.map((league) => (
-                                        <option key={league.leagueKey} value={league.leagueKey}>
-                                            {league.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                        {leagues.data && (
+                            <LeaguePicker
+                                leagues={leagues.data}
+                                selected={selectedLeague}
+                                onSelect={setSelectedLeague}
+                            />
                         )}
                         {leagues.data && (
                             <a
@@ -258,8 +331,11 @@ export function YahooConnection() {
             {bearer && activeLeague && !checking && !signingOut && !sessionExpired && (
                 <LeagueWorkspace
                     key={activeLeague.leagueKey}
-                    leagueKey={activeLeague.leagueKey}
+                    selectedLeague={activeLeague}
                     bearer={bearer}
+                    profile={profile}
+                    selection={selection}
+                    onSelectionChange={setSelection}
                     onExpired={expireSession}
                 />
             )}

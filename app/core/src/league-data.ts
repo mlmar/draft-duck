@@ -6,6 +6,8 @@ export type YahooAnalysisView = 'season' | 'matchup';
 export type YahooLeagueOption = {
     leagueKey: string;
     name: string;
+    season?: string | null;
+    isCurrentSeason?: boolean;
 };
 
 export type YahooCategory = {
@@ -23,6 +25,12 @@ export type YahooRosterPlayer = {
     canDrop: boolean;
 };
 
+const reserveSlots = new Set(['IL', 'IL+', 'IR', 'IR+', 'NA']);
+
+export function isYahooReserveSlot(position: string) {
+    return reserveSlots.has(position.toUpperCase());
+}
+
 export type YahooRoster = {
     teamKey: string;
     name: string;
@@ -33,6 +41,26 @@ export type YahooRoster = {
 export type YahooRosterBuild = {
     strengths: YahooValues;
     coverage: YahooCoverage;
+    teams: (Pick<YahooTeamStats, 'teamKey' | 'name' | 'values'> & { partial: boolean })[];
+    ranks: YahooSeasonRank[];
+};
+
+export type YahooSeasonStatSource = 'season' | 'average_season';
+
+export type YahooLabPlayerSample =
+    { status: 'ready'; production: YahooProduction } | { status: 'no-games' | 'missing' };
+
+export type YahooLabSearchPlayer = Pick<YahooRosterPlayer, 'playerKey' | 'name' | 'eligiblePositions'> & {
+    ownership: 'rostered' | 'free-agent' | 'waiver' | null;
+};
+
+export type YahooTeamLabSnapshot = {
+    userTeamKey: string;
+    categories: YahooCategory[];
+    season: string;
+    source: YahooSeasonStatSource;
+    roster: (YahooRosterPlayer & { included: boolean; sample: YahooLabPlayerSample })[];
+    actual: YahooRosterBuild;
 };
 
 export type YahooLeague = YahooLeagueOption & {
@@ -41,6 +69,7 @@ export type YahooLeague = YahooLeagueOption & {
     categories: YahooCategory[];
     rosterPositions: { position: string; count: number }[];
     teams: YahooRoster[];
+    addDropEnabled?: boolean;
 };
 
 /** Keys are Yahoo scoring stat IDs. Percentages are fractions and missing/rejected values are null. */
@@ -75,6 +104,7 @@ export type YahooMatchup = {
     teams: YahooTeamStats[];
     results: YahooMatchupResult[];
     coverage: YahooCoverage;
+    weeklyRanks?: YahooSeason;
 };
 
 /** Rate stats use existing categories by stat ID. Shooting volume supports ratio estimates. */

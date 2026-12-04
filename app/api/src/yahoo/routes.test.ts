@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import type {
+    YahooLabPlayerSample,
+    YahooLabSearchPlayer,
     YahooLeague,
     YahooLeagueOption,
     YahooMatchup,
     YahooRecommendations,
     YahooRosterBuild,
-    YahooSeason
+    YahooSeason,
+    YahooTeamLabSnapshot
 } from '@draft-duck/core';
 import { YahooTestStore } from '../../test/yahoo-fixtures.ts';
 import { yahooLeagueFixture, type YahooFixtureOptions } from '../../test/yahoo-league-fixtures.ts';
@@ -25,7 +29,10 @@ const profile = {
 
 async function fixture(
     t: TestContext,
-    options: YahooFixtureOptions & { respond?: (path: string) => Response | undefined } = {}
+    options: YahooFixtureOptions & {
+        respond?: (path: string) => Response | undefined | Promise<Response | undefined>;
+        addDropEnabled?: boolean;
+    } = {}
 ) {
     const store = new YahooTestStore();
     const service = createYahooAuthService({
@@ -60,6 +67,7 @@ async function fixture(
     const app = await buildApp({
         clientOrigin: 'https://draft-duck.example.test',
         yahoo: { service },
+        yahooAddDropEnabled: options.addDropEnabled ?? true,
         async yahooFetch(input, init) {
             const url = new URL(String(input));
             assert.equal(url.origin, 'https://fantasysports.yahooapis.com');
@@ -70,7 +78,7 @@ async function fixture(
 
             const path = url.pathname.replace('/fantasy/v2/', '');
             requests.push(path);
-            return options.respond?.(path) ?? yahooLeagueFixture(path, options);
+            return (await options.respond?.(path)) ?? yahooLeagueFixture(path, options);
         }
     });
 
@@ -93,6 +101,23 @@ test('reports disabled configuration separately from a missing session', async (
     assert.equal(expired.statusCode, 401);
     assert.equal(signedOut.headers['cache-control'], 'private, no-store');
     assert.equal(requests.length, 0);
+});
+
+test('keeps add/drop advice disabled without reading Yahoo availability', async (t) => {
+    const { app, requests, headers } = await fixture(t, { addDropEnabled: false });
+    const advice = await app.inject({
+        method: 'POST',
+        url: leaguePath + '/recommendations',
+        headers,
+        payload: { view: 'season', profile }
+    });
+
+    assert.equal(advice.statusCode, 404);
+    assert.equal(advice.json().code, 'YAHOO_ADVICE_DISABLED');
+    assert.equal(requests.length, 0);
+
+    const details = await app.inject({ url: leaguePath, headers });
+    assert.equal(details.json<YahooLeague>().addDropEnabled, false);
 });
 
 test('lists NBA leagues and resolves the owned team and complete current rosters', async (t) => {
@@ -127,7 +152,35 @@ test('lists NBA leagues and resolves the owned team and complete current rosters
         league.rosterPositions.map((slot) => slot.position),
         ['SG', 'C', 'BN']
     );
-    assert.match(requests[1] ?? '', /users;use_login=1.*\/teams$/);
+    assert.match(requests[2] ?? '', /users;use_login=1.*\/teams$/);
+});
+
+test('marks current and previous league seasons using Yahoo’s current NBA game', async (t) => {
+    const { app, headers, requests } = await fixture(t, { previousSeasons: true });
+    const list = await app.inject({ url: '/yahoo/leagues', headers });
+
+    assert.equal(list.statusCode, 200);
+    const { leagues } = list.json<{ leagues: YahooLeagueOption[] }>();
+    assert.deepEqual(
+        leagues.map(({ season, isCurrentSeason }) => [season, isCurrentSeason]),
+        [
+            ['2026', true],
+            ['2026', true],
+            ['2025', false],
+            ['2024', false]
+        ]
+    );
+    assert.equal(requests.filter((path) => path === 'game/nba').length, 1);
+});
+
+test('leaves every league in previous seasons when the account has no current NBA league', async (t) => {
+    const { app, headers } = await fixture(t, { previousSeasons: true, currentGameKey: '469' });
+    const list = await app.inject({ url: '/yahoo/leagues', headers });
+
+    assert.equal(list.statusCode, 200);
+    const { leagues } = list.json<{ leagues: YahooLeagueOption[] }>();
+    assert.equal(leagues.length, 4);
+    assert.ok(leagues.every(({ isCurrentSeason }) => isCurrentSeason === false));
 });
 
 test('accepts Yahoo’s indexed roster players for league details and add/drop advice', async (t) => {
@@ -175,6 +228,124 @@ test('checks account ownership before every league-specific provider read', asyn
     assert.ok(requests.every((path) => path.startsWith('users;use_login=1/games;game_codes=nba/teams')));
 });
 
+test('offers a private Lab snapshot of the manager and league peers using the selected stat source', async (t) => {
+    const { app, headers } = await fixture(t, { rosterStatSource: 'totals', sparsePlayerSamples: true });
+    const lab = await app.inject({ url: leaguePath + '/team-lab', headers });
+    const build = await app.inject({ url: leaguePath + '/roster-build', headers });
+    const snapshot = lab.json<YahooTeamLabSnapshot>();
+
+    assert.equal(lab.statusCode, 200, lab.body);
+    assert.equal(lab.headers['cache-control'], 'private, no-store');
+    assert.equal(snapshot.source, 'season');
+    assert.equal(snapshot.season, '2026');
+    assert.deepEqual(snapshot.actual, build.json());
+    assert.equal(snapshot.roster.find(({ position }) => position === 'BN')?.included, true);
+    assert.equal(snapshot.roster.find(({ position }) => position === 'IL')?.included, false);
+    assert.equal(snapshot.roster.find(({ playerKey }) => playerKey === '461.p.14')?.sample.status, 'no-games');
+});
+
+test('searches Yahoo by encoded name and returns rostered and available identities', async (t) => {
+    const { app, headers, requests } = await fixture(t);
+    const search = (name: string) =>
+        app.inject({ method: 'POST', url: leaguePath + '/player-search', headers, payload: { name } });
+
+    const matches = await search('  Fixture  ');
+    assert.equal(matches.statusCode, 200, matches.body);
+    assert.equal(matches.headers['cache-control'], 'private, no-store');
+
+    const { players } = matches.json<{ players: YahooLabSearchPlayer[] }>();
+    assert.equal(players.find(({ playerKey }) => playerKey === '461.p.20')?.ownership, 'rostered');
+    assert.equal(players.find(({ playerKey }) => playerKey === '461.p.30')?.ownership, 'free-agent');
+    assert.equal(players.find(({ playerKey }) => playerKey === '461.p.31')?.ownership, 'waiver');
+    assert.ok(requests.includes('league/461.l.1200/players;search=Fixture;count=20;out=ownership'));
+    assert.ok(requests.every((path) => !path.includes('player_keys=')));
+
+    const empty = await search('é;/? #');
+    assert.deepEqual(empty.json(), { players: [] });
+    assert.ok(requests.includes('league/461.l.1200/players;search=%C3%A9%3B%2F%3F%20%23;count=20;out=ownership'));
+    assert.equal((await search(' x ')).statusCode, 400);
+});
+
+test('reads a replacement on the snapshot basis and rejects cross-game or stale requests', async (t) => {
+    const { app, headers, requests } = await fixture(t, { rosterStatSource: 'totals' });
+    const send = (playerKey: string, season = '2026', source = 'season') =>
+        app.inject({
+            method: 'POST',
+            url: leaguePath + '/player-stats',
+            headers,
+            payload: { playerKey, season, source }
+        });
+
+    const sample = (await send('461.p.30')).json<YahooLabPlayerSample>();
+    assert.deepEqual(sample, {
+        status: 'ready',
+        production: {
+            values: { '12': 28, '19': 1, '5': 0.6 },
+            shooting: { fgPct: { made: 6, attempted: 10 } }
+        }
+    });
+    assert.deepEqual((await send('461.p.32')).json(), { status: 'no-games' });
+    assert.deepEqual((await send('461.p.30', '2026', 'average_season')).json(), { status: 'missing' });
+    assert.equal((await send('454.p.30')).statusCode, 400);
+    assert.equal((await send('461.p.30', '2025')).statusCode, 400);
+    assert.ok(requests.includes('game/461/players;player_keys=461.p.30/stats'));
+    assert.ok(requests.every((path) => !path.includes('/teams/roster') && !path.includes('454.p.')));
+});
+
+test('requires league membership for each Team Lab read', async (t) => {
+    const { app, headers, requests } = await fixture(t);
+    const foreign = '/yahoo/leagues/123.l.321';
+    assert.equal((await app.inject({ url: foreign + '/team-lab', headers })).statusCode, 403);
+
+    for (const [endpoint, payload] of [
+        ['player-search', { name: 'Fixture' }],
+        ['player-stats', { playerKey: '123.p.30', season: '2026', source: 'season' }]
+    ] as const) {
+        assert.equal(
+            (await app.inject({ method: 'POST', url: foreign + '/' + endpoint, headers, payload })).statusCode,
+            403
+        );
+        assert.equal((await app.inject({ method: 'POST', url: leaguePath + '/' + endpoint, payload })).statusCode, 401);
+    }
+
+    assert.equal(requests.length, 3);
+    assert.ok(requests.every((path) => path.startsWith('users;use_login=1/games;game_codes=nba/teams')));
+});
+
+test('reports a throttled replacement read as retryable without switching the scoring source', async (t) => {
+    let throttled = true;
+    const { app, headers, requests } = await fixture(t, {
+        respond(path) {
+            if (throttled && path.includes('players;player_keys=461.p.30')) {
+                return new Response(null, { status: 429, headers: { 'Retry-After': '120' } });
+            }
+        }
+    });
+    const read = () =>
+        app.inject({
+            method: 'POST',
+            url: leaguePath + '/player-stats',
+            headers,
+            payload: { playerKey: '461.p.30', season: '2026', source: 'average_season' }
+        });
+
+    const failure = await read();
+    assert.equal(failure.statusCode, 503);
+    assert.equal(failure.json().code, 'YAHOO_UNAVAILABLE');
+
+    throttled = false;
+    const restored = await read();
+    assert.equal(restored.statusCode, 200);
+    assert.equal(restored.json<YahooLabPlayerSample>().status, 'ready');
+    assert.deepEqual(
+        requests.filter((path) => path.includes('player_keys=')),
+        [
+            'players;player_keys=461.p.30/stats;type=average_season',
+            'players;player_keys=461.p.30/stats;type=average_season'
+        ]
+    );
+});
+
 test('compares current league rosters using sampled Yahoo rates and shooting volume', async (t) => {
     const { app, headers, requests } = await fixture(t, { indexedRoster: true, sparsePlayerSamples: true });
     const response = await app.inject({ url: leaguePath + '/roster-build', headers });
@@ -183,15 +354,139 @@ test('compares current league rosters using sampled Yahoo rates and shooting vol
     assert.equal(response.headers['cache-control'], 'private, no-store');
     assert.deepEqual(response.json<YahooRosterBuild>(), {
         strengths: { '12': 0, '19': 0, '5': 0 },
-        coverage: 'complete'
+        coverage: 'complete',
+        teams: [
+            {
+                teamKey: `${leagueKey}.t.1`,
+                name: 'Your Fixture Team',
+                partial: false,
+                values: { '12': 20, '19': 2, '5': 18.6 / 34 }
+            },
+            {
+                teamKey: `${leagueKey}.t.2`,
+                name: 'Fixture Opponent',
+                partial: false,
+                values: { '12': 25, '19': 1, '5': 0.6 }
+            }
+        ],
+        ranks: ['12', '19', '5'].flatMap((categoryId) => [
+            { categoryId, teamKey: `${leagueKey}.t.2`, rank: 1 },
+            { categoryId, teamKey: `${leagueKey}.t.1`, rank: 2 }
+        ])
     });
 
-    const teamReads = requests.filter((path) => path.endsWith('/roster/players/stats'));
-    assert.deepEqual(teamReads.sort(), [
-        `team/${leagueKey}.t.1/roster/players/stats`,
-        `team/${leagueKey}.t.2/roster/players/stats`
-    ]);
+    assert.deepEqual(
+        requests.filter((path) => path.includes('/roster')),
+        [`league/${leagueKey}/teams/roster`]
+    );
+    assert.deepEqual(
+        requests.filter((path) => path.includes('player_keys=')),
+        ['players;player_keys=461.p.10,461.p.11,461.p.12,461.p.14,461.p.20/stats;type=average_season']
+    );
     assert.ok(requests.every((path) => !path.includes('players;status=')));
+});
+
+for (const rosterStatSource of ['totals', 'averages-without-volume'] as const) {
+    test(`uses season totals when Yahoo averages are unusable (${rosterStatSource})`, async (t) => {
+        const { app, headers, requests } = await fixture(t, { rosterStatSource });
+        const response = await app.inject({ url: leaguePath + '/roster-build', headers });
+
+        assert.equal(response.statusCode, 200, response.body);
+        const { strengths, coverage } = response.json<YahooRosterBuild>();
+        assert.deepEqual(strengths, { '12': 0, '19': 0, '5': 0 });
+        assert.equal(coverage, 'complete');
+
+        assert.deepEqual(
+            requests.filter((path) => path.includes('player_keys=')),
+            [
+                'players;player_keys=461.p.10,461.p.11,461.p.12,461.p.20/stats;type=average_season',
+                'game/461/players;player_keys=461.p.10,461.p.11,461.p.12,461.p.20/stats'
+            ]
+        );
+    });
+}
+
+for (const rosterStatSource of ['wrong-period', 'wrong-season'] as const) {
+    test(`leaves only the chart unavailable for mismatched Yahoo periods (${rosterStatSource})`, async (t) => {
+        const { app, headers } = await fixture(t, { rosterStatSource });
+        const chart = await app.inject({ url: leaguePath + '/roster-build', headers });
+        const details = await app.inject({ url: leaguePath, headers });
+
+        assert.equal(chart.statusCode, 200, chart.body);
+        const { strengths, coverage, ranks, teams } = chart.json<YahooRosterBuild>();
+        assert.deepEqual(strengths, { '12': null, '19': null, '5': null });
+        assert.equal(coverage, 'unavailable');
+        assert.deepEqual(ranks, []);
+        assert.equal(teams.length, 2);
+        assert.ok(
+            teams.every(({ partial, values }) => partial && Object.values(values).every((value) => value === null))
+        );
+
+        assert.equal(details.statusCode, 200, details.body);
+        assert.equal(details.json<YahooLeague>().teams.length, 2);
+    });
+}
+
+test('keeps measured average categories when the totals fallback has no samples', async (t) => {
+    const { app, headers } = await fixture(t, {
+        rosterStatSource: 'averages-without-volume',
+        respond(path) {
+            if (!path.startsWith('game/461/players;player_keys=')) return;
+            return Response.json({ fantasy_content: { game: { players: { count: 0 } } } });
+        }
+    });
+    const response = await app.inject({ url: leaguePath + '/roster-build', headers });
+
+    assert.equal(response.statusCode, 200, response.body);
+    const { strengths, coverage, ranks } = response.json<YahooRosterBuild>();
+    assert.deepEqual(strengths, { '12': 0, '19': 0, '5': null });
+    assert.equal(coverage, 'partial');
+    assert.deepEqual([...new Set(ranks.map(({ categoryId }) => categoryId))], ['12', '19']);
+});
+
+test('retains earlier roster samples when another batch is throttled beyond the request deadline', async (t) => {
+    const { app, headers, requests } = await fixture(t, {
+        extraRosterPlayers: true,
+        async respond(path) {
+            if (path.startsWith('players;player_keys=461.p.206,')) return new Response(null, { status: 503 });
+            if (!path.startsWith('players;player_keys=461.p.216,')) return;
+
+            // This throttled response arrives while its sibling batch is waiting to retry.
+            await delay(25);
+            return new Response(null, { status: 429, headers: { 'Retry-After': '120' } });
+        }
+    });
+    const response = await app.inject({ url: leaguePath + '/roster-build', headers });
+
+    assert.equal(response.statusCode, 200, response.body);
+    const { coverage, strengths, teams } = response.json<YahooRosterBuild>();
+    assert.equal(coverage, 'partial');
+    assert.notEqual(strengths['12'], null);
+    assert.deepEqual(
+        teams.map(({ partial }) => partial),
+        [false, true]
+    );
+
+    const batches = requests.filter((path) => path.includes('player_keys='));
+    const keys = batches.flatMap((path) => path.split('player_keys=')[1]!.split('/')[0]!.split(','));
+    assert.equal(batches.length, 3);
+    assert.equal(keys.length, 28);
+    assert.equal(new Set(keys).size, keys.length);
+});
+
+test('retries a transient Yahoo stats response within the chart deadline', async (t) => {
+    let attempts = 0;
+    const { app, headers } = await fixture(t, {
+        respond(path) {
+            if (path.endsWith('stats;type=average_season') && ++attempts === 1)
+                return new Response(null, { status: 503 });
+        }
+    });
+    const response = await app.inject({ url: leaguePath + '/roster-build', headers });
+
+    assert.equal(response.statusCode, 200, response.body);
+    assert.equal(response.json<YahooRosterBuild>().coverage, 'complete');
+    assert.equal(attempts, 2);
 });
 
 test('keeps comparable roster percentiles when a player sample is missing', async (t) => {
@@ -199,10 +494,13 @@ test('keeps comparable roster percentiles when a player sample is missing', asyn
     const response = await app.inject({ url: leaguePath + '/roster-build', headers });
 
     assert.equal(response.statusCode, 200, response.body);
-    assert.deepEqual(response.json<YahooRosterBuild>(), {
-        strengths: { '12': 0, '19': 0, '5': 0 },
-        coverage: 'partial'
-    });
+    const { strengths, coverage, teams } = response.json<YahooRosterBuild>();
+    assert.deepEqual(strengths, { '12': 0, '19': 0, '5': 0 });
+    assert.equal(coverage, 'partial');
+    assert.deepEqual(
+        teams.map(({ partial }) => partial),
+        [true, false]
+    );
 });
 
 for (const format of ['head', 'headone']) {
@@ -280,6 +578,116 @@ test('reads credited matchup results from Yahoo’s indexed scoreboard', async (
     assert.equal(matchup.week, 6);
     assert.equal(matchup.teams[0]?.values['12'], 15);
     assert.equal(matchup.teams[1]?.values['12'], 28);
+});
+
+test('ranks all teams for the same scoring week with one Yahoo scoreboard read', async (t) => {
+    const { app, headers, requests } = await fixture(t, { additionalPair: 'same-week', indexedScoreboard: true });
+    const response = await app.inject({ url: leaguePath + '/matchup', headers });
+
+    assert.equal(response.statusCode, 200);
+    const matchup = response.json<YahooMatchup>();
+    assert.equal(matchup.week, 6);
+    assert.equal(matchup.teams.length, 2);
+    assert.equal(requests.filter((path) => path.endsWith('/scoreboard')).length, 1);
+
+    const weekly = matchup.weeklyRanks;
+    assert.ok(weekly);
+    assert.equal(weekly.coverage, 'complete');
+    assert.equal(weekly.teams.length, 4);
+    assert.deepEqual(
+        weekly.ranks.filter(({ categoryId }) => categoryId === '12').map(({ rank }) => rank),
+        [1, 2, 3, 3]
+    );
+    assert.equal(
+        weekly.ranks.find(({ categoryId, rank }) => categoryId === '19' && rank === 1)?.teamKey,
+        `${leagueKey}.t.3`
+    );
+    assert.equal(
+        weekly.ranks.find(({ categoryId, rank }) => categoryId === '5' && rank === 1)?.teamKey,
+        `${leagueKey}.t.3`
+    );
+});
+
+test('keeps current head-to-head results when other weekly totals are incomplete', async (t) => {
+    for (const [additionalPair, unavailableTeamKey] of [
+        ['wrong-week', `${leagueKey}.t.3`],
+        ['wrong-stat-week', `${leagueKey}.t.3`],
+        ['duplicate-team', `${leagueKey}.t.2`]
+    ] as const) {
+        const { app, headers } = await fixture(t, { additionalPair });
+        const response = await app.inject({ url: leaguePath + '/matchup', headers });
+
+        assert.equal(response.statusCode, 200);
+        const matchup = response.json<YahooMatchup>();
+        assert.equal(matchup.coverage, 'complete');
+        assert.equal(matchup.results.find(({ categoryId }) => categoryId === '5')?.outcome, 'tied');
+
+        const weekly = matchup.weeklyRanks;
+        assert.ok(weekly);
+        assert.equal(weekly.coverage, 'partial');
+        assert.ok(weekly.ranks.some(({ teamKey }) => teamKey === `${leagueKey}.t.1`));
+        assert.ok(weekly.ranks.every(({ teamKey }) => teamKey !== unavailableTeamKey));
+    }
+});
+
+test('returns available weekly ranks when the manager has no pairing', async (t) => {
+    const { app, headers } = await fixture(t, {
+        absentMatchup: true,
+        additionalPair: 'same-week',
+        staleOwnedPair: 'dated',
+        omitAdditionalPairWeek: true
+    });
+    const response = await app.inject({ url: leaguePath + '/matchup', headers });
+
+    assert.equal(response.statusCode, 200);
+    const matchup = response.json<YahooMatchup>();
+    assert.equal(matchup.coverage, 'unavailable');
+    assert.equal(matchup.week, 6);
+    assert.equal(matchup.weeklyRanks?.coverage, 'partial');
+    assert.deepEqual(
+        matchup.weeklyRanks?.teams.map(({ teamKey }) => teamKey),
+        [`${leagueKey}.t.3`, `${leagueKey}.t.4`]
+    );
+});
+
+test('keeps valid matchup data and advice when Yahoo also returns stale or malformed pairings', async (t) => {
+    const { app, headers } = await fixture(t, {
+        additionalPair: 'same-week',
+        staleOwnedPair: 'undated',
+        malformedUnrelatedPair: true
+    });
+    const response = await app.inject({ url: leaguePath + '/matchup', headers });
+
+    assert.equal(response.statusCode, 200);
+    const matchup = response.json<YahooMatchup>();
+    assert.equal(matchup.coverage, 'complete');
+    assert.equal(matchup.weeklyRanks?.teams.length, 4);
+    assert.equal(matchup.weeklyRanks?.coverage, 'partial');
+
+    const advice = await app.inject({
+        method: 'POST',
+        url: leaguePath + '/recommendations',
+        payload: { view: 'matchup', profile },
+        headers
+    });
+    assert.equal(advice.statusCode, 200);
+    assert.ok(advice.json<YahooRecommendations>().recommendations.length > 0);
+});
+
+test('ignores a duplicate team row with stale stats and retains the credited weekly result', async (t) => {
+    const { app, headers } = await fixture(t, { additionalPair: 'stale-duplicate' });
+    const response = await app.inject({ url: leaguePath + '/matchup', headers });
+
+    assert.equal(response.statusCode, 200);
+    const { weeklyRanks } = response.json<YahooMatchup>();
+    assert.equal(weeklyRanks?.coverage, 'partial');
+    const opponentKey = `${leagueKey}.t.2`;
+    assert.equal(weeklyRanks?.teams.find(({ teamKey }) => teamKey === opponentKey)?.values['12'], 28);
+    assert.ok(
+        weeklyRanks?.ranks.some(
+            ({ categoryId, teamKey, rank }) => categoryId === '12' && teamKey === opponentKey && rank === 1
+        )
+    );
 });
 
 test('rejects matchups whose teams or week contradict the league and scoreboard', async (t) => {

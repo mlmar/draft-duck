@@ -3,6 +3,7 @@ import {
     applyArchetype,
     appendWalkAnswer,
     DEFAULT_QUIZ_DRAFT,
+    namedBuildDraft,
     quizDraftToProfile,
     setCatStance,
     setCatTuner,
@@ -12,6 +13,23 @@ import {
 import { CAT_KEYS, previewFromAnswers } from '@draft-duck/core';
 
 describe('quizDraftToProfile', () => {
+    it('saves the nine-category named build with the existing draft settings', () => {
+        const previous = quizDraftToProfile({
+            ...DEFAULT_QUIZ_DRAFT,
+            enabledCats: ['pts', 'ftPct'],
+            leagueSize: 10,
+            draftRounds: 12,
+            draftType: 'linear',
+            draftSlot: 4
+        });
+
+        const profile = quizDraftToProfile(namedBuildDraft('puntFt', previous));
+
+        expect(profile.enabledCats).toEqual(CAT_KEYS);
+        expect(profile.stances.ftPct).toBe('punt');
+        expect(profile).toMatchObject({ leagueSize: 10, draftRounds: 12, draftType: 'linear', draftSlot: 4 });
+    });
+
     it('always writes tuners and never copies walk fields', () => {
         const walked = startWalk(DEFAULT_QUIZ_DRAFT, 7);
         const snapped = applyArchetype({ ...walked, walkAnswers: ['left', 'right'], snappedFromWalk: true }, 'puntFt');
