@@ -36,30 +36,38 @@ export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
     }
 
     return (
-        <section aria-labelledby='saved-build-title' className='panel-inset grid gap-2 border-b border-border py-3'>
-            <h3 id='saved-build-title' className='panel-title'>
-                {archetypeLabel(profile.archetypeId) ?? 'Custom build'}
-            </h3>
-            <div className='flex flex-wrap gap-2'>
-                <WeightsDrawer
-                    open={weightsOpen}
-                    onOpenChange={setWeightsOpen}
-                    value={draft}
-                    onApply={saveBuild}
-                    trigger={
-                        <Button type='button' variant='outline'>
-                            Edit weights
-                        </Button>
-                    }
-                />
-                <ChangeBuildDrawer draft={draft} onApply={saveBuild} />
-            </div>
-            <details>
-                <summary className='w-fit cursor-pointer py-2 text-sm font-medium'>Build weights</summary>
-                <div className='pb-2'>
-                    <WeightChart enabledCats={draft.enabledCats} stances={draft.stances} tuners={draft.intensity} />
+        <section aria-labelledby='saved-build-title' className='panel-inset grid gap-3 border-b border-border py-4'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+                <h3 id='saved-build-title' className='panel-title'>
+                    {archetypeLabel(profile.archetypeId) ?? 'Custom build'}
+                </h3>
+                <div className='flex flex-wrap gap-2'>
+                    <WeightsDrawer
+                        open={weightsOpen}
+                        onOpenChange={setWeightsOpen}
+                        value={draft}
+                        onApply={saveBuild}
+                        trigger={
+                            <Button type='button' variant='outline'>
+                                Edit weights
+                            </Button>
+                        }
+                    />
+                    <ChangeBuildDrawer draft={draft} onApply={saveBuild} />
                 </div>
-            </details>
+            </div>
+            <div role='group' aria-labelledby='build-weights-label' className='min-w-0'>
+                <p id='build-weights-label' className='m-0 text-sm font-medium text-muted-foreground'>
+                    Build weights
+                </p>
+                <WeightChart
+                    enabledCats={draft.enabledCats}
+                    stances={draft.stances}
+                    tuners={draft.intensity}
+                    variant='mini'
+                    compact
+                />
+            </div>
         </section>
     );
 }

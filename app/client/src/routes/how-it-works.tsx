@@ -28,8 +28,12 @@ function HowItWorksPage() {
                 </Link>
             </nav>
 
-            <header>
+            <header className='grid gap-2'>
                 <h1 className='m-0 leading-tight'>How it works</h1>
+                <p className='m-0 max-w-prose text-muted-foreground'>
+                    Draft Duck helps you choose which fantasy basketball categories to focus on, see how your Yahoo
+                    roster fits, and test changes before you make a move.
+                </p>
             </header>
             <ol className='m-0 grid list-decimal gap-3 pl-6 marker:font-semibold marker:text-primary'>
                 <li className='pl-1'>

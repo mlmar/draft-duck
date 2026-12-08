@@ -203,7 +203,7 @@ Choice controls reuse button treatments. The quiz stance bar reads **Punt → Ne
 
 ### Cards / Containers
 
-Shared cards and task panels use white fill, 8px corners, and a hairline border. Standard horizontal insets grow from 16px to 20px at the small breakpoint. Small cards keep 12px insets. Dividers and muted group bands organize repeated information.
+Shared cards and task panels use white fill, 8px corners, and a hairline border. Standard horizontal insets grow from 16px to 20px at the small breakpoint. Small cards keep 12px insets. Home preset names and the connected Team league name sit on graphite bands. Team results use muted table headers and ruled rows.
 
 ### Inputs / Fields
 
@@ -215,7 +215,7 @@ The shared editor shows each resolved weight once beneath the category title, wi
 
 ### Navigation
 
-Home, Team, and How it works use compact in-page links with a 44px target. The shared white header and footer serve About, the draft board, and the fallback. Active shared links use cobalt and hover uses graphite. The focused quiz header keeps a home exit and a small context label.
+Home, Team, and How it works use compact in-page links with a 44px target. The shared white header and footer serve the draft board and fallback. How it works is the public guide, and `/about` redirects to it. The draft board opens by direct URL. The focused quiz header keeps a home exit and a small context label.
 
 ### Data and overlays
 

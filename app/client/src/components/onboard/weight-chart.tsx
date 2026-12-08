@@ -41,12 +41,12 @@ export function WeightChart({ enabledCats, tuners, stances, variant = 'default',
     const summary = enabledCats.map((cat) => `${CAT_LABELS[cat]} ${formatTuner(tunerOf(tuners, cat))}`).join(', ');
 
     if (variant === 'mini') {
-        // Compact is opt-in for preset cards so onboarding retains its responsive mini-chart sizing.
+        // Compact charts fit all nine category labels in narrow cards and the Team build panel.
         return (
             <span
                 role='img'
                 aria-label={summary}
-                className={cn('grid gap-x-1', compact ? 'h-20' : 'h-20 lg:h-48 lg:gap-x-3')}
+                className={cn('grid', compact ? 'h-16 gap-x-0.5' : 'h-20 gap-x-1 lg:h-48 lg:gap-x-3')}
                 style={{ gridTemplateColumns: `repeat(${enabledCats.length}, minmax(0, 1fr))` }}
             >
                 {enabledCats.map((cat) => {
@@ -58,7 +58,7 @@ export function WeightChart({ enabledCats, tuners, stances, variant = 'default',
                             <span
                                 className={cn(
                                     'relative w-full overflow-hidden rounded-sm bg-muted',
-                                    compact ? 'h-12' : 'h-12 lg:h-40'
+                                    compact ? 'h-10' : 'h-12 lg:h-40'
                                 )}
                             >
                                 <span
@@ -72,7 +72,7 @@ export function WeightChart({ enabledCats, tuners, stances, variant = 'default',
                             <span
                                 className={cn(
                                     'max-w-full truncate text-muted-foreground',
-                                    compact ? 'text-xs' : 'text-sm',
+                                    compact ? 'text-xs tracking-tight' : 'text-sm',
                                     'leading-none'
                                 )}
                             >

@@ -2,13 +2,9 @@ import { Link } from '@tanstack/react-router';
 
 const HOW_IT_WORKS_LINK = { to: '/how-it-works', label: 'How it works' } as const;
 
-const PRIMARY_LINKS = [
-    { to: '/team', label: 'Team' },
-    { to: '/draft', label: 'Draft board' },
-    HOW_IT_WORKS_LINK
-] as const;
+const PRIMARY_LINKS = [{ to: '/team', label: 'Team' }, HOW_IT_WORKS_LINK] as const;
 
-const SITE_LINKS = [{ to: '/', label: 'Home' }, HOW_IT_WORKS_LINK, { to: '/about', label: 'About' }] as const;
+const SITE_LINKS = [{ to: '/', label: 'Home' }, HOW_IT_WORKS_LINK] as const;
 
 const linkClass = 'flex min-h-11 items-center text-muted-foreground hover:text-foreground';
 

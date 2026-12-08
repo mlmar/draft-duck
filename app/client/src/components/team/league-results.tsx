@@ -65,7 +65,7 @@ function Roster({ team }: { team: YahooRoster }) {
                 <col className='w-16' />
                 <col className='w-32 sm:w-48' />
             </colgroup>
-            <TableHeader>
+            <TableHeader className='bg-muted'>
                 <TableRow>
                     <TableHead scope='col'>Player</TableHead>
                     <TableHead scope='col'>Slot</TableHead>
@@ -101,12 +101,12 @@ export function LeagueRosters({ league, children }: { league: YahooLeague; child
 
             {otherTeams.length > 0 && (
                 <section aria-labelledby='league-rosters-title'>
-                    <h3 id='league-rosters-title' className='mt-0 mb-2 text-lg font-semibold'>
+                    <h3 id='league-rosters-title' className='panel-title mb-2'>
                         Other league rosters
                     </h3>
-                    <div className='divide-y divide-border rounded-xl border border-border bg-card'>
+                    <div className='panel-surface divide-y divide-border'>
                         {otherTeams.map((team) => (
-                            <details key={team.teamKey} className='px-4'>
+                            <details key={team.teamKey} className='panel-inset'>
                                 <summary
                                     className='min-h-11 list-inside cursor-pointer truncate py-2.5 font-medium'
                                     title={team.name}
@@ -122,8 +122,8 @@ export function LeagueRosters({ league, children }: { league: YahooLeague; child
                 </section>
             )}
 
-            <section aria-labelledby='league-settings-title'>
-                <h3 id='league-settings-title' className='mt-0 mb-2 text-lg font-semibold'>
+            <section aria-labelledby='league-settings-title' className='panel-surface panel-inset py-4'>
+                <h3 id='league-settings-title' className='panel-title mb-2'>
                     League settings
                 </h3>
                 <dl className='m-0 grid gap-3 text-sm'>
@@ -200,7 +200,7 @@ export function LeagueSeason({
     return (
         <>
             <section aria-labelledby='season-title' className='min-w-0'>
-                <h3 id='season-title' className='mt-0 mb-2 text-lg font-semibold'>
+                <h3 id='season-title' className='panel-title mb-2'>
                     Season category ranks
                 </h3>
                 <LeagueStatus>{notice}</LeagueStatus>
@@ -208,10 +208,10 @@ export function LeagueSeason({
                 <Table
                     aria-busy={loading}
                     containerLabel='Your season category ranks'
-                    containerClassName='rounded-xl border border-border bg-card'
+                    containerClassName='panel-surface'
                     className='table-fixed'
                 >
-                    <TableHeader>
+                    <TableHeader className='bg-muted'>
                         <TableRow>
                             <TableHead scope='col'>Category</TableHead>
                             <TableHead scope='col' className={statCell}>
@@ -332,7 +332,7 @@ export function LeagueRankHeatmap({
 
     return (
         <section aria-labelledby={headingId} className='min-w-0'>
-            <h3 id={headingId} className='mt-0 mb-2 text-lg font-semibold'>
+            <h3 id={headingId} className='panel-title mb-2'>
                 {title}
             </h3>
             {isRoster && (
@@ -353,11 +353,11 @@ export function LeagueRankHeatmap({
             <Table
                 aria-busy={loading}
                 containerLabel={label}
-                containerClassName='rounded-xl border border-border bg-card'
+                containerClassName='panel-surface'
                 className='table-fixed'
                 style={{ minWidth: `${9 + 6.5 * ranked.categories.length}rem` }}
             >
-                <TableHeader>
+                <TableHeader className='bg-muted'>
                     <TableRow>
                         <TableHead scope='col' className={teamColumn}>
                             Team
@@ -558,7 +558,7 @@ export function LeagueMatchup({
 
     return (
         <section aria-labelledby='matchup-title' className='min-w-0'>
-            <h3 id='matchup-title' className='mt-0 mb-2 text-lg font-semibold'>
+            <h3 id='matchup-title' className='panel-title mb-2'>
                 Matchup
             </h3>
             <p className='mt-0 mb-2 min-h-5 text-sm text-muted-foreground'>
@@ -588,10 +588,10 @@ export function LeagueMatchup({
             <Table
                 aria-busy={loading}
                 containerLabel='Yahoo current matchup results'
-                containerClassName='rounded-xl border border-border bg-card'
+                containerClassName='panel-surface'
                 className='table-fixed'
             >
-                <TableHeader>
+                <TableHeader className='bg-muted'>
                     <TableRow>
                         <TableHead scope='col'>Category</TableHead>
                         <TableHead scope='col' className={statCell}>
@@ -686,11 +686,8 @@ export function SwapAdvice({
     const coverageReasons = result?.coverageReasons ?? [];
 
     return (
-        <section
-            aria-labelledby='advice-title'
-            className='my-3 min-w-0 rounded-lg border border-border bg-card px-3 py-2.5'
-        >
-            <h3 id='advice-title' className='mt-0 mb-2 text-lg font-semibold'>
+        <section aria-labelledby='advice-title' className='panel-surface panel-inset my-3 min-w-0 py-4'>
+            <h3 id='advice-title' className='panel-title mb-2'>
                 Add/drop advice
             </h3>
             {!error && !loading && (
@@ -724,7 +721,7 @@ export function SwapAdvice({
                         Estimated per-game changes for compatible roster slots. Yahoo applies acquisition limits and
                         waiver rules.
                     </p>
-                    <ul className='m-0 divide-y divide-border rounded-xl border border-border bg-card px-4'>
+                    <ul className='m-0 divide-y divide-border border-y border-border'>
                         {result.recommendations.map(({ pickup, drop, improvements, tradeoffs }) => {
                             const waiverDate = shortDate(pickup.waiverDate);
                             let availability = 'Free agent';

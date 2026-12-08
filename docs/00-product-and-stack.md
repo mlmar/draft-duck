@@ -38,7 +38,7 @@ All TypeScript. No Python, no Next.js, no database in v1.
 Client-side Start app. Fastify still owns ranking HTTP. Do not add Start server functions for `/rank`.
 
 - **SPA mode.** The app hydrates on the client. `/draft` is not prerendered: it needs `localStorage` and `POST /rank`.
-- **Prerender only the public/entry pages:** `/`, `/about`, `/how-it-works`, `/onboard`. Do not auto-discover or crawl every file route (home links to `/draft`).
+- **Prerender only the public/entry pages and legacy guide redirect:** `/`, `/about`, `/how-it-works`, `/onboard`. Route discovery and link crawling are disabled.
 - **File routes** in `src/routes/*.tsx`. TanStack Router owns navigation.
 - **Keep:** TanStack Query (API calls), Zustand (`localStorage` persist), Tailwind.
 - Quiz/draft stay multi-step React trees inside `/onboard` and `/draft`. Do not create a route per quiz question.
@@ -46,8 +46,8 @@ Client-side Start app. Fastify still owns ranking HTTP. Do not add Start server 
 Routes:
 
 - `/` — home / start onboarding (prerender)
-- `/about` — what the app is (prerender)
-- `/how-it-works` — ranking explained in plain language (prerender)
+- `/about` — static redirect to `/how-it-works`
+- `/how-it-works` — what Draft Duck does and how to use it (prerender)
 - `/onboard` — quiz entry (prerender the first step; persist hydrates after mount)
 - `/draft` — ranked board (SPA only)
 - `/cats` — CAT glossary (optional; can wait until copy exists)
