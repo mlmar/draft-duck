@@ -445,10 +445,10 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
         <>
             <section
                 aria-labelledby='yahoo-connection-title'
-                className='grid max-w-2xl gap-4 rounded-xl border border-border bg-card p-4 sm:p-5'
+                className='panel-surface panel-inset grid max-w-2xl gap-4 py-4 sm:py-5'
             >
                 <div className='flex items-start justify-between gap-3'>
-                    <h1 id='yahoo-connection-title' className='m-0 text-2xl font-semibold tracking-tight'>
+                    <h1 id='yahoo-connection-title' className='m-0 leading-tight'>
                         {title}
                     </h1>
                     {account}

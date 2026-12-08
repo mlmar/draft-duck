@@ -243,12 +243,12 @@ export function LeagueWorkspace({
 
     return (
         <section aria-labelledby='league-name' className='grid min-w-0 grid-cols-1 gap-4'>
-            <header className='grid gap-2 border-b border-border pb-2'>
+            <header className='grid gap-3 border-b border-border pb-3'>
                 <div className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1'>
                     <h1
                         id='league-name'
                         tabIndex={-1}
-                        className='col-span-2 m-0 text-2xl font-semibold tracking-tight wrap-anywhere sm:col-span-1'
+                        className='col-span-2 m-0 leading-tight wrap-anywhere sm:col-span-1'
                     >
                         {name}
                     </h1>
@@ -285,7 +285,7 @@ export function LeagueWorkspace({
                         ))}
                     </nav>
                     {details && !showingRosters && (
-                        <Button type='button' variant='outline' onClick={refresh} disabled={refreshing}>
+                        <Button type='button' variant='ghost' onClick={refresh} disabled={refreshing}>
                             {results.data && refreshing ? 'Refreshing…' : 'Refresh'}
                         </Button>
                     )}

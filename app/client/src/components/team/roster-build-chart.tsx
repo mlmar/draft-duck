@@ -133,8 +133,8 @@ export function RosterBuildChart({
     }
 
     return (
-        <section className='min-w-0 px-4 py-3 sm:px-5' aria-labelledby={headingId}>
-            <h3 id={headingId} tabIndex={-1} className='m-0 scroll-mt-24 text-lg font-semibold lg:scroll-mt-4'>
+        <section className='panel-inset min-w-0 py-3' aria-labelledby={headingId}>
+            <h3 id={headingId} tabIndex={-1} className='panel-title scroll-mt-24 lg:scroll-mt-4'>
                 Build fit
             </h3>
             {rows.length === 0 ? (
@@ -183,7 +183,9 @@ export function RosterBuildChart({
                                     <TableCell className='px-2 py-1.5 whitespace-normal'>
                                         {stance ? priorityLabels[stance] : 'Outside build'}
                                         {weight !== null && (
-                                            <span className='block text-xs text-muted-foreground'>Weight {weight}</span>
+                                            <span className='block text-xs text-muted-foreground tabular-nums'>
+                                                Weight {weight}
+                                            </span>
                                         )}
                                     </TableCell>
                                     <StrengthCell
