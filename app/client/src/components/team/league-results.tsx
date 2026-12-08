@@ -316,7 +316,7 @@ export function LeagueRankHeatmap({
 }) {
     const headingId = useId();
     const isRoster = basis === 'roster';
-    const teamColumn = cn('w-36', isRoster && 'sticky left-0 z-10 bg-card');
+    const teamColumn = cn('w-36', 'sticky left-0 z-10 bg-card');
     const categoryCell = cn(statCell, 'px-2 sm:px-3');
     const yourTeam = ranked.teams.find((team) => team.teamKey === userTeamKey);
     const otherTeams = ranked.teams.filter((team) => team.teamKey !== userTeamKey);
