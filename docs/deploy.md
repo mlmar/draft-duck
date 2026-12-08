@@ -83,36 +83,58 @@ push to main        → deploy-api and deploy-client
 Deploy API dispatch → existing Cloud Run service and Yahoo app
 ```
 
-A closed-unmerged PR does nothing. A push to `main` deploys. First client deploy still needs `PUBLIC_API_URL` set after Cloud Run exists. If that variable is missing, the client job fails on purpose. Set it, then dispatch **Deploy client** (or push again).
+A PR runs **Verify deploy**. Merging into `main` triggers both deploy workflows, including for a documentation-only change.
 
-| Workflow                                                                        | What it does                                                                                     |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [`.github/workflows/verify-deploy.yml`](../.github/workflows/verify-deploy.yml) | PR gate: tests, Pages client build, assert `404.html`, Docker build no push                      |
-| [`.github/workflows/deploy-api.yml`](../.github/workflows/deploy-api.yml)       | Docker build, push `draft-duck-api:$GITHUB_SHA` to Artifact Registry, `deploy-cloudrun` that SHA |
-| [`.github/workflows/deploy-client.yml`](../.github/workflows/deploy-client.yml) | Check `PUBLIC_API_URL`, `vite build` with Pages base, copy shell to `404.html`, peaceiris        |
+| Workflow                                                | What it does                                                                                                                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Verify deploy](../.github/workflows/verify-deploy.yml) | Run tests, build the Pages client and API image, and smoke-test the API image locally on the runner.                                                             |
+| [Deploy API](../.github/workflows/deploy-api.yml)       | Authenticate to Google Cloud with Workload Identity Federation, push the API image to Artifact Registry, deploy its digest to Cloud Run, and check the live API. |
+| [Deploy client](../.github/workflows/deploy-client.yml) | Check the live API, build with the Pages base path, and publish the client to `build/client`.                                                                    |
 
 Deploy and verify the production API before publishing the new Pages client. The client workflow checks API health, expects a session challenge from the Yahoo league endpoint, and verifies CORS for protected reads and sign-out from Pages. For initial Pages setup, select `build/client` and `/` in the repository's Pages settings.
 
 ### Repository variables
 
-[Settings → Secrets and variables → Actions → Variables](https://github.com/mlmar/draft-duck/settings/variables/actions). Not secrets. Not a GitHub Environment.
+Edit these settings under **Settings → Secrets and variables → Actions → Variables → Repository variables**. Use this location even when the repo already has a `github-pages` environment. [Repository variables](https://github.com/mlmar/draft-duck/settings/variables/actions)
 
-| Name                  | Example                                                                                  |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| `GCP_PROJECT_ID`      | your project id string                                                                   |
-| `GCP_REGION`          | same region as the Artifact Registry repo                                                |
-| `GCP_AR_REPOSITORY`   | Docker repo id                                                                           |
-| `CLOUD_RUN_SERVICE`   | `draft-duck-api`                                                                         |
-| `WIF_PROVIDER`        | `projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/github` |
-| `WIF_SERVICE_ACCOUNT` | `github-deployer@PROJECT_ID.iam.gserviceaccount.com`                                     |
-| `PUBLIC_API_URL`      | set after the first Cloud Run URL exists                                                 |
+| Repository variable   | Where to find the value in Google Cloud                                                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GCP_PROJECT_ID`      | **Project selector → ID** for the deploy project.                                                                                                                                                                         |
+| `GCP_REGION`          | **Cloud Run → Services → Region**. Use the same region for the Artifact Registry repository.                                                                                                                              |
+| `GCP_AR_REPOSITORY`   | **Artifact Registry → Repositories**. Use the Docker repository name.                                                                                                                                                     |
+| `CLOUD_RUN_SERVICE`   | **Cloud Run → Services**. Use the service name.                                                                                                                                                                           |
+| `WIF_PROVIDER`        | **IAM & Admin → Workload Identity Federation → pool → provider**. Use the full provider resource name, in the form `projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/providers/PROVIDER_ID`.        |
+| `WIF_SERVICE_ACCOUNT` | **IAM & Admin → Service Accounts**. Use the email of the deployer account authorized by the provider and pool.                                                                                                            |
+| `PUBLIC_API_URL`      | **Cloud Run → service details → URL**. Use the HTTPS origin without a trailing slash, path, or query. Deploy API appends `/auth/yahoo/callback` for Yahoo’s redirect, and Deploy client uses the origin to reach the API. |
 
-`WIF_PROVIDER` is the **provider** resource name. No `iam.googleapis.com/` prefix. The pool path alone is not enough. `PUBLIC_API_URL` must pass [assert-public-api-url.mjs](../app/client/scripts/assert-public-api-url.mjs).
+The deployer account pushes the image and updates Cloud Run. The service account attached to the Cloud Run revision reads the credentials at runtime. [Workload Identity Federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#github-actions) · [Cloud Run service identity](https://docs.cloud.google.com/run/docs/securing/service-identity)
 
-In the existing Google Cloud project, store the backend values in Secret Manager and grant the Cloud Run runtime service account Secret Accessor on those secrets. The GitHub variables below hold Secret Manager references in `NAME:VERSION` format, with an explicit numeric version. [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
+### Secret Manager references
 
-- Yahoo app references use `YAHOO_CLIENT_ID_REF` and `YAHOO_CLIENT_SECRET_REF`.
-- The API also uses `AUTH_TOKEN_ENCRYPTION_KEY_REF`, `SUPABASE_URL_REF`, and `SUPABASE_KEY_REF`.
+Store the five backend values in Secret Manager in the deploy project. GitHub receives only the `NAME:VERSION` references. Repository variables can appear unmasked in public Actions logs, so keep credential values in Secret Manager and use placeholders when sharing examples. [GitHub variable visibility](https://docs.github.com/en/actions/concepts/workflows-and-actions/variables) · [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
+
+| GitHub repository variable      | Cloud Run environment variable receiving the stored value |
+| ------------------------------- | --------------------------------------------------------- |
+| `YAHOO_CLIENT_ID_REF`           | `YAHOO_CLIENT_ID`                                         |
+| `YAHOO_CLIENT_SECRET_REF`       | `YAHOO_CLIENT_SECRET`                                     |
+| `AUTH_TOKEN_ENCRYPTION_KEY_REF` | `AUTH_TOKEN_ENCRYPTION_KEY`                               |
+| `SUPABASE_URL_REF`              | `SUPABASE_URL`                                            |
+| `SUPABASE_KEY_REF`              | `SUPABASE_KEY`                                            |
+
+1. In [Secret Manager](https://console.cloud.google.com/security/secret-manager), select the project from `GCP_PROJECT_ID`. Open the existing secret and find its **Enabled** version under **Versions**. Use **Add new version** when the credential changes or the secret has no version. Create a secret when there is no existing entry for that credential. For the encryption key, preserve the key already used by existing Yahoo auth records. [Add a secret version](https://docs.cloud.google.com/secret-manager/docs/add-secret-version)
+2. In **Cloud Run → service details → Revision History**, select the revision serving traffic and open **Security**. Read **Service account**, or find `serviceAccountName` in that revision’s **YAML** tab. Grant that account **Secret Manager Secret Accessor** (`roles/secretmanager.secretAccessor`) on each referenced secret under its **Permissions**. [View revision details](https://docs.cloud.google.com/run/docs/managing/revisions#view-revision-details) · [Grant access to a secret](https://docs.cloud.google.com/secret-manager/docs/manage-access-to-secrets#grant-access)
+3. In GitHub **Repository variables**, set each `*_REF` to the exact case-sensitive Secret Manager name plus its enabled numeric version. For example, `SUPABASE_URL_REF=EXAMPLE_SUPABASE_URL:3` means the Secret Manager entry is `EXAMPLE_SUPABASE_URL` and version `3` supplies `SUPABASE_URL` to Cloud Run. Use the numeric version shown in Secret Manager.
+4. When ready to roll out, start a fresh **Actions → Deploy API → Run workflow** on `main`. Wait for **Verify the deployed API** to pass. If the Pages publish is pending or the client needs the new API origin, then run **Deploy client** on `main`. Follow the [cutover and rollback checks](#cutover-and-rollback) for live Yahoo validation.
+
+### Troubleshoot deployment failures
+
+| What you see in Actions                                    | Where to check and what to update                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Set every OAuth Secret Manager reference to NAME:VERSION` | Open **Repository variables**. An empty `*_REF` in the step environment means the workflow did not receive the value. Check the exact GitHub key and use a short secret name with a positive numeric version, such as `EXAMPLE_SUPABASE_URL:3`.                                                       |
+| Deploy points to the wrong secret name                     | Read the target in the failed deploy line and compare it with the exact Secret Manager name, including case and underscores. The GitHub variable key `SUPABASE_URL_REF` and a value such as `EXAMPLE_SUPABASE_URL:3` serve different purposes. Correct the value in GitHub and start a fresh API run. |
+| Secret or version `NOT_FOUND`                              | Select the project from `GCP_PROJECT_ID` in Secret Manager. Find the exact secret and open **Versions**. Add a version if the secret is empty, or point the GitHub variable to an existing enabled version.                                                                                           |
+| Cloud Run reports `Permission denied on secret`            | Verify the secret and version named in the error exist and the version is enabled. Then check that the revision service account named in the error has **Secret Manager Secret Accessor** on that secret.                                                                                             |
+| Pages expects `401` but `/yahoo/leagues` returns `404`     | Confirm `PUBLIC_API_URL` is the intended Cloud Run origin and check the API workflow first. Wait for the API’s live verification to pass, then retry **Deploy client**. The preflight checks `/health`, the unauthenticated `401` on `/yahoo/leagues`, and CORS for the Pages origin.                 |
 
 ## GCP setup (one-time)
 
