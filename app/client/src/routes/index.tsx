@@ -62,7 +62,7 @@ function PresetCard({ id, disabled, onChoose }: { id: NamedBuildId; disabled: bo
                 />
             </CardContent>
             <CardContent className='mt-auto'>
-                <Button type='button' disabled={disabled} onClick={onChoose}>
+                <Button className='w-[100%]' type='button' disabled={disabled} onClick={onChoose}>
                     Use {label} <ArrowRight aria-hidden='true' data-icon='inline-end' />
                 </Button>
             </CardContent>

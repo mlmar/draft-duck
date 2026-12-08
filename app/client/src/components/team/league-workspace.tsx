@@ -251,9 +251,10 @@ export function LeagueWorkspace({
                     {metadata && <p className='m-0 text-sm wrap-anywhere text-background/80'>{metadata}</p>}
                 </div>
                 <div className='panel-inset flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2'>
-                    <nav aria-label='League views' className='flex flex-wrap gap-1'>
+                    <nav aria-label='League views' className='flex flex-wrap gap-1 w-[100%]'>
                         {VIEWS.map(({ key, label }) => (
                             <Button
+                                className='flex-1'
                                 key={key}
                                 type='button'
                                 variant={selection === key ? 'secondary' : 'ghost'}
