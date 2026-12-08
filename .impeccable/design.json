@@ -64,6 +64,21 @@
                     "oklch(95% 0.20514 264.25)"
                 ]
             },
+            "primary-hover": {
+                "role": "primary",
+                "displayName": "Primary Hover",
+                "token": "{colors.primary-hover}",
+                "tonalRamp": [
+                    "oklch(15% 0.15684 264.04)",
+                    "oklch(26% 0.15684 264.04)",
+                    "oklch(38% 0.15684 264.04)",
+                    "oklch(49% 0.15684 264.04)",
+                    "oklch(61% 0.15684 264.04)",
+                    "oklch(72% 0.15684 264.04)",
+                    "oklch(84% 0.15684 264.04)",
+                    "oklch(95% 0.15684 264.04)"
+                ]
+            },
             "primary-foreground": {
                 "role": "neutral",
                 "displayName": "Reversed White",
@@ -247,8 +262,8 @@
         },
         "typographyMeta": {
             "display": {
-                "displayName": "Home display",
-                "purpose": "Desktop home headline; smaller at phone width.",
+                "displayName": "Desktop page title",
+                "purpose": "Compact title on Home, Team, and How it works from the medium breakpoint.",
                 "token": "{typography.display}"
             },
             "headline": {
@@ -258,7 +273,7 @@
             },
             "title": {
                 "displayName": "Panel title",
-                "purpose": "Compact panel hierarchy.",
+                "purpose": "Shared panel title, growing from 18px to 20px at the small breakpoint.",
                 "token": "{typography.title}"
             },
             "body": {
@@ -273,11 +288,6 @@
             }
         },
         "shadows": [
-            {
-                "name": "card-ring",
-                "value": "0 0 0 1px color-mix(in oklch,var(--foreground,#172331) 10%,transparent)",
-                "purpose": "Shared Card boundary; references {colors.foreground}."
-            },
             {
                 "name": "control-focus",
                 "value": "0 0 0 3px color-mix(in oklch,var(--primary,#2455d6) 50%,transparent)",
@@ -313,7 +323,7 @@
             {
                 "name": "reduced-motion",
                 "value": "prefers-reduced-motion: reduce",
-                "purpose": "Weight/progress transitions disabled; loading pulse is motion-safe; player detail drawer disables Vaul animation. This is not a global override."
+                "purpose": "Shared button press motion and weight/progress transitions respect reduced motion. Loading pulse is motion-safe and the player detail drawer disables Vaul animation."
             }
         ],
         "breakpoints": [
@@ -352,7 +362,7 @@
             "refersTo": "button-primary",
             "description": "Main action in cobalt.",
             "html": "<button type=\"button\" class=\"ds-btn-primary\">Continue<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14m-6-6 6 6-6 6\"/></svg></button>",
-            "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--radius,8px);font-size:16px;font-weight:500;line-height:1.5;white-space:nowrap;cursor:pointer;outline:none;transition:all 150ms cubic-bezier(.4,0,.2,1);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);background:var(--primary,#2455d6);color:var(--primary-foreground,#ffffff);border-color:transparent;}.ds-btn-primary:hover{background:color-mix(in oklch,var(--primary,#2455d6) 80%,transparent);}.ds-btn-primary:focus-visible{border-color:var(--primary,#2455d6);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#2455d6) 50%,transparent);}.ds-btn-primary:active:not([aria-haspopup]){transform:translateY(1px);}.ds-btn-primary:disabled{opacity:.5;pointer-events:none;}.ds-btn-primary[aria-invalid=\"true\"]{border-color:var(--destructive,#af3548);box-shadow:0 0 0 3px color-mix(in oklch,var(--destructive,#af3548) 20%,transparent);}"
+            "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--radius,8px);font-size:16px;font-weight:600;line-height:1.5;white-space:nowrap;cursor:pointer;outline:none;transition:color 150ms,background-color 150ms,border-color 150ms cubic-bezier(.4,0,.2,1);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);background:var(--primary,#2455d6);color:var(--primary-foreground,#ffffff);border-color:transparent;}.ds-btn-primary:hover{background:var(--primary-hover,#2046a3);}.ds-btn-primary:focus-visible{border-color:var(--primary,#2455d6);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#2455d6) 50%,transparent);}@media(prefers-reduced-motion:no-preference){.ds-btn-primary:active:not([aria-haspopup]){transform:translateY(1px);}}.ds-btn-primary:disabled{opacity:.5;pointer-events:none;}.ds-btn-primary[aria-invalid=\"true\"]{border-color:var(--destructive,#af3548);box-shadow:0 0 0 3px color-mix(in oklch,var(--destructive,#af3548) 20%,transparent);}"
         },
         {
             "name": "Edit weights button",
@@ -360,7 +370,7 @@
             "refersTo": "button-outline",
             "description": "Quiet bordered action.",
             "html": "<button type=\"button\" class=\"ds-btn-outline\">Edit weights</button>",
-            "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--radius,8px);font-size:16px;font-weight:500;line-height:1.5;white-space:nowrap;cursor:pointer;outline:none;transition:all 150ms cubic-bezier(.4,0,.2,1);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);background:var(--background,#f4f6f9);color:var(--foreground,#172331);border-color:var(--border,#dce2ea);}.ds-btn-outline:hover{background:var(--muted,#edf0f5);}.ds-btn-outline:focus-visible{border-color:var(--primary,#2455d6);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#2455d6) 50%,transparent);}.ds-btn-outline:active:not([aria-haspopup]){transform:translateY(1px);}.ds-btn-outline:disabled{opacity:.5;pointer-events:none;}.ds-btn-outline[aria-invalid=\"true\"]{border-color:var(--destructive,#af3548);box-shadow:0 0 0 3px color-mix(in oklch,var(--destructive,#af3548) 20%,transparent);}"
+            "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--radius,8px);font-size:16px;font-weight:600;line-height:1.5;white-space:nowrap;cursor:pointer;outline:none;transition:color 150ms,background-color 150ms,border-color 150ms cubic-bezier(.4,0,.2,1);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);background:var(--card,#ffffff);color:var(--foreground,#172331);border-color:var(--input,#c4cdd9);}.ds-btn-outline:hover{background:var(--muted,#edf0f5);}.ds-btn-outline:focus-visible{border-color:var(--primary,#2455d6);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#2455d6) 50%,transparent);}@media(prefers-reduced-motion:no-preference){.ds-btn-outline:active:not([aria-haspopup]){transform:translateY(1px);}}.ds-btn-outline:disabled{opacity:.5;pointer-events:none;}.ds-btn-outline[aria-invalid=\"true\"]{border-color:var(--destructive,#af3548);box-shadow:0 0 0 3px color-mix(in oklch,var(--destructive,#af3548) 20%,transparent);}"
         },
         {
             "name": "All players button",
@@ -368,15 +378,15 @@
             "refersTo": "button-secondary",
             "description": "Selected presentation control.",
             "html": "<button type=\"button\" class=\"ds-btn-secondary\">All players</button>",
-            "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--radius,8px);font-size:16px;font-weight:500;line-height:1.5;white-space:nowrap;cursor:pointer;outline:none;transition:all 150ms cubic-bezier(.4,0,.2,1);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);background:var(--secondary,#eaf0ff);color:var(--secondary-foreground,#2046a3);border-color:transparent;}.ds-btn-secondary:hover{background:color-mix(in oklch,var(--secondary,#eaf0ff),var(--foreground,#172331) 5%);}.ds-btn-secondary:focus-visible{border-color:var(--primary,#2455d6);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#2455d6) 50%,transparent);}.ds-btn-secondary:active:not([aria-haspopup]){transform:translateY(1px);}.ds-btn-secondary:disabled{opacity:.5;pointer-events:none;}.ds-btn-secondary[aria-invalid=\"true\"]{border-color:var(--destructive,#af3548);box-shadow:0 0 0 3px color-mix(in oklch,var(--destructive,#af3548) 20%,transparent);}"
+            "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--radius,8px);font-size:16px;font-weight:600;line-height:1.5;white-space:nowrap;cursor:pointer;outline:none;transition:color 150ms,background-color 150ms,border-color 150ms cubic-bezier(.4,0,.2,1);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);background:var(--secondary,#eaf0ff);color:var(--secondary-foreground,#2046a3);border-color:transparent;}.ds-btn-secondary:hover{background:color-mix(in oklch,var(--secondary,#eaf0ff),var(--foreground,#172331) 5%);}.ds-btn-secondary:focus-visible{border-color:var(--primary,#2455d6);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#2455d6) 50%,transparent);}@media(prefers-reduced-motion:no-preference){.ds-btn-secondary:active:not([aria-haspopup]){transform:translateY(1px);}}.ds-btn-secondary:disabled{opacity:.5;pointer-events:none;}.ds-btn-secondary[aria-invalid=\"true\"]{border-color:var(--destructive,#af3548);box-shadow:0 0 0 3px color-mix(in oklch,var(--destructive,#af3548) 20%,transparent);}"
         },
         {
-            "name": "Pick your punt button",
+            "name": "Refresh button",
             "kind": "button",
             "refersTo": "button-ghost",
             "description": "Low-emphasis action.",
-            "html": "<button type=\"button\" class=\"ds-btn-ghost\">Pick your punt</button>",
-            "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--radius,8px);font-size:16px;font-weight:500;line-height:1.5;white-space:nowrap;cursor:pointer;outline:none;transition:all 150ms cubic-bezier(.4,0,.2,1);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);background:transparent;color:var(--foreground,#172331);border-color:transparent;}.ds-btn-ghost:hover{background:var(--muted,#edf0f5);}.ds-btn-ghost:focus-visible{border-color:var(--primary,#2455d6);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#2455d6) 50%,transparent);}.ds-btn-ghost:active:not([aria-haspopup]){transform:translateY(1px);}.ds-btn-ghost:disabled{opacity:.5;pointer-events:none;}.ds-btn-ghost[aria-invalid=\"true\"]{border-color:var(--destructive,#af3548);box-shadow:0 0 0 3px color-mix(in oklch,var(--destructive,#af3548) 20%,transparent);}"
+            "html": "<button type=\"button\" class=\"ds-btn-ghost\">Refresh</button>",
+            "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border:1px solid transparent;border-radius:var(--radius,8px);font-size:16px;font-weight:600;line-height:1.5;white-space:nowrap;cursor:pointer;outline:none;transition:color 150ms,background-color 150ms,border-color 150ms cubic-bezier(.4,0,.2,1);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);background:transparent;color:var(--foreground,#172331);border-color:transparent;}.ds-btn-ghost:hover{background:var(--muted,#edf0f5);}.ds-btn-ghost:focus-visible{border-color:var(--primary,#2455d6);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#2455d6) 50%,transparent);}@media(prefers-reduced-motion:no-preference){.ds-btn-ghost:active:not([aria-haspopup]){transform:translateY(1px);}}.ds-btn-ghost:disabled{opacity:.5;pointer-events:none;}.ds-btn-ghost[aria-invalid=\"true\"]{border-color:var(--destructive,#af3548);box-shadow:0 0 0 3px color-mix(in oklch,var(--destructive,#af3548) 20%,transparent);}"
         },
         {
             "name": "Player search",
@@ -406,9 +416,9 @@
             "name": "Shared card",
             "kind": "card",
             "refersTo": "card",
-            "description": "White shared container with a hairline ring and derived larger corner.",
+            "description": "White shared container with a hairline border and standard responsive insets.",
             "html": "<div class=\"ds-card\"><div class=\"ds-card-header\"><div class=\"ds-card-title\">Your category priorities</div><div class=\"ds-card-description\">Need counts more. Neutral stays in play.</div></div><div class=\"ds-card-content\">Punt counts as zero.</div></div>",
-            "css": ".ds-card{display:flex;flex-direction:column;gap:16px;overflow:hidden;border-radius:calc(var(--radius,8px)*1.4);background:var(--card,#ffffff);color:var(--foreground,#172331);padding-block:16px;font-size:16px;box-shadow:0 0 0 1px color-mix(in oklch,var(--foreground,#172331) 10%,transparent);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);}.ds-card-header{display:grid;gap:4px;padding-inline:16px;}.ds-card-title{font-size:16px;font-weight:500;line-height:1.375;}.ds-card-description{font-size:14px;line-height:20px;color:var(--muted-foreground,#526176);}.ds-card-content{padding-inline:16px;}"
+            "css": ".ds-card{display:flex;flex-direction:column;gap:16px;overflow:hidden;border:1px solid var(--border,#dce2ea);border-radius:var(--radius,8px);background:var(--card,#ffffff);color:var(--foreground,#172331);padding-block:16px;font-size:16px;font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);}.ds-card-header{display:grid;gap:4px;padding-inline:16px;}.ds-card-title{font-size:18px;font-weight:600;line-height:1.25;letter-spacing:-.025em;}.ds-card-description{font-size:14px;line-height:20px;color:var(--muted-foreground,#526176);}.ds-card-content{padding-inline:16px;}@media(min-width:640px){.ds-card{padding-block:20px;gap:20px;}.ds-card-header,.ds-card-content{padding-inline:20px;}.ds-card-title{font-size:20px;}}"
         },
         {
             "name": "Responsive walkthrough chart",
@@ -423,7 +433,7 @@
             "kind": "custom",
             "refersTo": "button-outline",
             "description": "Shared shipped editor showing preset and Custom inline-slider states; the preview illustrates local controls without application state handling.",
-            "html": "<div class=\"ds-priority-editor\"><p class=\"ds-priority-intro\">Choose a priority to set its weight, or fine-tune a category. Changes apply when you select Apply.</p><section class=\"ds-priority-category\" aria-label=\"PTS priority\"><div class=\"ds-priority-heading\"><div class=\"ds-priority-title\"><h3>PTS</h3><span>Weight 1</span></div><button class=\"ds-priority-button ds-priority-heading-action\" type=\"button\" aria-label=\"Fine-tune PTS\" aria-expanded=\"false\">Fine-tune PTS</button></div><div class=\"ds-priority-presets\" role=\"group\" aria-label=\"PTS priority presets\"><button class=\"ds-priority-button\" type=\"button\" aria-pressed=\"false\">Punt</button><button class=\"ds-priority-button\" type=\"button\" aria-pressed=\"true\">Neutral</button><button class=\"ds-priority-button\" type=\"button\" aria-pressed=\"false\">Need</button></div></section><section class=\"ds-priority-category\" aria-label=\"REB priority\"><div class=\"ds-priority-heading\"><div class=\"ds-priority-title\"><h3>REB</h3><span>Custom \u00b7 Weight 1.25</span></div><button class=\"ds-priority-button ds-priority-heading-action\" type=\"button\" aria-label=\"Use presets for REB\" aria-expanded=\"true\">Use presets</button></div><div class=\"ds-priority-slider-field\"><div class=\"ds-priority-sr\"><label for=\"ds-reb-weight\">REB weight</label></div><input class=\"ds-priority-slider\" id=\"ds-reb-weight\" type=\"range\" min=\"0\" max=\"3\" step=\"0.05\" value=\"1.25\" style=\"--ds-slider-progress:41.6667%\"/><div class=\"ds-priority-slider-hints\" aria-hidden=\"true\"><span>Less</span><span>More</span></div></div></section></div>",
+            "html": "<div class=\"ds-priority-editor\"><p class=\"ds-priority-intro\">Choose a priority to set its weight, or fine-tune a category. Changes apply when you select Apply.</p><section class=\"ds-priority-category\" aria-label=\"PTS priority\"><div class=\"ds-priority-heading\"><div class=\"ds-priority-title\"><h3>PTS</h3><span>Weight 1</span></div><button class=\"ds-priority-button ds-priority-heading-action\" type=\"button\" aria-label=\"Fine-tune PTS\" aria-expanded=\"false\">Fine-tune PTS</button></div><div class=\"ds-priority-presets\" role=\"group\" aria-label=\"PTS priority presets\"><button class=\"ds-priority-button\" type=\"button\" aria-pressed=\"false\">Punt</button><button class=\"ds-priority-button\" type=\"button\" aria-pressed=\"true\">Neutral</button><button class=\"ds-priority-button\" type=\"button\" aria-pressed=\"false\">Need</button></div></section><section class=\"ds-priority-category\" aria-label=\"REB priority\"><div class=\"ds-priority-heading\"><div class=\"ds-priority-title\"><h3>REB</h3><span>Custom · Weight 1.25</span></div><button class=\"ds-priority-button ds-priority-heading-action\" type=\"button\" aria-label=\"Use presets for REB\" aria-expanded=\"true\">Use presets</button></div><div class=\"ds-priority-slider-field\"><div class=\"ds-priority-sr\"><label for=\"ds-reb-weight\">REB weight</label></div><input class=\"ds-priority-slider\" id=\"ds-reb-weight\" type=\"range\" min=\"0\" max=\"3\" step=\"0.05\" value=\"1.25\" style=\"--ds-slider-progress:41.6667%\"/><div class=\"ds-priority-slider-hints\" aria-hidden=\"true\"><span>Less</span><span>More</span></div></div></section></div>",
             "css": ".ds-priority-editor{display:grid;color:var(--foreground,#172331);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);}.ds-priority-intro{margin:0 0 8px;font-size:14px;line-height:20px;color:var(--muted-foreground,#526176);}.ds-priority-category{display:grid;gap:8px;padding-block:16px;border-bottom:1px solid var(--border,#dce2ea);}.ds-priority-category:last-child{border-bottom:0;}.ds-priority-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;}.ds-priority-title{display:grid;gap:4px;}.ds-priority-heading h3{margin:0;font-size:16px;font-weight:600;}.ds-priority-title>span{font-size:14px;color:var(--muted-foreground,#526176);font-variant-numeric:tabular-nums;}.ds-priority-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}.ds-priority-button{display:inline-flex;align-items:center;justify-content:center;width:100%;height:44px;padding:0 8px;border:1px solid var(--border,#dce2ea);border-radius:var(--radius,8px);background:var(--background,#f4f6f9);color:var(--foreground,#172331);font-size:16px;font-weight:500;line-height:1.5;cursor:pointer;outline:none;transition:all 150ms cubic-bezier(.4,0,.2,1);font-family:var(--font-sans,'Public Sans Variable',ui-sans-serif,system-ui,sans-serif);}.ds-priority-button:hover{background:var(--muted,#edf0f5);}.ds-priority-button[aria-pressed=\"true\"]{border-color:transparent;background:var(--primary,#2455d6);color:var(--primary-foreground,#ffffff);}.ds-priority-button[aria-pressed=\"true\"]:hover{background:color-mix(in oklch,var(--primary,#2455d6) 80%,transparent);}.ds-priority-button:focus-visible{border-color:var(--primary,#2455d6);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#2455d6) 50%,transparent);}.ds-priority-button:active{transform:translateY(1px);}.ds-priority-button:disabled{pointer-events:none;opacity:.5;}.ds-priority-heading-action{width:auto;flex-shrink:0;padding-inline:16px;border-color:transparent;background:var(--secondary,#eaf0ff);color:var(--muted-foreground,#526176);}.ds-priority-heading-action:hover{background:color-mix(in oklch,var(--secondary,#eaf0ff),var(--foreground,#172331) 5%);}.ds-priority-slider-field{display:grid;gap:8px;padding-block:12px;border-bottom:1px solid var(--border,#dce2ea);}.ds-priority-slider{appearance:none;display:block;width:100%;height:32px;margin:0;padding:0;background:transparent;cursor:pointer;touch-action:pan-y;outline:none;}.ds-priority-slider::-webkit-slider-runnable-track{height:.3rem;border-radius:999px;background:linear-gradient(to right,var(--foreground,#172331) 0,var(--foreground,#172331) var(--ds-slider-progress),var(--border,#dce2ea) var(--ds-slider-progress),var(--border,#dce2ea) 100%);}.ds-priority-slider::-moz-range-track{height:.3rem;border-radius:999px;background:var(--border,#dce2ea);}.ds-priority-slider::-moz-range-progress{height:.3rem;border-radius:999px;background:var(--foreground,#172331);}.ds-priority-slider::-webkit-slider-thumb{appearance:none;width:1.1rem;height:1.1rem;margin-top:calc((.3rem - 1.1rem)/2);border:2px solid var(--background,#f4f6f9);border-radius:50%;background:var(--foreground,#172331);box-shadow:0 0 0 1px var(--foreground,#172331);}.ds-priority-slider::-moz-range-thumb{width:.85rem;height:.85rem;border:2px solid var(--background,#f4f6f9);border-radius:50%;background:var(--foreground,#172331);box-shadow:0 0 0 1px var(--foreground,#172331);}.ds-priority-slider:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--background,#f4f6f9),0 0 0 4px var(--foreground,#172331);}.ds-priority-slider:focus-visible::-moz-range-thumb{box-shadow:0 0 0 2px var(--background,#f4f6f9),0 0 0 4px var(--foreground,#172331);}.ds-priority-slider-hints{display:flex;justify-content:space-between;font-size:14px;color:var(--muted-foreground,#526176);}.ds-priority-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}"
         }
     ],

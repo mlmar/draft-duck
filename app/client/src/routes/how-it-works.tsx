@@ -1,9 +1,10 @@
 import { LinkButton } from '@/components/link-button';
 import { PageShell } from '@/components/page-shell';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
 import { seoMeta } from '@/lib/seo';
-import { createFileRoute } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
+import { Link, createFileRoute } from '@tanstack/react-router';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 
 export const Route = createFileRoute('/how-it-works')({
     component: HowItWorksPage,
@@ -17,75 +18,54 @@ export const Route = createFileRoute('/how-it-works')({
 });
 
 function HowItWorksPage() {
-    const { profile } = useHydratedProfile();
+    const { hydrated, profile } = useHydratedProfile();
 
     return (
-        <PageShell className='gap-7 py-6 md:gap-8 md:py-9'>
+        <PageShell className='gap-5 py-2 md:gap-6 md:py-4'>
+            <nav aria-label='Page navigation' className='border-b border-border'>
+                <Link to='/' className='page-link'>
+                    <ArrowLeft aria-hidden='true' className='size-4' /> Home
+                </Link>
+            </nav>
+
             <header>
-                <h1 className='mb-2'>How Draft Duck reads your roster</h1>
-                <p className='m-0 max-w-[65ch] text-lg text-muted-foreground'>
-                    Set your category priorities, connect Yahoo, and see where your roster helps your build and where it
-                    could use a change.
-                </p>
+                <h1 className='m-0 leading-tight'>How it works</h1>
             </header>
-
-            <section aria-labelledby='yahoo-data' className='border-t border-border pt-5'>
-                <h2 id='yahoo-data' className='mb-2'>
-                    What Draft Duck reads from Yahoo
-                </h2>
-                <p>
-                    You sign in on Yahoo and grant read-only Fantasy access. Draft Duck uses that access to find your
-                    NBA leagues and read the selected league’s settings, rosters, player stats, and results. Analysis
-                    supports head-to-head categories leagues.
-                </p>
-                <p className='m-0'>
-                    Your build stays in this browser. Use <strong>Sign out</strong> in Team to end your Draft Duck Yahoo
-                    session. Yahoo handles all roster moves.
-                </p>
-            </section>
-
-            <section aria-labelledby='build-fit' className='border-t border-border pt-5'>
-                <h2 id='build-fit' className='mb-2'>
-                    How to read build fit
-                </h2>
-                <p>
-                    A punt build gives up weight in one or more categories to focus on others. <strong>Need</strong>{' '}
-                    gives a category more weight, <strong>Neutral</strong> keeps it in play, and <strong>Punt</strong>{' '}
-                    gives it zero weight in your build. Yahoo still scores every category your league uses. A balanced
-                    build can keep all categories in play.
-                </p>
-                <p>
-                    <strong>Roster</strong> compares your current players with other rosters in your league using Yahoo
-                    season rates. Strong and Weak mark the top and bottom thirds. <strong>This week</strong> and{' '}
-                    <strong>Season</strong> show results Yahoo has credited. When stats are incomplete, ranks use the
-                    teams with available data.
-                </p>
-                <aside className='rounded-xl border border-border bg-card px-4 py-3' aria-labelledby='fit-example'>
-                    <h3 id='fit-example' className='mb-1 text-base'>
-                        Example build insight
-                    </h3>
-                    <p className='m-0'>
-                        If your roster ranks 10th of 12 in blocks and you marked blocks <strong>Need</strong>, blocks
-                        are a gap worth testing a move for. A low free-throw rank carries no weight in a build that
-                        punts free throws.
+            <ol className='m-0 grid list-decimal gap-3 pl-6 marker:font-semibold marker:text-primary'>
+                <li className='pl-1'>
+                    <h2 className='panel-title'>Choose priorities</h2>
+                    <p className='mt-1 mb-0 text-muted-foreground'>
+                        Pick a preset or decide which categories to focus on.
                     </p>
-                </aside>
-            </section>
+                </li>
+                <li className='pl-1'>
+                    <h2 className='panel-title'>Connect Yahoo</h2>
+                    <p className='mt-1 mb-0 text-muted-foreground'>
+                        See where your roster ranks in each league category.
+                    </p>
+                </li>
+                <li className='pl-1'>
+                    <h2 className='panel-title'>Test a move</h2>
+                    <p className='mt-1 mb-0 text-muted-foreground'>
+                        Try a player swap in Draft Duck and see how your category ranks would change.
+                    </p>
+                </li>
+            </ol>
 
-            <section aria-labelledby='roster-change' className='border-t border-border pt-5'>
-                <h2 id='roster-change' className='mb-2'>
-                    How to test a roster change
-                </h2>
-                <p className='m-0'>
-                    Choose <strong>Try a scenario</strong> and replace a player to see how category rates and ranks
-                    would move against the same league rosters. The comparison uses season rates and leaves your Yahoo
-                    roster untouched. Where add/drop advice is available, you can also ask Draft Duck to check free
-                    agents and waivers for possible moves.
-                </p>
-            </section>
+            <Card className='gap-2'>
+                <CardHeader>
+                    <h2 className='panel-title tabular-nums'>Blocks · Need · 10th of 12</h2>
+                </CardHeader>
+                <CardContent>
+                    <p className='m-0 text-muted-foreground'>
+                        Suppose you prioritized blocks and rank 10th in a 12-team league. Try a swap to see if it
+                        improves that rank.
+                    </p>
+                </CardContent>
+            </Card>
 
             <div>
-                {profile ? (
+                {hydrated && profile ? (
                     <LinkButton to='/team'>
                         Open Team <ArrowRight aria-hidden='true' />
                     </LinkButton>
@@ -94,6 +74,46 @@ function HowItWorksPage() {
                         Find my build <ArrowRight aria-hidden='true' />
                     </LinkButton>
                 )}
+            </div>
+
+            <section aria-labelledby='yahoo-data' className='grid gap-3 border-t border-border pt-4'>
+                <h2 id='yahoo-data' className='panel-title scroll-mt-4'>
+                    How we use Yahoo data
+                </h2>
+                <p className='m-0 text-muted-foreground'>
+                    Draft Duck uses read-only access to your head-to-head categories league’s settings, rosters, stats,
+                    and results. Your build stays in this browser.
+                </p>
+                <p className='m-0 text-muted-foreground'>
+                    You can end your Yahoo connection from <strong>Sign out</strong> in Team. Make roster moves in
+                    Yahoo.
+                </p>
+            </section>
+
+            <div className='divide-y divide-border border-y border-border'>
+                <details id='build-fit' className='scroll-mt-4'>
+                    <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How to read build fit</summary>
+                    <div className='grid gap-2 pb-3 text-muted-foreground'>
+                        <p className='m-0'>
+                            <strong>Need</strong> gives a category more weight, <strong>Neutral</strong> keeps it in
+                            play, and <strong>Punt</strong> gives it zero weight. Yahoo still scores every league
+                            category.
+                        </p>
+                        <p className='m-0'>
+                            <strong>Roster</strong> compares season rates across teams with available stats. Strong and
+                            Weak mark the top and bottom thirds. <strong>This week</strong> and <strong>Season</strong>{' '}
+                            show your Yahoo results.
+                        </p>
+                    </div>
+                </details>
+                <details id='roster-change' className='scroll-mt-4'>
+                    <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How scenarios work</summary>
+                    <p className='m-0 pb-3 text-muted-foreground'>
+                        Choose <strong>Try a scenario</strong> to replace a player and compare season rates and ranks
+                        against the same league rosters. Where add/drop advice is available, Draft Duck can also check
+                        free agents and waivers.
+                    </p>
+                </details>
             </div>
         </PageShell>
     );

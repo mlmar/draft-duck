@@ -36,8 +36,8 @@ export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
     }
 
     return (
-        <section aria-labelledby='saved-build-title' className='grid gap-2 border-b border-border px-4 py-3 sm:px-5'>
-            <h3 id='saved-build-title' className='m-0 text-lg font-semibold'>
+        <section aria-labelledby='saved-build-title' className='panel-inset grid gap-2 border-b border-border py-3'>
+            <h3 id='saved-build-title' className='panel-title'>
                 {archetypeLabel(profile.archetypeId) ?? 'Custom build'}
             </h3>
             <div className='flex flex-wrap gap-2'>

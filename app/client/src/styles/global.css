@@ -32,6 +32,7 @@
     --color-secondary-foreground: var(--secondary-foreground);
     --color-secondary: var(--secondary);
     --color-primary-foreground: var(--primary-foreground);
+    --color-primary-hover: var(--primary-hover);
     --color-primary: var(--primary);
     --color-brand: var(--brand);
     --color-popover-foreground: var(--popover-foreground);
@@ -57,6 +58,7 @@
     --popover: #ffffff;
     --popover-foreground: #172331;
     --primary: #2455d6;
+    --primary-hover: #2046a3;
     --primary-foreground: #ffffff;
     --brand: #2455d6;
     --secondary: #eaf0ff;
@@ -87,6 +89,22 @@
     --heat-bad: #f4dfe3;
     --strength-good: #227a5b;
     --strength-bad: #af4351;
+}
+
+@utility panel-surface {
+    @apply rounded-lg border border-border bg-card text-card-foreground;
+}
+
+@utility panel-inset {
+    @apply px-4 sm:px-5;
+}
+
+@utility panel-title {
+    @apply m-0 text-lg leading-tight font-semibold tracking-tight sm:text-xl;
+}
+
+@utility page-link {
+    @apply inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline;
 }
 
 @layer base {

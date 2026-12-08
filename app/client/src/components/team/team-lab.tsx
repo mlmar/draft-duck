@@ -71,10 +71,10 @@ function RosterFitSummary({
     return (
         <section
             aria-labelledby='roster-insights-title'
-            className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 rounded-xl border border-border bg-card p-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center'
+            className='panel-surface panel-inset grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 py-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center'
         >
             <div>
-                <h2 id='roster-insights-title' className='m-0 text-lg font-semibold'>
+                <h2 id='roster-insights-title' className='panel-title'>
                     Roster insights
                 </h2>
                 <p className='m-0 text-sm text-muted-foreground'>
@@ -88,7 +88,7 @@ function RosterFitSummary({
                         {gap && (
                             <div>
                                 <dt className='text-xs font-medium text-muted-foreground'>Category to improve</dt>
-                                <dd className='m-0 text-sm'>
+                                <dd className='m-0 text-sm tabular-nums'>
                                     <strong>{gap.label}</strong> · Rank {gap.rank} of {gap.comparableTeams}
                                 </dd>
                             </div>
@@ -96,7 +96,7 @@ function RosterFitSummary({
                         {strongest && (
                             <div>
                                 <dt className='text-xs font-medium text-muted-foreground'>Strongest category</dt>
-                                <dd className='m-0 text-sm'>
+                                <dd className='m-0 text-sm tabular-nums'>
                                     <strong>{strongest.label}</strong> · Rank {strongest.rank} of{' '}
                                     {strongest.comparableTeams}
                                 </dd>
@@ -223,7 +223,7 @@ export function TeamLab({
             </RosterFitSummary>
 
             {open && (
-                <div className='sticky top-0 z-20 flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 lg:hidden'>
+                <div className='panel-surface sticky top-0 z-20 flex items-center justify-between gap-3 px-3 py-2 lg:hidden'>
                     <div role='status' className='min-w-0'>
                         <span className='block text-sm font-medium'>Weighted build impact</span>
                         <span className='block text-xs leading-4 text-muted-foreground'>{status}</span>
@@ -246,12 +246,9 @@ export function TeamLab({
             )}
 
             <div className='grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start'>
-                <section
-                    className='min-w-0 rounded-xl border border-border bg-card'
-                    aria-labelledby='your-roster-title'
-                >
-                    <header className='flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 sm:px-5'>
-                        <h3 id='your-roster-title' className='m-0 text-lg font-semibold'>
+                <section className='panel-surface min-w-0' aria-labelledby='your-roster-title'>
+                    <header className='panel-inset flex flex-wrap items-center justify-between gap-2 border-b border-border py-2'>
+                        <h3 id='your-roster-title' className='panel-title'>
                             Your roster
                         </h3>
                         {open ? (
@@ -264,18 +261,13 @@ export function TeamLab({
                                 Reset scenario
                             </Button>
                         ) : (
-                            <Button
-                                type='button'
-                                variant='outline'
-                                onClick={onRefresh}
-                                disabled={loading || refreshing}
-                            >
+                            <Button type='button' variant='ghost' onClick={onRefresh} disabled={loading || refreshing}>
                                 {refreshing ? 'Refreshing…' : 'Refresh'}
                             </Button>
                         )}
                     </header>
                     {roster.length > 0 ? (
-                        <ul className='m-0 list-none divide-y divide-border px-4 sm:px-5'>
+                        <ul className='panel-inset m-0 list-none divide-y divide-border'>
                             {roster.map((entry) => {
                                 const replacement = replacements.get(entry.playerKey);
                                 const included = entry.position !== null && !isYahooReserveSlot(entry.position);
@@ -341,13 +333,13 @@ export function TeamLab({
                             })}
                         </ul>
                     ) : (
-                        <p className='m-0 p-4 text-muted-foreground'>
+                        <p className='panel-inset m-0 py-4 text-muted-foreground'>
                             {yourTeam ? 'No players on this roster.' : 'Yahoo didn’t return your roster.'}
                         </p>
                     )}
                 </section>
 
-                <div className='min-w-0 overflow-hidden rounded-xl border border-border bg-card lg:sticky lg:top-4'>
+                <div className='panel-surface min-w-0 overflow-hidden lg:sticky lg:top-4'>
                     <RosterBuildSettings profile={profile} />
                     <RosterBuildChart
                         headingId={headingId}

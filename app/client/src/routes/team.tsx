@@ -3,7 +3,8 @@ import { PageShell } from '@/components/page-shell';
 import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
 import { seoMeta } from '@/lib/seo';
 import { TEAM_ROSTER_STORAGE_KEY } from '@draft-duck/core';
-import { createFileRoute, Navigate } from '@tanstack/react-router';
+import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
+import { ArrowLeft } from 'lucide-react';
 import { useEffect } from 'react';
 
 /** Team restores its Yahoo session from the current browser tab. */
@@ -33,7 +34,15 @@ function TeamPage() {
     if (hydrated && !profile) return <Navigate to='/' replace />;
 
     return (
-        <PageShell wide className='grid grid-cols-1 content-start gap-4 py-4 md:py-6'>
+        <PageShell wide className='grid grid-cols-1 content-start gap-4 py-2 md:py-4'>
+            <nav aria-label='Page navigation' className='flex flex-wrap items-center justify-between gap-x-4'>
+                <Link to='/' className='page-link'>
+                    <ArrowLeft aria-hidden='true' className='size-4' /> Home
+                </Link>
+                <Link to='/how-it-works' className='page-link'>
+                    How it works
+                </Link>
+            </nav>
             {hydrated && profile ? <YahooConnection profile={profile} /> : <p role='status'>Loading your build…</p>}
         </PageShell>
     );

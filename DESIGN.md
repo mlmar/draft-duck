@@ -6,6 +6,7 @@ colors:
     foreground: '#172331'
     card: '#ffffff'
     primary: '#2455d6'
+    primary-hover: '#2046a3'
     primary-foreground: '#ffffff'
     secondary: '#eaf0ff'
     secondary-foreground: '#2046a3'
@@ -21,21 +22,22 @@ colors:
 typography:
     display:
         fontFamily: 'Public Sans Variable, ui-sans-serif, system-ui, sans-serif'
-        fontSize: '3.75rem'
+        fontSize: '2.25rem'
         fontWeight: 600
-        lineHeight: 1.08
-        letterSpacing: '-0.03em'
+        lineHeight: 1.25
+        letterSpacing: '-0.025em'
     headline:
         fontFamily: 'Public Sans Variable, ui-sans-serif, system-ui, sans-serif'
         fontSize: '1.875rem'
         fontWeight: 600
-        lineHeight: 1.2
+        lineHeight: 1.25
         letterSpacing: '-0.025em'
     title:
         fontFamily: 'Public Sans Variable, ui-sans-serif, system-ui, sans-serif'
         fontSize: '1.125rem'
         fontWeight: 600
-        lineHeight: '1.75rem'
+        lineHeight: 1.25
+        letterSpacing: '-0.025em'
     body:
         fontFamily: 'Public Sans Variable, ui-sans-serif, system-ui, sans-serif'
         fontSize: '1rem'
@@ -69,7 +71,7 @@ components:
         height: '44px'
         padding: '0 16px'
     button-outline:
-        backgroundColor: '{colors.background}'
+        backgroundColor: '{colors.card}'
         textColor: '{colors.foreground}'
         rounded: '{rounded.lg}'
         height: '44px'
@@ -103,7 +105,7 @@ components:
     card:
         backgroundColor: '{colors.card}'
         textColor: '{colors.foreground}'
-        rounded: '{rounded.xl}'
+        rounded: '{rounded.lg}'
         padding: '16px'
     weight-chart:
         backgroundColor: '{colors.muted}'
@@ -134,7 +136,7 @@ The palette combines cool paper neutrals with a confident cobalt action color an
 
 ### Primary
 
-- **Action Cobalt** (`primary`): primary actions, selected choices, progress, category weights, active navigation, and focus.
+- **Action Cobalt** (`primary`): primary actions, selected choices, progress, category weights, active navigation, and focus. Primary buttons use deep cobalt (`primary-hover`) on hover.
 - **Cobalt Wash / Deep Cobalt** (`secondary`, `secondary-foreground`): secondary and selected presentation controls, with a lighter background than primary actions.
 
 ### Secondary
@@ -157,12 +159,12 @@ The palette combines cool paper neutrals with a confident cobalt action color an
 
 **Display Font / Body Font:** Public Sans Variable, with UI sans-serif and system sans-serif fallbacks. There is no separate display or monospace face.
 
-Headings are direct and compact; regular-weight prose and quieter metadata support scanning. Controls use sentence case, medium weight, and body-sized text. Tabular numerals align ranks and statistics.
+Headings are direct and compact; regular-weight prose and quieter metadata support scanning. Shared buttons use sentence case, semibold weight, and body-sized text. Tabular numerals align ranks and statistics.
 
-- **Display:** the home headline uses the frontmatter desktop role; below the medium breakpoint it is smaller (2.25rem), retaining its tight tracking and line height.
-- **Headline:** baseline page titles start at the frontmatter role and grow at medium width (2.25rem). Board and quiz titles intentionally use the smaller pair (1.5rem / 1.875rem).
-- **Title:** panel titles use the frontmatter role; section headings commonly use a larger pair (1.25rem / 1.5rem).
-- **Body:** paragraphs use the relaxed body role. Buttons and fields use the same size with a more compact line height (1.5) and medium button weight (500).
+- **Display:** Home, Team, and How it works use a compact page title (1.875rem, growing to 2.25rem at medium width).
+- **Headline:** baseline page titles use the same size pair. Board and quiz titles use 1.5rem / 1.875rem.
+- **Title:** the shared panel title starts at 1.125rem and grows to 1.25rem at the small breakpoint.
+- **Body:** paragraphs use the relaxed body role. Buttons and fields use the same size with a more compact line height (1.5).
 - **Label:** metadata, chart labels, and table values use the label role. Small text supports the decision; it does not replace primary control labels.
 
 ## Layout
@@ -179,13 +181,13 @@ These are observed responsive patterns; page persuasion strategy and first-viewp
 
 ## Elevation & Depth
 
-Depth comes from white surfaces on cool ground, hairline borders, subdued fills, and a translucent foreground drawer overlay. Resting surfaces do not use decorative drop shadows. The shared card uses a thin foreground ring; focus uses a cobalt ring (3px at 50% opacity), while ordinary links receive an offset outline (2px). Slider thumbs use small structural rings and a stronger keyboard-focus ring. Player-name table buttons use an inset outline to remain visible inside clipped cells.
+Depth comes from white surfaces on cool ground, hairline borders, subdued fills, and a translucent foreground drawer overlay. Shared cards and task panels use a hairline border. Focus uses a cobalt ring (3px at 50% opacity), while ordinary links receive an offset outline (2px). Slider thumbs use small structural rings and a stronger keyboard-focus ring. Player-name table buttons use an inset outline to remain visible inside clipped cells.
 
 **The Quiet Surface Rule.** Separate information with borders, spacing, and tonal fills; reserve stronger rings for interactive focus.
 
 ## Shapes
 
-The base corner is restrained (8px). Small chart bars, segmented controls, and larger card/sheet surfaces use the derived radius scale in frontmatter. Shared cards and bottom sheets use the extra-large derivative, rather than making every surface exactly the base radius. Table rows share a rounded container without individual rounded corners. Rounded slider tracks and circular thumbs are functional exceptions.
+The base corner (8px) frames shared cards, task panels, and buttons. Small chart bars, segmented controls, and bottom sheets use the derived radius scale in frontmatter. Table rows share a rounded container without individual rounded corners. Slider tracks are rounded and thumbs are circular.
 
 Lucide icons use simple stroked SVGs, usually at compact control size (16px), with accessible text or control labels. Keep the wordmark as **draft duck**, without punctuation or an illustrated logo. Native select chevrons sit inside the right edge (12px), with enough right padding (40px) to keep text clear; forced-colors mode restores native select appearance.
 
@@ -193,7 +195,7 @@ Lucide icons use simple stroked SVGs, usually at compact control size (16px), wi
 
 ### Buttons
 
-Primary cobalt buttons have white text; outline buttons use a field-like border and quiet ground; secondary buttons use the cobalt wash; ghost buttons reveal a muted fill on hover. Shared buttons default to a comfortable target (44px), with established smaller and larger variants. Hover changes fill, keyboard focus adds the ring, and ordinary activation moves down slightly (1px); popup triggers avoid that movement. Disabled controls reduce opacity and prevent interaction. Destructive and link variants already exist; preserve their distinct semantics.
+Primary cobalt buttons have white text. Outline buttons use a field border and white fill. Secondary buttons use the cobalt wash. Ghost buttons reveal a muted fill on hover. Shared buttons default to a 44px target, with established smaller and larger variants. Keyboard focus adds the ring. Ordinary activation moves down 1px when motion is enabled. Popup triggers stay in place. Disabled controls reduce opacity and prevent interaction. Destructive and link variants retain their distinct semantics.
 
 ### Chips
 
@@ -201,7 +203,7 @@ Choice controls reuse button treatments. The quiz stance bar reads **Punt → Ne
 
 ### Cards / Containers
 
-Shared cards use white fill, the larger derived radius, a thin ring, and regular insets (16px; 12px for small cards). Task panels often use a border with larger padding (20–32px). Avoid adding lift as a default. Dividers and muted group bands organize repeated information.
+Shared cards and task panels use white fill, 8px corners, and a hairline border. Standard horizontal insets grow from 16px to 20px at the small breakpoint. Small cards keep 12px insets. Dividers and muted group bands organize repeated information.
 
 ### Inputs / Fields
 
@@ -213,7 +215,7 @@ The shared editor shows each resolved weight once beneath the category title, wi
 
 ### Navigation
 
-The white header carries a lowercase text wordmark and quiet navigation links with touchable height (44px). Active links use cobalt and medium weight; hover uses graphite. The focused quiz header keeps a home exit and a small context label. Footer links remain quiet and wrap as needed.
+Home, Team, and How it works use compact in-page links with a 44px target. The shared white header and footer serve About, the draft board, and the fallback. Active shared links use cobalt and hover uses graphite. The focused quiz header keeps a home exit and a small context label.
 
 ### Data and overlays
 
