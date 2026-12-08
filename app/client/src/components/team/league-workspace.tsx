@@ -243,31 +243,14 @@ export function LeagueWorkspace({
 
     return (
         <section aria-labelledby='league-name' className='grid min-w-0 grid-cols-1 gap-4'>
-            <header className='grid gap-3 border-b border-border pb-3'>
-                <div className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1'>
-                    <h1
-                        id='league-name'
-                        tabIndex={-1}
-                        className='col-span-2 m-0 leading-tight wrap-anywhere sm:col-span-1'
-                    >
+            <header className='panel-surface min-w-0'>
+                <div className='panel-inset grid gap-1 rounded-t-lg bg-foreground py-4'>
+                    <h1 id='league-name' tabIndex={-1} className='m-0 leading-tight wrap-anywhere text-background'>
                         {name}
                     </h1>
-                    {metadata && (
-                        <p className='col-start-1 row-start-2 m-0 text-sm text-muted-foreground wrap-anywhere'>
-                            {metadata}
-                        </p>
-                    )}
-                    <div className='col-start-2 row-start-2 flex items-center gap-2 sm:row-span-2 sm:row-start-1'>
-                        {headerControls}
-                    </div>
+                    {metadata && <p className='m-0 text-sm wrap-anywhere text-background/80'>{metadata}</p>}
                 </div>
-                {notice && (
-                    <p className='m-0' role='status'>
-                        {notice}
-                    </p>
-                )}
-                {leaguePicker}
-                <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div className='panel-inset flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2'>
                     <nav aria-label='League views' className='flex flex-wrap gap-1'>
                         {VIEWS.map(({ key, label }) => (
                             <Button
@@ -284,12 +267,21 @@ export function LeagueWorkspace({
                             </Button>
                         ))}
                     </nav>
-                    {details && !showingRosters && (
-                        <Button type='button' variant='ghost' onClick={refresh} disabled={refreshing}>
-                            {results.data && refreshing ? 'Refreshing…' : 'Refresh'}
-                        </Button>
-                    )}
+                    <div className='flex flex-wrap items-center gap-2'>
+                        {details && !showingRosters && (
+                            <Button type='button' variant='ghost' onClick={refresh} disabled={refreshing}>
+                                {results.data && refreshing ? 'Refreshing…' : 'Refresh'}
+                            </Button>
+                        )}
+                        {headerControls}
+                    </div>
                 </div>
+                {notice && (
+                    <p className='panel-inset m-0 pb-3 text-sm' role='status'>
+                        {notice}
+                    </p>
+                )}
+                {leaguePicker}
             </header>
 
             {league.isPending && <LeagueDetailsPlaceholder />}

@@ -155,7 +155,7 @@ export function RosterBuildChart({
                             <col />
                             <col />
                         </colgroup>
-                        <TableHeader>
+                        <TableHeader className='bg-muted'>
                             <TableRow>
                                 <TableHead scope='col' className='p-0'>
                                     Cat.

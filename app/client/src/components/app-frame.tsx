@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 export function AppFrame({ children }: { children: ReactNode }) {
     const routeId = useRouterState({ select: (state) => state.matches.at(-1)?.routeId });
     const focused = routeId === '/onboard';
-    const hasLocalNavigation = routeId === '/' || routeId === '/team' || routeId === '/how-it-works';
+    const hasLocalNavigation =
+        routeId === '/' || routeId === '/team' || routeId === '/how-it-works' || routeId === '/about';
 
     return (
         <div className='flex min-h-dvh flex-col'>

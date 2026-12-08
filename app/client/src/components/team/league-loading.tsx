@@ -7,9 +7,13 @@ export function StatPlaceholder({ className }: { className?: string }) {
     );
 }
 
-/** Leave room for pending, coverage, and retry messages above a stable table. */
+/** Keep pending, coverage, and retry messages together above the results. */
 export function LeagueStatus({ children }: { children?: ReactNode }) {
-    return <div className='mb-2 flex min-h-16 items-center text-sm text-muted-foreground sm:min-h-12'>{children}</div>;
+    return (
+        <div className='mb-2 flex min-h-16 items-center text-sm text-muted-foreground empty:hidden sm:min-h-12'>
+            {children}
+        </div>
+    );
 }
 
 export function LeagueDetailsPlaceholder() {
@@ -17,7 +21,7 @@ export function LeagueDetailsPlaceholder() {
         <section
             aria-busy='true'
             aria-label='League details'
-            className='grid gap-5 rounded-xl border border-border bg-card p-4 sm:p-5'
+            className='panel-surface panel-inset grid gap-5 py-4 sm:py-5'
         >
             <p role='status' className='m-0 text-sm text-muted-foreground'>
                 Loading league…

@@ -8,7 +8,7 @@ import { viteBase } from './src/lib/base-path.ts';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const srcDir = fileURLToPath(new URL('./src', import.meta.url));
 
-// Marketing and onboarding HTML is prerendered. /draft stays a client-only SPA route.
+// Keep the legacy About redirect available as static HTML alongside the public pages.
 const prerenderPages = [{ path: '/' }, { path: '/about' }, { path: '/how-it-works' }, { path: '/onboard' }];
 
 export default defineConfig(({ mode }) => {
@@ -42,7 +42,6 @@ export default defineConfig(({ mode }) => {
                 },
                 prerender: {
                     enabled: true,
-                    // Home links to /draft. Do not follow those into static HTML.
                     crawlLinks: false,
                     autoStaticPathsDiscovery: false,
                     failOnError: true

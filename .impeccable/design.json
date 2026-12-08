@@ -352,7 +352,8 @@
             "CategoryPriorityEditor is shipped in build settings and the weights drawer. Weight appears once beneath the title. Fine-tune <category> and Use presets share the inline heading action; precise mode retains a screen-reader slider label without a duplicate visible heading/value. Saved Custom weights begin precise. Use presets only reveals choices until a preset is selected. Apply commits local edits; Cancel discards them.",
             "Phone Settings and Board view controls use the full available width. The always-visible player table removes the hidden Team column track on phones.",
             "A horizontally synchronized aria-hidden visual header overlay pins below the measured sticky board header. The real semantic table header is retained and the page scrolls vertically.",
-            "The walkthrough chart has no extra visible heading. Closest build remains the expanded league-stage priorities panel, not a separate quiz step."
+            "The walkthrough chart has no extra visible heading. Closest build remains the expanded league-stage priorities panel, not a separate quiz step.",
+            "Home presets and the connected Team league name use graphite title bands. Home and the Team build panel use always-visible compact category weight charts. Team result tables use a muted header and ruled rows."
         ]
     },
     "components": [

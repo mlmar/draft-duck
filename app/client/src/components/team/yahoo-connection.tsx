@@ -426,7 +426,7 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                         </>
                     }
                     leaguePicker={
-                        <div id='switch-league-panel' hidden={!pickerOpen}>
+                        <div id='switch-league-panel' className='panel-inset pb-3' hidden={!pickerOpen}>
                             {picker}
                         </div>
                     }
@@ -479,12 +479,6 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                             >
                                 {connecting ? 'Opening Yahoo…' : 'Sign in with Yahoo'}
                             </Button>
-                            <Link
-                                to='/draft'
-                                className='flex min-h-11 items-center text-sm text-primary underline underline-offset-4'
-                            >
-                                View draft board
-                            </Link>
                             <Link
                                 to='/how-it-works'
                                 hash='yahoo-data'
