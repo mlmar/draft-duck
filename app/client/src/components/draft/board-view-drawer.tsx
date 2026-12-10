@@ -14,8 +14,9 @@ export function BoardViewDrawer({ children }: { children: ReactNode }) {
     return (
         <Drawer direction='bottom'>
             <DrawerTrigger asChild>
-                <Button type='button' variant='outline' size='icon' aria-label='View options'>
+                <Button type='button' variant='outline' className='px-3 text-sm'>
                     <ListFilter aria-hidden='true' />
+                    Board view
                 </Button>
             </DrawerTrigger>
             <DrawerContent className='data-[vaul-drawer-direction=bottom]:h-auto'>

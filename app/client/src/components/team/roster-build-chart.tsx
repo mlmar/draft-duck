@@ -7,8 +7,7 @@ import type { CatStance, DraftProfile, YahooCategory, YahooRosterBuild } from '@
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
-type RosterBuildChartProps = {
-    headingId: string;
+type RosterBuildComparisonProps = {
     categories: YahooCategory[];
     profile: DraftProfile;
     userTeamKey: string;
@@ -62,30 +61,43 @@ function StrengthCell({
                 {label}
                 {weakNeed && <span className='sr-only'> for your build</span>}
                 {rank !== undefined && percentile !== null && (
-                    <span className='ml-1 text-xs font-normal text-muted-foreground tabular-nums'>{ordinal(rank)}</span>
-                )}
-            </span>
-            <span className='block min-h-4 text-xs leading-4 tabular-nums'>
-                {change && (
-                    <span
-                        className={cn(
-                            'font-medium',
-                            change.direction === 'improved'
-                                ? 'text-[color-mix(in_srgb,var(--strength-good)_80%,var(--foreground))]'
-                                : 'text-[color-mix(in_srgb,var(--strength-bad)_80%,var(--foreground))]'
-                        )}
-                    >
-                        {change.delta}
-                        <span className='sr-only'> {change.direction}</span>
+                    <span className='ml-1 text-xs font-normal text-muted-foreground tabular-nums max-md:inline-block max-md:whitespace-nowrap'>
+                        {ordinal(rank)}
                     </span>
                 )}
             </span>
+            {change && (
+                <span
+                    className={cn(
+                        'block text-xs leading-4 font-medium tabular-nums',
+                        change.direction === 'improved'
+                            ? 'text-[color-mix(in_srgb,var(--strength-good)_80%,var(--foreground))]'
+                            : 'text-[color-mix(in_srgb,var(--strength-bad)_80%,var(--foreground))]'
+                    )}
+                >
+                    {change.delta}
+                    <span className='sr-only'> {change.direction}</span>
+                </span>
+            )}
         </TableCell>
     );
 }
 
-export function RosterBuildChart({
-    headingId,
+export function RosterBuildChart({ headingId, ...comparison }: RosterBuildComparisonProps & { headingId: string }) {
+    return (
+        <section
+            className='min-w-0 py-3 max-md:[&_[data-slot=table-container]]:panel-surface max-md:[&_th:first-child]:pl-2 md:panel-inset'
+            aria-labelledby={headingId}
+        >
+            <h3 id={headingId} tabIndex={-1} className='panel-title scroll-mt-24 lg:scroll-mt-4'>
+                Build fit
+            </h3>
+            <RosterBuildComparison {...comparison} />
+        </section>
+    );
+}
+
+export function RosterBuildComparison({
     categories,
     profile,
     userTeamKey,
@@ -93,7 +105,7 @@ export function RosterBuildChart({
     scenario,
     impact,
     loading
-}: RosterBuildChartProps) {
+}: RosterBuildComparisonProps) {
     const rows = categories.flatMap(({ id, key, label }) => {
         if (!key) return [];
 
@@ -132,83 +144,77 @@ export function RosterBuildChart({
         notice = <p className='m-0 text-sm'>Strong and Weak mark the top and bottom third of the league.</p>;
     }
 
+    if (rows.length === 0) {
+        return (
+            <p className='mt-1 mb-0 text-sm text-muted-foreground'>
+                Yahoo didn’t return categories we can compare with your build.
+            </p>
+        );
+    }
+
     return (
-        <section className='panel-inset min-w-0 py-3' aria-labelledby={headingId}>
-            <h3 id={headingId} tabIndex={-1} className='panel-title scroll-mt-24 lg:scroll-mt-4'>
-                Build fit
-            </h3>
-            {rows.length === 0 ? (
-                <p className='mt-1 mb-0 text-sm text-muted-foreground'>
-                    Yahoo didn’t return categories we can compare with your build.
-                </p>
-            ) : (
-                <>
-                    <LeagueStatus>{notice}</LeagueStatus>
-                    <Table
-                        aria-label='Saved priorities, actual roster, and scenario'
-                        aria-busy={loading}
-                        className='table-fixed text-sm'
-                    >
-                        <colgroup>
-                            <col className='w-11 sm:w-16' />
-                            <col />
-                            <col />
-                            <col />
-                        </colgroup>
-                        <TableHeader className='bg-muted'>
-                            <TableRow>
-                                <TableHead scope='col' className='p-0'>
-                                    Cat.
-                                </TableHead>
-                                <TableHead scope='col' className='px-2 whitespace-normal'>
-                                    Saved priority
-                                </TableHead>
-                                <TableHead scope='col' className='px-2 whitespace-normal'>
-                                    Actual roster
-                                </TableHead>
-                                <TableHead scope='col' className='px-2 whitespace-normal'>
-                                    Scenario
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {rows.map(({ id, label, stance, weight }) => (
-                                <TableRow key={id}>
-                                    <TableHead
-                                        scope='row'
-                                        className='h-auto py-1.5 pr-1 pl-0 whitespace-normal wrap-anywhere'
-                                    >
-                                        {label}
-                                    </TableHead>
-                                    <TableCell className='px-2 py-1.5 whitespace-normal'>
-                                        {stance ? priorityLabels[stance] : 'Outside build'}
-                                        {weight !== null && (
-                                            <span className='block text-xs text-muted-foreground tabular-nums'>
-                                                Weight {weight}
-                                            </span>
-                                        )}
-                                    </TableCell>
-                                    <StrengthCell
-                                        build={actual}
-                                        categoryId={id}
-                                        userTeamKey={userTeamKey}
-                                        needsCategory={stance === 'need'}
-                                        loading={loading}
-                                    />
-                                    <StrengthCell
-                                        build={scenario}
-                                        categoryId={id}
-                                        userTeamKey={userTeamKey}
-                                        needsCategory={stance === 'need'}
-                                        inactive={!scenario}
-                                        impact={impact}
-                                    />
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </>
-            )}
-        </section>
+        <>
+            <LeagueStatus>{notice}</LeagueStatus>
+            <Table
+                containerLabel='Saved priorities, actual roster, and scenario'
+                aria-busy={loading}
+                className='table-fixed text-sm'
+            >
+                <colgroup>
+                    <col className='w-11 sm:w-16' />
+                    <col />
+                    <col />
+                    <col />
+                </colgroup>
+                <TableHeader className='bg-muted'>
+                    <TableRow>
+                        <TableHead scope='col' className='p-0'>
+                            Cat.
+                        </TableHead>
+                        <TableHead scope='col' className='px-2 whitespace-normal max-md:py-1'>
+                            Saved priority
+                        </TableHead>
+                        <TableHead scope='col' className='px-2 whitespace-normal max-md:py-1'>
+                            Actual roster
+                        </TableHead>
+                        <TableHead scope='col' className='px-2 whitespace-normal max-md:py-1'>
+                            Scenario
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {rows.map(({ id, label, stance, weight }) => (
+                        <TableRow key={id}>
+                            <TableHead scope='row' className='h-auto py-1.5 pr-1 pl-0 whitespace-normal wrap-anywhere'>
+                                {label}
+                            </TableHead>
+                            <TableCell className='px-2 py-1.5 whitespace-normal'>
+                                {stance ? priorityLabels[stance] : 'Outside build'}
+                                {weight !== null && (
+                                    <span className='block text-xs text-muted-foreground tabular-nums'>
+                                        Weight {weight}
+                                    </span>
+                                )}
+                            </TableCell>
+                            <StrengthCell
+                                build={actual}
+                                categoryId={id}
+                                userTeamKey={userTeamKey}
+                                needsCategory={stance === 'need'}
+                                loading={loading}
+                            />
+                            <StrengthCell
+                                build={scenario}
+                                categoryId={id}
+                                userTeamKey={userTeamKey}
+                                needsCategory={stance === 'need'}
+                                inactive={!scenario}
+                                impact={impact}
+                            />
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </>
     );
 }

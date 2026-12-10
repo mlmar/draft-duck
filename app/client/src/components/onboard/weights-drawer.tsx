@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { QuizDraft } from '@/lib/quiz';
+import { cn } from '@/lib/utils';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -12,9 +13,17 @@ type WeightsDrawerProps = {
     value: QuizDraft;
     onApply: (next: QuizDraft) => void | string;
     trigger?: ReactElement;
+    applyButtonClassName?: string;
 };
 
-export function WeightsDrawer({ open, onOpenChange, value, onApply, trigger }: WeightsDrawerProps) {
+export function WeightsDrawer({
+    open,
+    onOpenChange,
+    value,
+    onApply,
+    trigger,
+    applyButtonClassName
+}: WeightsDrawerProps) {
     const isDesktop = useMediaQuery('(min-width: 768px)');
     const [workingValue, setWorkingValue] = useState(value);
     const [error, setError] = useState('');
@@ -59,7 +68,7 @@ export function WeightsDrawer({ open, onOpenChange, value, onApply, trigger }: W
                         <Button type='button' variant='outline' className='flex-1' onClick={() => changeOpen(false)}>
                             Cancel
                         </Button>
-                        <Button type='button' className='flex-1' onClick={apply}>
+                        <Button type='button' className={cn('flex-1', applyButtonClassName)} onClick={apply}>
                             Apply
                         </Button>
                     </div>

@@ -34,8 +34,8 @@ function TeamPage() {
     if (hydrated && !profile) return <Navigate to='/' replace />;
 
     return (
-        <PageShell wide className='grid grid-cols-1 content-start gap-4 py-2 md:py-4'>
-            <nav aria-label='Page navigation' className='flex flex-wrap items-center justify-between gap-x-4'>
+        <PageShell wide className='grid grid-cols-1 content-start gap-3 pt-0 pb-6 md:gap-4 md:pt-0 md:pb-8'>
+            <nav aria-label='Page navigation' className='page-masthead'>
                 <Link to='/' className='page-link'>
                     <ArrowLeft aria-hidden='true' className='size-4' /> Home
                 </Link>

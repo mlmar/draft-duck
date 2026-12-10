@@ -13,7 +13,7 @@ import { deleteYahooSession, exchangeYahooTicket, loadYahooLeagues, warmApi, Yah
 import type { DraftProfile, YahooLeagueOption } from '@draft-duck/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
-import { Ellipsis } from 'lucide-react';
+import { ChevronsUpDown, Ellipsis } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const LEAGUE_KEY = 'dd.yahooLeague';
@@ -418,18 +418,25 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                             <Button
                                 id='switch-league'
                                 type='button'
-                                variant='outline'
+                                variant='ghost'
+                                className='w-11 px-0 sm:w-auto sm:px-3'
+                                aria-label='Switch league'
                                 aria-expanded={pickerOpen}
                                 aria-controls='switch-league-panel'
                                 onClick={() => setPickerOpen((open) => !open)}
                             >
-                                Switch league
+                                <ChevronsUpDown aria-hidden='true' />
+                                <span className='hidden sm:inline'>Switch league</span>
                             </Button>
                             {account}
                         </>
                     }
                     leaguePicker={
-                        <div id='switch-league-panel' className='panel-inset pb-3' hidden={!pickerOpen}>
+                        <div
+                            id='switch-league-panel'
+                            className='panel-inset border-t border-border py-3'
+                            hidden={!pickerOpen}
+                        >
                             {picker}
                         </div>
                     }
@@ -448,10 +455,10 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
         <>
             <section
                 aria-labelledby='yahoo-connection-title'
-                className='panel-surface panel-inset grid max-w-2xl gap-4 py-4 sm:py-5'
+                className='panel-surface panel-inset grid max-w-2xl gap-3 py-4 sm:py-5'
             >
                 <div className='flex items-start justify-between gap-3'>
-                    <h1 id='yahoo-connection-title' className='m-0 leading-tight'>
+                    <h1 id='yahoo-connection-title' className='m-0 text-2xl leading-tight md:text-3xl'>
                         {title}
                     </h1>
                     {account}

@@ -9,11 +9,7 @@ export function StatPlaceholder({ className }: { className?: string }) {
 
 /** Keep pending, coverage, and retry messages together above the results. */
 export function LeagueStatus({ children }: { children?: ReactNode }) {
-    return (
-        <div className='mb-2 flex min-h-16 items-center text-sm text-muted-foreground empty:hidden sm:min-h-12'>
-            {children}
-        </div>
-    );
+    return <div className='mb-3 flex min-h-6 items-center text-sm text-muted-foreground empty:hidden'>{children}</div>;
 }
 
 export function LeagueDetailsPlaceholder() {
@@ -21,7 +17,7 @@ export function LeagueDetailsPlaceholder() {
         <section
             aria-busy='true'
             aria-label='League details'
-            className='panel-surface panel-inset grid gap-5 py-4 sm:py-5'
+            className='grid gap-5 py-4 sm:py-5 md:panel-surface md:panel-inset'
         >
             <p role='status' className='m-0 text-sm text-muted-foreground'>
                 Loading league…

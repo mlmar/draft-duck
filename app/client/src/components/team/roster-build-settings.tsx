@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { applyArchetype, profileToQuizDraft, quizDraftToProfile, type QuizDraft } from '@/lib/quiz';
+import { cn } from '@/lib/utils';
 import { useDraftProfileStore } from '@/stores/draft-profile';
 import {
     archetypeLabel,
@@ -17,6 +18,8 @@ import {
 import { useId, useMemo, useState } from 'react';
 
 const SAVE_ERROR = 'Couldn’t save your build. Try again.';
+const buildActionClassName =
+    'max-md:border-transparent max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-primary max-md:active:bg-muted';
 
 /** Show the saved build while changes are staged independently in the drawer. */
 export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
@@ -36,7 +39,10 @@ export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
     }
 
     return (
-        <section aria-labelledby='saved-build-title' className='panel-inset grid gap-3 border-b border-border py-4'>
+        <section
+            aria-labelledby='saved-build-title'
+            className='grid gap-3 py-4 md:panel-inset md:border-b md:border-border'
+        >
             <div className='flex flex-wrap items-center justify-between gap-2'>
                 <h3 id='saved-build-title' className='panel-title'>
                     {archetypeLabel(profile.archetypeId) ?? 'Custom build'}
@@ -47,8 +53,9 @@ export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
                         onOpenChange={setWeightsOpen}
                         value={draft}
                         onApply={saveBuild}
+                        applyButtonClassName='max-md:rounded-full'
                         trigger={
-                            <Button type='button' variant='outline'>
+                            <Button type='button' variant='outline' className={buildActionClassName}>
                                 Edit weights
                             </Button>
                         }
@@ -106,7 +113,7 @@ function ChangeBuildDrawer({ draft, onApply }: { draft: QuizDraft; onApply: (nex
     return (
         <Drawer open={open} onOpenChange={changeOpen} direction={isDesktop ? 'right' : 'bottom'} autoFocus>
             <DrawerTrigger asChild>
-                <Button type='button' variant='outline'>
+                <Button type='button' variant='outline' className={buildActionClassName}>
                     Change build
                 </Button>
             </DrawerTrigger>
@@ -118,34 +125,41 @@ function ChangeBuildDrawer({ draft, onApply }: { draft: QuizDraft; onApply: (nex
                     </DrawerDescription>
                 </div>
                 <div className='min-h-0 flex-1 overflow-y-auto px-4 py-4'>
-                    <div role='group' aria-label='Build presets' className='grid gap-2'>
+                    <ul
+                        aria-label='Build presets'
+                        className='m-0 grid list-none p-0 max-md:divide-y max-md:divide-border md:gap-2'
+                    >
                         {builds.map((buildId) => {
                             const titleId = `${id}-${buildId}-title`;
                             const helperId = `${id}-${buildId}-helper`;
                             const weightSummaryId = `${id}-${buildId}-weights`;
 
                             return (
-                                <Button
-                                    key={buildId}
-                                    type='button'
-                                    variant={selected === buildId ? 'secondary' : 'outline'}
-                                    className={namedBuildCardClassName}
-                                    aria-pressed={selected === buildId}
-                                    aria-labelledby={titleId}
-                                    aria-describedby={`${helperId} ${weightSummaryId}`}
-                                    onClick={() => setSelected(buildId)}
-                                >
-                                    <BuildCardFace
-                                        id={buildId}
-                                        enabledCats={draft.enabledCats}
-                                        titleId={titleId}
-                                        helperId={helperId}
-                                        weightSummaryId={weightSummaryId}
-                                    />
-                                </Button>
+                                <li key={buildId} className='min-w-0'>
+                                    <Button
+                                        type='button'
+                                        variant={selected === buildId ? 'secondary' : 'outline'}
+                                        className={cn(
+                                            namedBuildCardClassName,
+                                            'max-md:min-h-11 max-md:rounded-none max-md:border-transparent max-md:focus-visible:ring-inset'
+                                        )}
+                                        aria-pressed={selected === buildId}
+                                        aria-labelledby={titleId}
+                                        aria-describedby={`${helperId} ${weightSummaryId}`}
+                                        onClick={() => setSelected(buildId)}
+                                    >
+                                        <BuildCardFace
+                                            id={buildId}
+                                            enabledCats={draft.enabledCats}
+                                            titleId={titleId}
+                                            helperId={helperId}
+                                            weightSummaryId={weightSummaryId}
+                                        />
+                                    </Button>
+                                </li>
                             );
                         })}
-                    </div>
+                    </ul>
                 </div>
                 <div className='shrink-0 border-t border-border px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
                     {error && (
@@ -157,7 +171,12 @@ function ChangeBuildDrawer({ draft, onApply }: { draft: QuizDraft; onApply: (nex
                         <Button type='button' variant='outline' className='flex-1' onClick={() => changeOpen(false)}>
                             Cancel
                         </Button>
-                        <Button type='button' className='flex-1' disabled={!selected} onClick={apply}>
+                        <Button
+                            type='button'
+                            className='flex-1 max-md:rounded-full'
+                            disabled={!selected}
+                            onClick={apply}
+                        >
                             Apply
                         </Button>
                     </div>

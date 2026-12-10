@@ -107,6 +107,10 @@
     @apply inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline;
 }
 
+@utility page-masthead {
+    @apply flex min-h-12 flex-wrap items-center justify-between gap-x-4 border-b border-border;
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;
@@ -157,6 +161,15 @@
 }
 
 @layer components {
+    @media (prefers-reduced-motion: reduce) {
+        /* Vaul injects its own animation styles for both dialog layers. */
+        [data-slot='drawer-content'],
+        [data-slot='drawer-overlay'] {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
     .tuner-slider {
         --slider-track: var(--border);
         appearance: none;
