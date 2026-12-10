@@ -220,7 +220,11 @@ export function minutesAdjustedSignals(boards: ReturnType<typeof minutesSourceBo
         const adjustedRank = rankById.get(id)!;
         const sleeper = adjustedRank <= top && perGameRank > half && totalsRank > half;
         const dud = adjustedRank > n - top && perGameRank <= half && totalsRank <= half;
-        result.set(id, sleeper ? 'sleeper' : dud ? 'dud' : null);
+        let signal: Signal = null;
+        if (sleeper) signal = 'sleeper';
+        else if (dud) signal = 'dud';
+
+        result.set(id, signal);
     }
     return result;
 }
@@ -290,7 +294,8 @@ export function mpQuartileSummary(source: PlayerSeason[], changes: Map<string, n
     const labels = ['q1', 'q2', 'q3', 'q4'];
     const groups = labels.map((label, index) => ({ label, mpg: [] as number[], changes: [] as number[] }));
     for (const player of eligible) {
-        const group = player.mp <= cuts[0]! ? 0 : player.mp <= cuts[1]! ? 1 : player.mp <= cuts[2]! ? 2 : 3;
+        const matchingCut = cuts.findIndex((cut) => player.mp <= cut);
+        const group = matchingCut === -1 ? cuts.length : matchingCut;
         groups[group]!.mpg.push(player.mp);
         groups[group]!.changes.push(changes.get(player.playerId)!);
     }

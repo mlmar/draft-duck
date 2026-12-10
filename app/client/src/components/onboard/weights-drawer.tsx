@@ -56,7 +56,13 @@ export function WeightsDrawer({
                     <DrawerTitle id='onboard-weights-title'>Edit weights</DrawerTitle>
                 </div>
                 <div className='min-h-0 flex-1 overflow-y-auto px-4 py-6'>
-                    <CategoryPriorityEditor value={workingValue} onChange={setWorkingValue} />
+                    <CategoryPriorityEditor
+                        value={workingValue}
+                        onChange={(next) => {
+                            setWorkingValue(next);
+                            setError('');
+                        }}
+                    />
                 </div>
                 <div className='shrink-0 border-t border-border px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
                     {error && (

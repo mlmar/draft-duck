@@ -41,13 +41,14 @@ export function WeightChart({ enabledCats, tuners, stances, variant = 'default',
     const summary = enabledCats.map((cat) => `${CAT_LABELS[cat]} ${formatTuner(tunerOf(tuners, cat))}`).join(', ');
 
     if (variant === 'mini') {
-        // Compact charts fit all nine category labels in narrow cards and the Team build panel.
+        // Give longer abbreviations enough space on narrow cards without shrinking the label text.
+        const column = compact ? 'minmax(max-content, 1fr)' : 'minmax(0, 1fr)';
         return (
             <span
                 role='img'
                 aria-label={summary}
                 className={cn('grid', compact ? 'h-16 gap-x-0.5' : 'h-20 gap-x-1 lg:h-48 lg:gap-x-3')}
-                style={{ gridTemplateColumns: `repeat(${enabledCats.length}, minmax(0, 1fr))` }}
+                style={{ gridTemplateColumns: `repeat(${enabledCats.length}, ${column})` }}
             >
                 {enabledCats.map((cat) => {
                     const value = tunerOf(tuners, cat);
@@ -71,9 +72,8 @@ export function WeightChart({ enabledCats, tuners, stances, variant = 'default',
                             </span>
                             <span
                                 className={cn(
-                                    'max-w-full truncate text-muted-foreground',
-                                    compact ? 'text-xs tracking-tight' : 'text-sm',
-                                    'leading-none'
+                                    'max-w-full text-sm leading-none text-muted-foreground',
+                                    compact ? 'whitespace-nowrap tracking-tight' : 'truncate'
                                 )}
                             >
                                 {CAT_LABELS[cat]}

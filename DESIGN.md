@@ -187,7 +187,7 @@ Depth comes from white surfaces on cool ground, hairline borders, subdued fills,
 
 ## Shapes
 
-The base corner (8px) frames shared cards, task panels, and buttons. Small chart bars, segmented controls, and bottom sheets use the derived radius scale in frontmatter. Table rows share a rounded container without individual rounded corners. Slider tracks are rounded and thumbs are circular.
+The base corner (8px) frames shared cards, task panels, and buttons. Small chart bars, segmented controls, and bottom sheets use the derived radius scale in frontmatter. Table rows share a rounded container without individual rounded corners. Link and summary focus outlines use a 4px corner to follow the focused text. Slider tracks and progress fills use fully rounded ends, and slider thumbs are circular.
 
 Lucide icons use simple stroked SVGs, usually at compact control size (16px), with accessible text or control labels. Keep the wordmark as **draft duck**, without punctuation or an illustrated logo. Native select chevrons sit inside the right edge (12px), with enough right padding (40px) to keep text clear; forced-colors mode restores native select appearance.
 

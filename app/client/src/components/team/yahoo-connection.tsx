@@ -1,46 +1,17 @@
 // Official white wordmark published by Yahoo Fantasy Basketball. Keep its colors and aspect ratio.
 import yahooFantasyWordmark from '@/assets/yahoo-fantasy-wordmark.png';
-import {
-    DEFAULT_WORKSPACE_SELECTION,
-    isYahooSessionExpired,
-    LeagueWorkspace,
-    YAHOO_QUERIES,
-    yahooQueryLifetime
-} from '@/components/team/league-workspace';
+import { DEFAULT_WORKSPACE_SELECTION, LeagueWorkspace } from '@/components/team/league-workspace';
 import { Button } from '@/components/ui/button';
-import { useYahooConnect, YAHOO_CLAIM_KEY, YAHOO_UNAVAILABLE_MESSAGE } from '@/hooks/use-yahoo-connect';
-import { deleteYahooSession, exchangeYahooTicket, loadYahooLeagues, warmApi, YahooApiError } from '@/lib/api';
+import { useYahooConnect } from '@/hooks/use-yahoo-connect';
+import { loadYahooLeagues } from '@/lib/api';
+import { isYahooSessionExpired, YAHOO_QUERIES, yahooQueryLifetime } from '@/lib/yahoo-query';
 import type { DraftProfile, YahooLeagueOption } from '@draft-duck/core';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useRouter } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { ChevronsUpDown, Ellipsis } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const LEAGUE_KEY = 'dd.yahooLeague';
-const SESSION_KEY = 'dd.yahooSession';
-const EXPIRED_MESSAGE = 'Your Yahoo session expired. Connect again to load your leagues.';
-const RECONNECT_MESSAGE = 'Reconnect Yahoo to load your leagues.';
-const HANDOFF_MESSAGE = 'This Yahoo connection has expired or started in another tab. Connect again to continue.';
-const MAX_TIMEOUT_MS = 2_147_483_647;
-
-type BrowserSession = { bearer: string; expiresAt: number };
-
-/** A legacy bearer has no known deadline and needs to be replaced by a fresh connection. */
-function parseStoredSession(raw: string): BrowserSession | null {
-    try {
-        const record: unknown = JSON.parse(raw);
-        if (!record || typeof record !== 'object' || !('bearer' in record) || !('expiresAt' in record)) return null;
-
-        const { bearer, expiresAt } = record;
-        if (typeof bearer !== 'string' || !bearer || typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) {
-            return null;
-        }
-
-        return { bearer, expiresAt };
-    } catch {
-        return null;
-    }
-}
 
 function rememberLeague(key: string | null) {
     try {
@@ -57,12 +28,6 @@ function rememberedLeague() {
     } catch {
         return null;
     }
-}
-
-function returnMessage(error: string | null) {
-    if (error === 'denied') return 'Yahoo access was declined. You can connect again when you’re ready.';
-    if (error === 'expired') return HANDOFF_MESSAGE;
-    return YAHOO_UNAVAILABLE_MESSAGE;
 }
 
 function LeaguePicker({
@@ -158,23 +123,25 @@ function YahooAttribution() {
     );
 }
 
-/** Restore the tab's Yahoo session, then hand the selected league to its workspace. */
+/** Select a league for the current Yahoo session and keep the workspace focused on it. */
 export function YahooConnection({ profile }: { profile: DraftProfile }) {
-    const router = useRouter();
-    const queryClient = useQueryClient();
-    const started = useRef(false);
     const triedInitialSelection = useRef(false);
     const focusSelectedLeague = useRef(false);
-    const [session, setSession] = useState<BrowserSession | null>(null);
-    const [checking, setChecking] = useState(true);
-    const [signingOut, setSigningOut] = useState(false);
-    const [notice, setNotice] = useState('');
     const [selectedLeague, setSelectedLeague] = useState('');
     const [pickerOpen, setPickerOpen] = useState(false);
-    const { connect, connecting, error: connectionError } = useYahooConnect();
     // A league switch resets league data and scenarios. The active view remains selected.
     const [selection, setSelection] = useState(DEFAULT_WORKSPACE_SELECTION);
-    const bearer = session?.bearer ?? null;
+
+    const resetSelection = useCallback(() => {
+        rememberLeague(null);
+        triedInitialSelection.current = false;
+        focusSelectedLeague.current = false;
+        setSelectedLeague('');
+        setPickerOpen(false);
+        setSelection(DEFAULT_WORKSPACE_SELECTION);
+    }, []);
+    const { bearer, checking, connecting, signingOut, notice, connect, expireSession, signOut } =
+        useYahooConnect(resetSelection);
 
     const leagues = useQuery({
         ...yahooQueryLifetime,
@@ -184,129 +151,6 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
     });
     const sessionExpired = isYahooSessionExpired(leagues.error);
     const activeLeague = leagues.data?.find((league) => league.leagueKey === selectedLeague);
-
-    const clearSession = useCallback(
-        (message: string) => {
-            try {
-                sessionStorage.removeItem(SESSION_KEY);
-                sessionStorage.removeItem(YAHOO_CLAIM_KEY);
-            } catch {
-                // Clear the in-memory workspace even if the browser blocks storage access.
-            }
-
-            rememberLeague(null);
-            triedInitialSelection.current = false;
-            focusSelectedLeague.current = false;
-            setSession(null);
-            setSelectedLeague('');
-            setPickerOpen(false);
-            setSelection(DEFAULT_WORKSPACE_SELECTION);
-            setNotice(message);
-            queryClient.removeQueries({ queryKey: YAHOO_QUERIES });
-        },
-        [queryClient]
-    );
-    const expireSession = useCallback(() => clearSession(EXPIRED_MESSAGE), [clearSession]);
-
-    useEffect(() => {
-        if (started.current) return;
-        started.current = true;
-
-        async function restoreSession() {
-            let restored: BrowserSession | null = null;
-            const returned = new URLSearchParams(window.location.hash.slice(1));
-            const ticket = returned.get('yahooTicket');
-            const error = returned.get('yahooError');
-            const fromYahoo = returned.has('yahooTicket') || returned.has('yahooError');
-            if (fromYahoo) {
-                // Remove the one-time handoff before making the exchange request.
-                router.history.replace(`${window.location.pathname}${window.location.search}`);
-                router.history.flush();
-            }
-
-            try {
-                const claim = sessionStorage.getItem(YAHOO_CLAIM_KEY);
-                sessionStorage.removeItem(YAHOO_CLAIM_KEY);
-
-                const raw = sessionStorage.getItem(SESSION_KEY);
-                if (raw !== null) {
-                    restored = parseStoredSession(raw);
-                    if (!restored) clearSession(RECONNECT_MESSAGE);
-                    else if (restored.expiresAt <= Date.now()) {
-                        restored = null;
-                        expireSession();
-                    }
-                }
-
-                if (!fromYahoo) return;
-
-                if (error) {
-                    setNotice(returnMessage(error));
-                    return;
-                }
-                if (!ticket || !claim) {
-                    setNotice(HANDOFF_MESSAGE);
-                    return;
-                }
-
-                const { bearer, expiresAt } = await exchangeYahooTicket(ticket, claim);
-                const deadline = Date.parse(expiresAt);
-                if (!bearer || !Number.isFinite(deadline)) throw new Error('Invalid Yahoo session response');
-
-                const nextSession = { bearer, expiresAt: deadline };
-                sessionStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
-                rememberLeague(null);
-                queryClient.removeQueries({ queryKey: YAHOO_QUERIES });
-                restored = nextSession;
-                setNotice('');
-            } catch (failure) {
-                setNotice(
-                    failure instanceof YahooApiError && failure.status === 401
-                        ? HANDOFF_MESSAGE
-                        : YAHOO_UNAVAILABLE_MESSAGE
-                );
-            } finally {
-                const restoredSessionExpired = restored !== null && restored.expiresAt <= Date.now();
-                if (restoredSessionExpired) expireSession();
-                else setSession(restored);
-
-                setChecking(false);
-
-                if (!fromYahoo && (!restored || restoredSessionExpired)) warmApi();
-            }
-        }
-
-        void restoreSession();
-    }, [clearSession, expireSession, queryClient, router]);
-
-    useEffect(() => {
-        if (!session) return;
-
-        const { expiresAt } = session;
-        let timer: number | undefined;
-
-        // Suspended tabs can miss their timer. Recheck the actual deadline when the page becomes active again.
-        function checkExpiry() {
-            window.clearTimeout(timer);
-            const remaining = expiresAt - Date.now();
-            if (remaining <= 0) {
-                expireSession();
-                return;
-            }
-
-            timer = window.setTimeout(checkExpiry, Math.min(remaining, MAX_TIMEOUT_MS));
-        }
-
-        checkExpiry();
-        document.addEventListener('visibilitychange', checkExpiry);
-        window.addEventListener('pageshow', checkExpiry);
-
-        return () => {
-            window.clearTimeout(timer);
-            document.removeEventListener('visibilitychange', checkExpiry);
-            window.removeEventListener('pageshow', checkExpiry);
-        };
-    }, [expireSession, session]);
 
     useEffect(() => {
         if (sessionExpired) expireSession();
@@ -363,23 +207,6 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
         [selectedLeague]
     );
 
-    async function signOut() {
-        if (!session) return;
-        setNotice('');
-        setSigningOut(true);
-
-        try {
-            await deleteYahooSession(session.bearer);
-            clearSession('Signed out of Draft Duck’s Yahoo connection.');
-        } catch {
-            if (session.expiresAt <= Date.now()) expireSession();
-            else setNotice('Couldn’t sign out. Try signing out again.');
-        } finally {
-            setSigningOut(false);
-        }
-    }
-
-    const message = connectionError || notice;
     const signedIn = bearer !== null && !checking && !sessionExpired;
     const account = signedIn && (
         <details className='relative'>
@@ -440,7 +267,7 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                             {picker}
                         </div>
                     }
-                    notice={message}
+                    notice={notice}
                 />
                 <YahooAttribution />
             </>
@@ -463,9 +290,9 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                     </h1>
                     {account}
                 </div>
-                {message && (
+                {notice && (
                     <p className='m-0' role='status'>
-                        {message}
+                        {notice}
                     </p>
                 )}
                 {(checking || sessionExpired) && (
@@ -479,14 +306,7 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                             Sign in with read-only access to find your leagues and see how your roster fits your build.
                         </p>
                         <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
-                            <Button
-                                type='button'
-                                disabled={connecting}
-                                onClick={() => {
-                                    setNotice('');
-                                    void connect();
-                                }}
-                            >
+                            <Button type='button' disabled={connecting} onClick={() => void connect()}>
                                 {connecting ? 'Opening Yahoo…' : 'Sign in with Yahoo'}
                             </Button>
                             <Link

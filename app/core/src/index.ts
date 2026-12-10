@@ -57,8 +57,6 @@ export type { OverallPickInput } from './draft-slot.ts';
 export { fitMarks, needCatFit, needCats, puntCats, whyCopy } from './need-fit.ts';
 export type { FitMark } from './need-fit.ts';
 export type { PlayerStatsProvider } from './provider.ts';
-export { CsvProvider, DEFAULT_MIN_GAMES } from './csv-provider.ts';
-export type { CsvProviderOptions } from './csv-provider.ts';
 export { draftProfileSchema, rankRequestSchema, profileWeight, LEAGUE_SIZE_MIN, LEAGUE_SIZE_MAX } from './profile.ts';
 export type { RankRequest } from './profile.ts';
 export {
@@ -107,33 +105,6 @@ export { identitySuggestionHook } from './suggestion-hook.ts';
 export type { SuggestionHook } from './suggestion-hook.ts';
 export { partitionByRound } from './partition.ts';
 export type { RoundSection } from './partition.ts';
-export {
-    TEAM_ROSTER_STORAGE_KEY,
-    TEAM_ROSTER_VERSION,
-    aggregateTeamStrength,
-    appendTeamLabRow,
-    applyTeamLabPreview,
-    createTeamLabState,
-    createTeamRosterRecord,
-    displayedTeamLabPlayerIds,
-    isTeamLabRowSwapped,
-    parseTeamRosterRecord,
-    rankTeamLabUniverse,
-    resetTeamLabPreview,
-    serializeTeamRosterRecord,
-    setTeamLabCandidate,
-    setTeamLabRosterPlayer,
-    swapTeamLabRow,
-    toggleTeamLabBulkSwap
-} from './team-lab.ts';
-export type {
-    TeamLabRow,
-    TeamLabState,
-    TeamRawTotals,
-    TeamRosterParseResult,
-    TeamRosterRecord,
-    TeamStrengthResult
-} from './team-lab.ts';
 export {
     CAT_HIGHLIGHT_MODES,
     CAT_HIGHLIGHT_STRATEGIES,

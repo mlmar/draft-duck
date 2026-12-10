@@ -232,7 +232,10 @@ function chartDescription(player: RankedPlayer, cat: CatKey): string {
     const datum = strengthDatum(player, cat);
     if (datum.state === 'no-attempts') return `${CAT_LABELS[cat]}: No attempts`;
     if (datum.state === 'unavailable') return `${CAT_LABELS[cat]}: Unavailable`;
-    const direction = datum.z > 0 ? 'positive' : datum.z < 0 ? 'negative' : 'average';
+    let direction = 'average';
+    if (datum.z > 0) direction = 'positive';
+    else if (datum.z < 0) direction = 'negative';
+
     const clipping = datum.geometry.clipped ? ', clipped at the chart endpoint' : '';
     return `${CAT_LABELS[cat]}: ${direction} ${formatSignedValue(datum.z)} z-score${clipping}`;
 }
@@ -240,5 +243,6 @@ function chartDescription(player: RankedPlayer, cat: CatKey): string {
 // Legacy profiles without a stored mode continue to identify the board as per-game.
 function dataModeLabel(profile: DraftProfile): string {
     const mode = profile.dataMode ?? 'perGame';
-    return mode === 'perGame' ? 'Per game' : mode === 'per36' ? 'Per 36 minutes' : 'Totals';
+    if (mode === 'perGame') return 'Per game';
+    return mode === 'per36' ? 'Per 36 minutes' : 'Totals';
 }

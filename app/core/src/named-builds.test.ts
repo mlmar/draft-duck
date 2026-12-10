@@ -101,6 +101,15 @@ describe('profile chrome copy', () => {
 });
 
 describe('draftProfileSchema', () => {
+    it('defaults an older profile and preserves sparse category maps', () => {
+        const legacy = { leagueSize: 12, draftRounds: 13, draftType: 'snake', enabledCats: ['pts', 'ftPct'] };
+        const sparse = { ...legacy, stances: { ftPct: 'punt' }, intensity: { pts: 2.25 } };
+
+        expect(draftProfileSchema.parse(legacy)).toEqual({ ...legacy, dataMode: 'perGame', stances: {} });
+        expect(draftProfileSchema.parse(sparse)).toEqual({ ...sparse, dataMode: 'perGame' });
+        expect(draftProfileSchema.parse({ ...legacy, draftRounds: 2 ** 53 }).draftRounds).toBe(2 ** 53);
+    });
+
     it('parses a pre-slot profile and rejects a slot past league size', () => {
         const parsed = draftProfileSchema.parse({
             leagueSize: 12,

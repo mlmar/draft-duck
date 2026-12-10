@@ -4,9 +4,9 @@ import {
     LeagueRosterHeatmap,
     LeagueRosters,
     LeagueSeason,
-    LeagueWeek,
-    SwapAdvice
+    LeagueWeek
 } from '@/components/team/league-results';
+import { SwapAdvice } from '@/components/team/swap-advice';
 import { TeamLab } from '@/components/team/team-lab';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,18 +17,18 @@ import {
     loadYahooSeason,
     YahooApiError
 } from '@/lib/api';
-import type { DraftProfile, YahooLabPlayerSample, YahooLeagueOption } from '@draft-duck/core';
+import type {
+    DraftProfile,
+    YahooLabPlayerSample,
+    YahooLeague,
+    YahooLeagueOption,
+    YahooRosterPlayer,
+    YahooTeamLabSnapshot
+} from '@draft-duck/core';
+import { isYahooSessionExpired, YAHOO_QUERIES, yahooQueryLifetime } from '@/lib/yahoo-query';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-
-export const YAHOO_QUERIES = ['yahoo'] as const;
-export const yahooQueryLifetime = {
-    gcTime: 0,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false
-} as const;
 
 const VIEWS = [
     { key: 'roster', label: 'Roster' },
@@ -41,8 +41,17 @@ type WorkspaceSelection = (typeof VIEWS)[number]['key'];
 export const DEFAULT_WORKSPACE_SELECTION: WorkspaceSelection = 'roster';
 const UNKNOWN_SEASON_MESSAGE = 'Yahoo did not return the season for this league.';
 
-export function isYahooSessionExpired(error: unknown) {
-    return error instanceof YahooApiError && error.status === 401;
+// Yahoo can change the roster between the details and comparison reads.
+function matchesRoster(details: YahooLeague, snapshot: YahooTeamLabSnapshot) {
+    if (details.userTeamKey !== snapshot.userTeamKey || details.season !== snapshot.season) return false;
+
+    const players = details.teams.find(({ teamKey }) => teamKey === details.userTeamKey)?.players;
+    if (!players || players.length !== snapshot.roster.length) return false;
+
+    const slots = (roster: YahooRosterPlayer[]) =>
+        roster.map(({ playerKey, position }) => JSON.stringify([playerKey, position])).sort();
+    const snapshotSlots = slots(snapshot.roster);
+    return slots(players).every((slot, index) => slot === snapshotSlots[index]);
 }
 
 // Recover in place so a league error never interrupts the session or removes the picker.
@@ -52,7 +61,7 @@ function YahooReadError({
     onRetry,
     retrying
 }: {
-    error: Error;
+    error?: Error;
     message: string;
     onRetry: () => void;
     retrying: boolean;
@@ -74,7 +83,7 @@ function YahooReadError({
     if (status === 401) return null;
 
     return (
-        <div className='flex w-full items-center justify-between gap-3'>
+        <div className='flex w-full flex-wrap items-center justify-between gap-3'>
             <p className='m-0' role='status'>
                 {message}
             </p>
@@ -114,6 +123,7 @@ export function LeagueWorkspace({
     notice
 }: LeagueWorkspaceProps) {
     const [labOpen, setLabOpen] = useState(false);
+    const [refreshingRoster, setRefreshingRoster] = useState(false);
     const { leagueKey } = selectedLeague;
     const showingRosters = selection === 'roster';
     const leagueQueries = [...YAHOO_QUERIES, leagueKey];
@@ -145,8 +155,12 @@ export function LeagueWorkspace({
         enabled: selection === 'season' && !!details
     });
 
-    // A refreshed snapshot gets its own samples even if Yahoo returns the same roster.
-    const cachedSamples = useMemo(() => new Map<string, YahooLabPlayerSample>(), [snapshot.dataUpdatedAt]);
+    // Keep the latest successful details visible while requiring both reads to admit a comparison.
+    const comparable = !refreshingRoster && league.isSuccess && snapshot.isSuccess && !snapshot.isFetching;
+    const matchingSnapshot = comparable && details?.leagueKey === leagueKey && matchesRoster(details, snapshot.data);
+    const acceptedSnapshot = matchingSnapshot ? snapshot.data : undefined;
+    const acceptedAt = matchingSnapshot ? snapshot.dataUpdatedAt : 0;
+    const cachedSamples = useMemo(() => new Map<string, YahooLabPlayerSample>(), [acceptedSnapshot, acceptedAt]);
     const results = selection === 'season' ? season : matchup;
     const analysisView = selection === 'roster' ? null : selection;
     const canOfferAdvice =
@@ -190,19 +204,31 @@ export function LeagueWorkspace({
     const name = details?.name ?? selectedLeague.name;
     const seasonName = details?.season ?? selectedLeague.season;
     const teamName = details?.teams.find(({ teamKey }) => teamKey === details.userTeamKey)?.name;
-    const loadingRosterStats = hasSeason && !snapshot.data && (snapshot.isPending || snapshot.isFetching);
+    const loadingRosterStats = hasSeason && (refreshingRoster || snapshot.isPending || snapshot.isFetching);
     const loadingResults = !results.data && (results.isPending || results.isFetching);
-    const refreshing = showingRosters ? league.isFetching || snapshot.isFetching : results.isFetching;
-    const refreshError = showingRosters ? (snapshot.error ?? league.error) : results.error;
+    const refreshing = showingRosters
+        ? refreshingRoster || league.isFetching || snapshot.isFetching
+        : results.isFetching;
+    const comparisonError = hasSeason ? snapshot.error : null;
+    const refreshError = showingRosters ? (league.error ?? comparisonError) : results.error;
 
-    function refresh() {
+    async function refresh() {
         if (labOpen || refreshing) return;
 
-        if (showingRosters) {
-            void league.refetch();
-            if (hasSeason) void snapshot.refetch();
-        } else {
-            void results.refetch();
+        if (!showingRosters) {
+            await results.refetch();
+            return;
+        }
+
+        setRefreshingRoster(true);
+        try {
+            const refreshed = await league.refetch();
+            if (isYahooSessionExpired(refreshed.error) || refreshed.data?.season == null) return;
+
+            // Reuse a comparison request started when the new details enabled the query.
+            await snapshot.refetch({ cancelRefetch: false });
+        } finally {
+            setRefreshingRoster(false);
         }
     }
 
@@ -211,9 +237,19 @@ export function LeagueWorkspace({
         viewError = (
             <YahooReadError
                 error={refreshError}
-                message={showingRosters ? 'Couldn’t load roster strength.' : 'Couldn’t load Yahoo results.'}
+                message={
+                    showingRosters ? 'Couldn’t refresh the full roster comparison.' : 'Couldn’t load Yahoo results.'
+                }
                 onRetry={refresh}
                 retrying={refreshing || labOpen}
+            />
+        );
+    } else if (showingRosters && comparable && hasSeason && !matchingSnapshot) {
+        viewError = (
+            <YahooReadError
+                message='Yahoo returned a comparison for a different roster. Refresh to try again.'
+                onRetry={refresh}
+                retrying={refreshing}
             />
         );
     } else if (showingRosters && details && !hasSeason) {
@@ -324,17 +360,21 @@ export function LeagueWorkspace({
                         league={details}
                         bearer={bearer}
                         profile={profile}
-                        snapshot={snapshot.data}
+                        snapshot={acceptedSnapshot}
                         cachedSamples={cachedSamples}
                         loading={loadingRosterStats}
-                        refreshing={!!snapshot.data && refreshing}
+                        refreshing={refreshing}
                         error={viewError}
                         open={labOpen}
                         onOpenChange={setLabOpen}
                         onRefresh={refresh}
                         onExpired={onExpired}
                     />
-                    <LeagueRosterHeatmap league={details} build={snapshot.data?.actual} loading={loadingRosterStats} />
+                    <LeagueRosterHeatmap
+                        league={details}
+                        build={acceptedSnapshot?.actual}
+                        loading={loadingRosterStats}
+                    />
                 </LeagueRosters>
             )}
             {details && !showingRosters && (

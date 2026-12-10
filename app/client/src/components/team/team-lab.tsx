@@ -96,7 +96,7 @@ function RosterFitSummary({
                     <dl className='m-0 grid grid-cols-2 gap-x-3 gap-y-2 lg:max-w-lg'>
                         {gap && (
                             <div>
-                                <dt className='text-xs font-medium text-muted-foreground'>Category to improve</dt>
+                                <dt className='text-sm font-medium text-muted-foreground'>Category to improve</dt>
                                 <dd className='m-0 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums'>
                                     <strong className='text-base'>{gap.label}</strong>
                                     <span>
@@ -107,7 +107,7 @@ function RosterFitSummary({
                         )}
                         {strongest && (
                             <div>
-                                <dt className='text-xs font-medium text-muted-foreground'>Strongest category</dt>
+                                <dt className='text-sm font-medium text-muted-foreground'>Strongest category</dt>
                                 <dd className='m-0 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums'>
                                     <strong className='text-base'>{strongest.label}</strong>
                                     <span>
@@ -156,7 +156,7 @@ export function TeamLab({
     const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
     const mobileScenario = open && !isDesktop;
     const yourTeam = league.teams.find(({ teamKey }) => teamKey === league.userTeamKey);
-    const roster = snapshot?.roster ?? yourTeam?.players ?? [];
+    const roster = yourTeam?.players ?? [];
 
     useEffect(() => {
         if (!mobileScenario) setBuildFitOpen(false);
@@ -258,7 +258,7 @@ export function TeamLab({
                     <div className='sticky top-[env(safe-area-inset-top,0px)] z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-background py-2 md:panel-surface md:top-0 md:flex md:justify-between md:gap-3 md:px-3 lg:hidden'>
                         <div role='status' className='min-w-0'>
                             <span className='block text-sm font-medium'>Weighted build impact</span>
-                            <span className='block text-xs leading-4 text-muted-foreground'>
+                            <span className='block text-sm text-muted-foreground'>
                                 {impact ? (
                                     <>
                                         <span className='md:hidden'>
@@ -408,7 +408,7 @@ export function TeamLab({
                                             <div className='min-w-0'>
                                                 <span className='block font-medium wrap-anywhere'>{name}</span>
                                                 <span
-                                                    className='block truncate text-xs text-muted-foreground'
+                                                    className='block text-sm wrap-anywhere text-muted-foreground'
                                                     title={notes}
                                                 >
                                                     {notes}

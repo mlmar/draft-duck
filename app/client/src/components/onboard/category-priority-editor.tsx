@@ -5,6 +5,7 @@ import { setCatStance, setCatTuner, type QuizDraft } from '@/lib/quiz';
 import { CAT_LABELS, formatTuner, resolveTuner, type CatKey } from '@draft-duck/core';
 
 const presets = ['punt', 'neutral', 'need'] as const;
+const presetLabels = { punt: 'Punt', neutral: 'Neutral', need: 'Need' };
 
 export function CategoryPriorityEditor({ value, onChange }: { value: QuizDraft; onChange: (next: QuizDraft) => void }) {
     const id = useId();
@@ -75,7 +76,7 @@ export function CategoryPriorityEditor({ value, onChange }: { value: QuizDraft; 
                                             className='w-full px-2'
                                             onClick={() => onChange(setCatStance(value, cat, preset))}
                                         >
-                                            {preset === 'punt' ? 'Punt' : preset === 'need' ? 'Need' : 'Neutral'}
+                                            {presetLabels[preset]}
                                         </Button>
                                     ))}
                                 </div>

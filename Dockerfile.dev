@@ -8,7 +8,7 @@ COPY app/client/package.json app/client/
 COPY app/core/package.json app/core/
 
 ENV HUSKY=0
-RUN npm ci
+RUN npm ci --no-audit
 
 COPY tsconfig.base.json ./
 COPY app/ app/

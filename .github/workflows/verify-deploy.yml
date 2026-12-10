@@ -1,4 +1,4 @@
-# PR gate. Deploy workflows only run after merge. Catch a broken image or missing
+# PR gate. Production deploys on push to main or manual dispatch. Catch a broken image or missing
 # 404.html here so main never ships a client that cold-opens GitHub's 404.
 name: Verify deploy
 
@@ -18,6 +18,9 @@ jobs:
                   cache: npm
 
             - run: npm ci
+
+            - name: Contributor checks
+              run: npm run check
 
             - name: Unit tests
               run: npm test

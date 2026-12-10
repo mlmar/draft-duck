@@ -7,7 +7,8 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { YahooSessionError, type YahooAuthOptions } from './auth.ts';
-import { YahooLeagueClient, YahooLeagueError, yahooLeagueKeyPattern, yahooPlayerKeyPattern } from './client.ts';
+import { YahooLeagueClient, yahooLeagueKeyPattern, yahooPlayerKeyPattern } from './client.ts';
+import { YahooLeagueError } from './transport.ts';
 
 const leagueParams = z.object({ leagueKey: z.string().max(32).regex(yahooLeagueKeyPattern) });
 const recommendationsBody = z.object({ view: z.enum(['season', 'matchup']), profile: draftProfileSchema });
