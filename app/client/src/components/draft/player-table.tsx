@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { catHeatStyle } from '@/lib/cat-heat';
 import { formatDisplayedCatStat } from '@/lib/format-stats';
 import { YourPickMark } from '@/components/draft/your-pick-mark';
@@ -43,18 +43,16 @@ type PlayerTableProps = {
 
 const IDENTITY_COLS = 4;
 
-// 4.5rem fits a three-digit rank and the pick star while trimming unused rank-column space.
-const colRank = 'w-[4.5rem] min-w-[4.5rem]';
-const colName = 'w-48 min-w-48';
+const colRank = 'w-[var(--rank-width)] min-w-[var(--rank-width)] px-1.5 md:px-3';
+const colName = 'w-[var(--name-width)] min-w-[var(--name-width)]';
 const colTeam = 'w-14 min-w-14';
 const colPos = 'w-12 min-w-12';
 const colCat = 'w-16 min-w-16';
 
 const stickyRank = `sticky left-0 z-10 ${colRank}`;
-// Name only pins from md up. Rank plus Name is 16.5rem and covers cats on a phone.
-const stickyName = `z-10 ${colName} md:sticky md:left-[4.5rem]`;
+const stickyName = `sticky left-[var(--rank-width)] z-10 border-r border-border ${colName}`;
 const stickyRankHead = `sticky left-0 z-30 ${colRank} bg-background`;
-const stickyNameHead = `z-30 ${colName} bg-background md:sticky md:left-[4.5rem]`;
+const stickyNameHead = `sticky left-[var(--rank-width)] z-30 border-r border-border ${colName} bg-background`;
 
 // Selected picks use the same restrained cobalt wash as the board controls.
 const yourPickFill =
@@ -87,6 +85,7 @@ export function PlayerTable({
     stickyTop = 0
 }: PlayerTableProps) {
     const wrapper = useRef<HTMLDivElement>(null);
+    const visualHeader = useRef<HTMLDivElement>(null);
     const [pinned, setPinned] = useState<{
         top: number;
         left: number;
@@ -127,6 +126,12 @@ export function PlayerTable({
             scroller.removeEventListener('scroll', update);
         };
     }, [stickyTop, groups, enabledCats]);
+
+    // Scroll the mirror like the real table so its sticky cells use the same offsets.
+    useLayoutEffect(() => {
+        if (pinned && visualHeader.current) visualHeader.current.scrollLeft = pinned.scrollLeft;
+    }, [pinned]);
+
     const hasPlayers = groups.some((group) => group.players.length > 0);
     if (!hasPlayers) {
         return <p className='mb-0 text-muted-foreground'>{emptyLabel}</p>;
@@ -166,16 +171,20 @@ export function PlayerTable({
     );
 
     return (
-        <div ref={wrapper} className='min-w-0'>
+        <div
+            ref={wrapper}
+            className='min-w-0 [--name-width:7.5rem] [--rank-width:3.25rem] [--team-width:0rem] md:[--name-width:12rem] md:[--rank-width:4.5rem] md:[--team-width:3.5rem]'
+        >
             {pinned ? (
                 <div
+                    ref={visualHeader}
                     aria-hidden='true'
                     className='fixed z-30 overflow-hidden border-b border-border bg-background pointer-events-none'
                     style={{ top: pinned.top, left: pinned.left, width: pinned.width }}
                 >
                     <table
                         className='table-fixed border-separate border-spacing-0 text-base'
-                        style={{ width: pinned.tableWidth, marginLeft: -pinned.scrollLeft }}
+                        style={{ width: pinned.tableWidth }}
                     >
                         {columnsAndHead}
                     </table>
@@ -184,7 +193,10 @@ export function PlayerTable({
             <Table
                 containerLabel='Player statistics'
                 className='table-fixed border-separate border-spacing-0'
-                style={{ minWidth: `${19.5 + enabledCats.length * 4}rem`, width: '100%' }}
+                style={{
+                    minWidth: `calc(var(--rank-width) + var(--name-width) + var(--team-width) + ${3 + enabledCats.length * 4}rem)`,
+                    width: '100%'
+                }}
                 containerClassName='overflow-x-auto rounded-lg border border-border bg-background'
             >
                 {columnsAndHead}
@@ -204,7 +216,11 @@ export function PlayerTable({
                             return (
                                 <TableRow key={player.playerId} className={cn('group', fill)}>
                                     <TableCell
-                                        className={cn(stickyRank, fill, 'tabular-nums transition-colors duration-150')}
+                                        className={cn(
+                                            stickyRank,
+                                            fill,
+                                            'text-sm tabular-nums transition-colors duration-150 md:text-base'
+                                        )}
                                     >
                                         <span className='inline-flex items-center gap-1'>
                                             {player.rank}
@@ -226,40 +242,43 @@ export function PlayerTable({
                                                 aria-haspopup='dialog'
                                                 disabled={playerDetailsDisabled}
                                                 onClick={(event) => onPlayerSelect(player, event.currentTarget)}
-                                                className='h-full min-h-11 w-full min-w-0 justify-start gap-2 rounded-none px-3 py-2 text-left font-medium text-foreground transition-colors duration-150 hover:bg-transparent hover:text-foreground hover:underline focus-visible:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60'
+                                                className='h-full min-h-11 w-full min-w-0 justify-start gap-2 rounded-none px-2 py-1.5 text-left text-sm font-medium text-primary transition-colors duration-150 hover:bg-transparent hover:text-foreground hover:underline focus-visible:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 md:px-3 md:text-base md:text-foreground'
                                             >
-                                                <span className='min-w-0 truncate'>{player.name}</span>
-                                                {player.upsideSignal ? (
-                                                    <span
-                                                        className={cn(
-                                                            'inline-flex shrink-0 items-center gap-1 text-sm font-medium',
-                                                            player.upsideSignal === 'sleeper'
-                                                                ? 'text-sky-800'
-                                                                : 'text-amber-800'
-                                                        )}
-                                                        title={
-                                                            player.upsideSignal === 'sleeper'
-                                                                ? 'High per-36 rank with below-median per-game and totals ranks this season.'
-                                                                : 'Low per-36 rank with top-half per-game and totals ranks this season; this does not measure game-to-game consistency.'
-                                                        }
-                                                    >
-                                                        {player.upsideSignal === 'sleeper' ? (
-                                                            <>
-                                                                <Sparkles aria-hidden='true' className='size-3.5' />
-                                                                <span>Upside</span>
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <Activity aria-hidden='true' className='size-3.5' />
-                                                                <span>Streaky</span>
-                                                            </>
-                                                        )}
+                                                <span className='grid min-w-0 gap-0.5 md:flex md:items-center md:gap-2'>
+                                                    <span className='min-w-0 leading-tight wrap-anywhere whitespace-normal md:truncate'>
+                                                        {player.name}
                                                     </span>
-                                                ) : null}
-                                                {/* Keep a visible drawer cue on touch devices where hover is unavailable. */}
+                                                    {player.upsideSignal ? (
+                                                        <span
+                                                            className={cn(
+                                                                'inline-flex shrink-0 items-center gap-1 text-xs font-medium md:text-sm',
+                                                                player.upsideSignal === 'sleeper'
+                                                                    ? 'text-sky-800'
+                                                                    : 'text-amber-800'
+                                                            )}
+                                                            title={
+                                                                player.upsideSignal === 'sleeper'
+                                                                    ? 'High per-36 rank with below-median per-game and totals ranks this season.'
+                                                                    : 'Low per-36 rank with top-half per-game and totals ranks this season; this does not measure game-to-game consistency.'
+                                                            }
+                                                        >
+                                                            {player.upsideSignal === 'sleeper' ? (
+                                                                <>
+                                                                    <Sparkles aria-hidden='true' className='size-3.5' />
+                                                                    <span>Upside</span>
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <Activity aria-hidden='true' className='size-3.5' />
+                                                                    <span>Streaky</span>
+                                                                </>
+                                                            )}
+                                                        </span>
+                                                    ) : null}
+                                                </span>
                                                 <Info
                                                     aria-hidden='true'
-                                                    className='size-4 shrink-0 text-muted-foreground'
+                                                    className='hidden size-4 shrink-0 text-muted-foreground md:block'
                                                 />
                                             </Button>
                                         ) : (

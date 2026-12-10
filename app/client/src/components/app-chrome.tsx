@@ -11,7 +11,7 @@ const linkClass = 'flex min-h-11 items-center text-muted-foreground hover:text-f
 export function AppHeader({ focused = false }: { focused?: boolean }) {
     return (
         <header className='border-b border-border bg-card'>
-            <div className='mx-auto flex min-h-12 max-w-[88rem] flex-wrap items-center justify-between gap-x-4 px-4 md:px-8'>
+            <div className='page-masthead mx-auto max-w-[88rem] border-b-0 px-4 md:px-8'>
                 <Link
                     to='/'
                     className='flex min-h-11 items-center text-lg font-semibold tracking-tight whitespace-nowrap text-foreground'

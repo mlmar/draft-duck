@@ -45,7 +45,7 @@ export function QuizShell({
     return (
         <div>
             <header className='grid gap-2'>
-                <div className='flex items-center justify-between gap-3'>
+                <div className='flex min-h-11 items-center justify-between gap-3'>
                     <Button type='button' variant='ghost' onClick={onBack} className='-ml-2 px-2'>
                         <ArrowLeft aria-hidden='true' /> Back
                     </Button>
@@ -76,10 +76,10 @@ export function QuizShell({
                 {description && <p className='mb-0 text-muted-foreground'>{description}</p>}
             </header>
 
-            <div className={cn(onContinue && 'pb-24')}>{children}</div>
+            <div className={cn(onContinue && 'pb-[calc(5rem+env(safe-area-inset-bottom))]')}>{children}</div>
 
             {onContinue && (
-                <div className='fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
+                <div className='fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
                     <div className='mx-auto flex max-w-6xl justify-end md:px-4'>
                         <Button
                             type='button'

@@ -25,7 +25,8 @@ const statFormat = new Intl.NumberFormat(undefined, statPrecision);
 const percentFormat = new Intl.NumberFormat(undefined, { ...statPrecision, style: 'percent' });
 const deltaFormat = new Intl.NumberFormat(undefined, { ...statPrecision, signDisplay: 'exceptZero' });
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const statCell = 'text-right tabular-nums';
+const statCell = 'text-right text-sm tabular-nums';
+const wrappingHeading = 'whitespace-normal max-md:py-1';
 
 function isPercent(category?: YahooCategory) {
     return category?.key === 'fgPct' || category?.key === 'ftPct' || category?.label.includes('%') === true;
@@ -42,12 +43,10 @@ function shortDate(date: string | null) {
     return Number.isNaN(parsed.getTime()) ? null : dateFormat.format(parsed);
 }
 
-function TeamName({ name, isYours, className }: { name: string; isYours?: boolean; className?: string }) {
+function TeamName({ name, isYours }: { name: string; isYours?: boolean }) {
     return (
-        <span className={cn('flex min-w-0 items-baseline gap-1', className)}>
-            <span className='truncate' title={name}>
-                {name}
-            </span>
+        <span className='inline-flex max-w-full gap-1 max-md:items-baseline max-md:align-middle md:inline md:wrap-anywhere md:whitespace-normal'>
+            <span className='max-md:truncate'>{name}</span>
             {isYours && <span className='shrink-0 whitespace-nowrap'> (you)</span>}
         </span>
     );
@@ -69,7 +68,7 @@ function Roster({ team }: { team: YahooRoster }) {
                 <TableRow>
                     <TableHead scope='col'>Player</TableHead>
                     <TableHead scope='col'>Slot</TableHead>
-                    <TableHead scope='col' className='whitespace-normal'>
+                    <TableHead scope='col' className={wrappingHeading}>
                         Eligible positions
                     </TableHead>
                 </TableRow>
@@ -122,7 +121,7 @@ export function LeagueRosters({ league, children }: { league: YahooLeague; child
                 </section>
             )}
 
-            <section aria-labelledby='league-settings-title' className='panel-surface panel-inset py-4'>
+            <section aria-labelledby='league-settings-title' className='md:panel-surface md:panel-inset md:py-4'>
                 <h3 id='league-settings-title' className='panel-title mb-2'>
                     League settings
                 </h3>
@@ -200,7 +199,7 @@ export function LeagueSeason({
     return (
         <>
             <section aria-labelledby='season-title' className='min-w-0'>
-                <h3 id='season-title' className='panel-title mb-2'>
+                <h3 id='season-title' className='panel-title mb-3'>
                     Season category ranks
                 </h3>
                 <LeagueStatus>{notice}</LeagueStatus>
@@ -214,10 +213,10 @@ export function LeagueSeason({
                     <TableHeader className='bg-muted'>
                         <TableRow>
                             <TableHead scope='col'>Category</TableHead>
-                            <TableHead scope='col' className={statCell}>
+                            <TableHead scope='col' className={cn(statCell, wrappingHeading)}>
                                 Yahoo total
                             </TableHead>
-                            <TableHead scope='col' className={statCell}>
+                            <TableHead scope='col' className={cn(statCell, wrappingHeading)}>
                                 League rank
                             </TableHead>
                         </TableRow>
@@ -232,7 +231,7 @@ export function LeagueSeason({
 
                             return (
                                 <TableRow key={category.id}>
-                                    <TableHead scope='row' className='whitespace-normal'>
+                                    <TableHead scope='row' className={cn('text-sm', wrappingHeading)}>
                                         {category.label}
                                     </TableHead>
                                     <TableCell className={statCell}>
@@ -316,7 +315,7 @@ export function LeagueRankHeatmap({
 }) {
     const headingId = useId();
     const isRoster = basis === 'roster';
-    const teamColumn = cn('w-36', 'sticky left-0 z-10 bg-card');
+    const teamColumn = 'sticky left-0 z-10 w-28 bg-card text-sm sm:w-36';
     const categoryCell = cn(statCell, 'px-2 sm:px-3');
     const yourTeam = ranked.teams.find((team) => team.teamKey === userTeamKey);
     const otherTeams = ranked.teams.filter((team) => team.teamKey !== userTeamKey);
@@ -355,7 +354,7 @@ export function LeagueRankHeatmap({
                 containerLabel={label}
                 containerClassName='panel-surface'
                 className='table-fixed'
-                style={{ minWidth: `${9 + 6.5 * ranked.categories.length}rem` }}
+                style={{ minWidth: `${9 + 5 * ranked.categories.length}rem` }}
             >
                 <TableHeader className='bg-muted'>
                     <TableRow>
@@ -363,7 +362,7 @@ export function LeagueRankHeatmap({
                             Team
                         </TableHead>
                         {ranked.categories.map((category) => (
-                            <TableHead key={category.id} scope='col' className={cn(categoryCell, 'whitespace-normal')}>
+                            <TableHead key={category.id} scope='col' className={cn(categoryCell, wrappingHeading)}>
                                 {category.label}
                             </TableHead>
                         ))}
@@ -374,7 +373,11 @@ export function LeagueRankHeatmap({
                         <TableRow key={team.teamKey}>
                             <TableHead
                                 scope='row'
-                                className={cn(teamColumn, team.teamKey === userTeamKey && 'bg-secondary font-semibold')}
+                                className={cn(
+                                    teamColumn,
+                                    'max-md:py-1',
+                                    team.teamKey === userTeamKey && 'bg-secondary font-semibold'
+                                )}
                             >
                                 <TeamName name={team.name} isYours={team.teamKey === userTeamKey} />
                                 <div className='min-h-4 text-xs leading-4 font-normal text-muted-foreground'>
@@ -558,31 +561,32 @@ export function LeagueMatchup({
 
     return (
         <section aria-labelledby='matchup-title' className='min-w-0'>
-            <h3 id='matchup-title' className='panel-title mb-2'>
-                Matchup
-            </h3>
-            <p className='mt-0 mb-2 min-h-5 text-sm text-muted-foreground'>
-                {loading ? <StatPlaceholder className='w-24' /> : period}
-            </p>
-            <div className='mb-2 flex min-h-7 items-baseline gap-x-2'>
+            <header className='mb-3 flex items-center justify-between gap-x-2 md:panel-surface md:panel-inset md:py-3'>
+                <div className='min-w-0'>
+                    <h3 id='matchup-title' className='panel-title'>
+                        Matchup
+                    </h3>
+                    <p className='mt-1 mb-0 min-h-5 text-sm text-muted-foreground'>
+                        {loading ? <StatPlaceholder className='w-24' /> : period}
+                    </p>
+                </div>
                 {hasScore && !unavailable && (
-                    <>
-                        <span className='text-sm font-medium'>Category score</span>
-                        <strong className='text-xl tabular-nums'>
+                    <div className='grid shrink-0 gap-1 text-right'>
+                        <strong className='text-3xl leading-none font-semibold tracking-tight tabular-nums'>
                             <span aria-hidden='true'>
                                 {score.ahead}–{score.behind}–{score.tied}
                             </span>
                             <span className='sr-only'>
-                                {score.ahead} wins, {score.behind} losses, {score.tied} ties
+                                Category score: {score.ahead} wins, {score.behind} losses, {score.tied} ties
                             </span>
                         </strong>
-                        <span className='text-sm text-muted-foreground' aria-hidden='true'>
+                        <span className='text-xs text-muted-foreground' aria-hidden='true'>
                             W–L–T
                         </span>
-                    </>
+                    </div>
                 )}
                 {loading && <StatPlaceholder className='self-center w-32' />}
-            </div>
+            </header>
             <LeagueStatus>{notice}</LeagueStatus>
             {beforeTable}
             <Table
@@ -595,10 +599,10 @@ export function LeagueMatchup({
                     <TableRow>
                         <TableHead scope='col'>Category</TableHead>
                         <TableHead scope='col' className={statCell}>
-                            <TeamName name={yourName} isYours className='justify-end' />
+                            <TeamName name={yourName} isYours />
                         </TableHead>
                         <TableHead scope='col' className={statCell}>
-                            <TeamName name={opponent?.name ?? 'Opponent'} className='justify-end' />
+                            <TeamName name={opponent?.name ?? 'Opponent'} />
                         </TableHead>
                     </TableRow>
                 </TableHeader>
@@ -607,7 +611,7 @@ export function LeagueMatchup({
                         const outcome = outcomes.get(category.id);
                         return (
                             <TableRow key={category.id}>
-                                <TableHead scope='row' className='whitespace-normal'>
+                                <TableHead scope='row' className={cn('text-sm', wrappingHeading)}>
                                     {category.label}
                                     {outcome === 'tied' && <span className='sr-only'> Tied</span>}
                                 </TableHead>
@@ -686,7 +690,7 @@ export function SwapAdvice({
     const coverageReasons = result?.coverageReasons ?? [];
 
     return (
-        <section aria-labelledby='advice-title' className='panel-surface panel-inset my-3 min-w-0 py-4'>
+        <section aria-labelledby='advice-title' className='my-3 min-w-0 md:panel-surface md:panel-inset md:py-4'>
             <h3 id='advice-title' className='panel-title mb-2'>
                 Add/drop advice
             </h3>

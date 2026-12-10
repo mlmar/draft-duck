@@ -3,7 +3,6 @@ import { EntryCtas } from '@/components/entry-ctas';
 import { WeightChart } from '@/components/onboard/weight-chart';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
 import { namedBuildDraft, quizDraftToProfile } from '@/lib/quiz';
 import { seoMeta } from '@/lib/seo';
@@ -18,7 +17,7 @@ import {
     type NamedBuildId
 } from '@draft-duck/core';
 import { Link, createFileRoute } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
 export const Route = createFileRoute('/')({
@@ -32,41 +31,45 @@ export const Route = createFileRoute('/')({
         })
 });
 
-function PresetCard({ id, disabled, onChoose }: { id: NamedBuildId; disabled: boolean; onChoose: () => void }) {
+function PresetRow({ id, disabled, onChoose }: { id: NamedBuildId; disabled: boolean; onChoose: () => void }) {
     const { label, need, punt } = NAMED_BUILDS[id];
     const focus = need.length ? need.map((cat) => CAT_LABELS[cat]).join(', ') : 'All categories equally';
     const punted = punt.length ? punt.map((cat) => CAT_LABELS[cat]).join(', ') : 'None';
 
     return (
-        <Card className='h-full min-w-0 gap-2 pt-0'>
-            <CardHeader className='bg-foreground py-2.5'>
-                <h3 className='panel-title text-background'>{label}</h3>
-            </CardHeader>
-            <CardContent className='grid flex-1 content-start gap-2'>
-                <dl className='m-0 divide-y divide-border border-b border-border text-sm'>
-                    <div className='grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-2 py-1.5'>
+        <li className='relative grid min-w-0 gap-x-8 gap-y-1 px-4 py-3 hover:bg-secondary/40 md:grid-cols-[minmax(0,1fr)_16rem] md:items-center md:pr-11'>
+            <div className='min-w-0 pr-8 md:pr-0'>
+                <h3 className='m-0 text-base font-semibold'>{label}</h3>
+                <dl id={`preset-${id}-summary`} className='m-0 mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm'>
+                    <div className='flex flex-wrap gap-x-1'>
                         <dt className='text-muted-foreground'>Focus on</dt>
-                        <dd className='m-0 font-semibold'>{focus}</dd>
+                        <dd className='m-0 font-medium'>{focus}</dd>
                     </div>
-                    <div className='grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-2 py-1.5'>
+                    <div className='flex flex-wrap gap-x-1'>
                         <dt className='text-muted-foreground'>Punt</dt>
-                        <dd className='m-0 font-semibold'>{punted}</dd>
+                        <dd className='m-0 font-medium'>{punted}</dd>
                     </div>
                 </dl>
-                <WeightChart
-                    enabledCats={CAT_KEYS}
-                    tuners={tunersForArchetype(id, CAT_KEYS)}
-                    stances={stancesForArchetype(id, CAT_KEYS)}
-                    variant='mini'
-                    compact
-                />
-            </CardContent>
-            <CardContent className='mt-auto'>
-                <Button className='w-[100%]' type='button' disabled={disabled} onClick={onChoose}>
-                    Use {label} <ArrowRight aria-hidden='true' data-icon='inline-end' />
-                </Button>
-            </CardContent>
-        </Card>
+            </div>
+            <WeightChart
+                enabledCats={CAT_KEYS}
+                tuners={tunersForArchetype(id, CAT_KEYS)}
+                stances={stancesForArchetype(id, CAT_KEYS)}
+                variant='mini'
+                compact
+            />
+            <Button
+                type='button'
+                variant='ghost'
+                className='absolute inset-0 z-10 h-full w-full items-start justify-end rounded-none px-4 pt-4.5 text-primary hover:bg-transparent hover:text-primary focus-visible:ring-inset motion-safe:active:translate-y-0 md:items-center md:pt-0'
+                aria-label={`Use ${label}`}
+                aria-describedby={`preset-${id}-summary`}
+                disabled={disabled}
+                onClick={onChoose}
+            >
+                <ChevronRight aria-hidden='true' />
+            </Button>
+        </li>
     );
 }
 
@@ -89,8 +92,8 @@ function HomePage() {
     }
 
     return (
-        <PageShell wide className='max-w-6xl py-2 md:py-4'>
-            <header className='flex flex-wrap items-center justify-between gap-x-4 border-b border-border'>
+        <PageShell wide className='max-w-4xl pt-0 pb-6 md:pt-0 md:pb-8'>
+            <header className='page-masthead'>
                 <span className='text-lg font-bold tracking-tight'>draft duck</span>
                 <nav aria-label='Page navigation'>
                     <Link to='/how-it-works' className='page-link'>
@@ -99,7 +102,7 @@ function HomePage() {
                 </nav>
             </header>
             <div className='mt-5 mb-4 md:mt-7 md:mb-5'>
-                <h1 className='mb-2 leading-tight text-balance'>Get your ducks in a row.</h1>
+                <h1 className='mb-1 leading-tight text-balance'>Get your ducks in a row.</h1>
                 <p className='m-0 max-w-[65ch] text-muted-foreground'>
                     Pick a build and see how your Yahoo roster fits.
                 </p>
@@ -137,11 +140,9 @@ function HomePage() {
                         Couldn’t save your build. Check that browser storage is enabled and try again.
                     </p>
                 )}
-                <ul className='m-0 grid list-none gap-3 p-0 md:grid-cols-2 lg:grid-cols-3'>
+                <ul className='panel-surface m-0 list-none divide-y divide-border overflow-hidden p-0'>
                     {NAMED_BUILD_IDS.map((id) => (
-                        <li key={id} className='min-w-0'>
-                            <PresetCard id={id} disabled={!hydrated} onChoose={() => chooseBuild(id)} />
-                        </li>
+                        <PresetRow key={id} id={id} disabled={!hydrated} onChoose={() => chooseBuild(id)} />
                     ))}
                 </ul>
             </section>

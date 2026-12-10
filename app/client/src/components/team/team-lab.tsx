@@ -1,9 +1,18 @@
 import { measureBuildImpact } from '@/components/team/build-impact';
 import { PlayerSearchDrawer } from '@/components/team/player-search-drawer';
-import { RosterBuildChart } from '@/components/team/roster-build-chart';
+import { RosterBuildChart, RosterBuildComparison } from '@/components/team/roster-build-chart';
 import { RosterBuildSettings } from '@/components/team/roster-build-settings';
 import { summarizeRosterFit } from '@/components/team/roster-insights';
 import { Button } from '@/components/ui/button';
+import {
+    Drawer,
+    DrawerClose,
+    DrawerContent,
+    DrawerDescription,
+    DrawerTitle,
+    DrawerTrigger
+} from '@/components/ui/drawer';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import {
     analyzeYahooRosterScenario,
     archetypeLabel,
@@ -17,7 +26,8 @@ import {
     type YahooTeamLabSnapshot
 } from '@draft-duck/core';
 import { cn } from '@/lib/utils';
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 type Replacement = { player: YahooLabSearchPlayer; sample: YahooLabPlayerSample };
 
@@ -69,36 +79,40 @@ function RosterFitSummary({
     else if (!gap) status = 'No weighted categories rank in the bottom third.';
 
     return (
-        <section
-            aria-labelledby='roster-insights-title'
-            className='panel-surface panel-inset grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 py-4 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center'
-        >
-            <div>
-                <h2 id='roster-insights-title' className='panel-title'>
-                    Roster insights
-                </h2>
-                <p className='m-0 text-sm text-muted-foreground'>
-                    {archetypeLabel(profile.archetypeId) ?? 'Custom build'}
-                </p>
+        <section aria-labelledby='roster-insights-title' className='min-w-0 md:panel-surface lg:grid lg:grid-cols-2'>
+            <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2 md:panel-inset md:py-3'>
+                <div className='min-w-0'>
+                    <h2 id='roster-insights-title' className='panel-title'>
+                        Roster insights
+                    </h2>
+                    <p className='m-0 text-sm text-muted-foreground'>
+                        {archetypeLabel(profile.archetypeId) ?? 'Custom build'}
+                    </p>
+                </div>
+                {children}
             </div>
-            <div className='col-start-2 row-start-1 lg:col-start-3'>{children}</div>
-            <div className='col-span-2 grid gap-2 empty:hidden lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:border-l lg:border-border lg:pl-4'>
+            <div className='grid content-center gap-2 empty:hidden md:panel-inset md:rounded-b-lg md:border-t md:border-border md:bg-muted/40 md:py-3 lg:rounded-tr-lg lg:rounded-bl-none lg:border-t-0 lg:border-l'>
                 {(gap || strongest) && (
-                    <dl className='m-0 flex flex-wrap gap-x-8 gap-y-2'>
+                    <dl className='m-0 grid grid-cols-2 gap-x-3 gap-y-2 lg:max-w-lg'>
                         {gap && (
                             <div>
                                 <dt className='text-xs font-medium text-muted-foreground'>Category to improve</dt>
-                                <dd className='m-0 text-sm tabular-nums'>
-                                    <strong>{gap.label}</strong> · Rank {gap.rank} of {gap.comparableTeams}
+                                <dd className='m-0 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums'>
+                                    <strong className='text-base'>{gap.label}</strong>
+                                    <span>
+                                        Rank {gap.rank} of {gap.comparableTeams}
+                                    </span>
                                 </dd>
                             </div>
                         )}
                         {strongest && (
                             <div>
                                 <dt className='text-xs font-medium text-muted-foreground'>Strongest category</dt>
-                                <dd className='m-0 text-sm tabular-nums'>
-                                    <strong>{strongest.label}</strong> · Rank {strongest.rank} of{' '}
-                                    {strongest.comparableTeams}
+                                <dd className='m-0 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums'>
+                                    <strong className='text-base'>{strongest.label}</strong>
+                                    <span>
+                                        Rank {strongest.rank} of {strongest.comparableTeams}
+                                    </span>
                                 </dd>
                             </div>
                         )}
@@ -132,10 +146,21 @@ export function TeamLab({
 }: TeamLabProps) {
     const [replacements, setReplacements] = useState(() => new Map<string, Replacement>());
     const [target, setTarget] = useState<{ playerKey: string; name: string } | null>(null);
+    const [buildFitOpen, setBuildFitOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
+    const buildFitTriggerRef = useRef<HTMLButtonElement | null>(null);
+    const buildFitCloseRef = useRef<HTMLButtonElement | null>(null);
+    const rosterHeadingRef = useRef<HTMLHeadingElement | null>(null);
     const headingId = useId();
+    const isDesktop = useMediaQuery('(min-width: 768px)');
+    const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+    const mobileScenario = open && !isDesktop;
     const yourTeam = league.teams.find(({ teamKey }) => teamKey === league.userTeamKey);
     const roster = snapshot?.roster ?? yourTeam?.players ?? [];
+
+    useEffect(() => {
+        if (!mobileScenario) setBuildFitOpen(false);
+    }, [mobileScenario]);
 
     // A player can replace only one slot. Leave this slot's current replacement selectable.
     const excluded = new Set(roster.map(({ playerKey }) => playerKey));
@@ -200,6 +225,7 @@ export function TeamLab({
     }
 
     const canTryScenario = snapshot?.roster.some(({ included }) => included) && !refreshing;
+    const comparison = { categories, profile, userTeamKey: league.userTeamKey, actual, scenario, impact, loading };
 
     return (
         <div className='grid min-w-0 gap-4'>
@@ -214,6 +240,11 @@ export function TeamLab({
                 <Button
                     type='button'
                     variant={open ? 'secondary' : 'default'}
+                    className={cn(
+                        'max-md:rounded-full',
+                        open &&
+                            'max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-muted-foreground max-md:hover:bg-muted max-md:active:bg-muted'
+                    )}
                     aria-pressed={open}
                     disabled={!open && !canTryScenario}
                     onClick={toggleScenario}
@@ -222,135 +253,209 @@ export function TeamLab({
                 </Button>
             </RosterFitSummary>
 
-            {open && (
-                <div className='panel-surface sticky top-0 z-20 flex items-center justify-between gap-3 px-3 py-2 lg:hidden'>
-                    <div role='status' className='min-w-0'>
-                        <span className='block text-sm font-medium'>Weighted build impact</span>
-                        <span className='block text-xs leading-4 text-muted-foreground'>{status}</span>
-                    </div>
-                    <a
-                        className='flex min-h-11 items-center text-sm font-medium whitespace-nowrap text-primary underline underline-offset-4'
-                        href={`#${headingId}`}
-                        onClick={(event) => {
-                            const heading = document.getElementById(headingId);
-                            if (!heading) return;
-
-                            event.preventDefault();
-                            heading.focus({ preventScroll: true });
-                            heading.scrollIntoView();
-                        }}
-                    >
-                        View build fit
-                    </a>
-                </div>
-            )}
-
-            <div className='grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start'>
-                <section className='panel-surface min-w-0' aria-labelledby='your-roster-title'>
-                    <header className='panel-inset flex flex-wrap items-center justify-between gap-2 border-b border-border py-2'>
-                        <h3 id='your-roster-title' className='panel-title'>
-                            Your roster
-                        </h3>
-                        {open ? (
-                            <Button
-                                type='button'
-                                variant='outline'
-                                disabled={!replacements.size}
-                                onClick={() => setReplacements(new Map())}
+            <div className='grid min-w-0 gap-3 md:gap-4'>
+                {open && (
+                    <div className='sticky top-[env(safe-area-inset-top,0px)] z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-background py-2 md:panel-surface md:top-0 md:flex md:justify-between md:gap-3 md:px-3 lg:hidden'>
+                        <div role='status' className='min-w-0'>
+                            <span className='block text-sm font-medium'>Weighted build impact</span>
+                            <span className='block text-xs leading-4 text-muted-foreground'>
+                                {impact ? (
+                                    <>
+                                        <span className='md:hidden'>
+                                            {replacements.size}{' '}
+                                            {replacements.size === 1 ? 'replacement' : 'replacements'} ·{' '}
+                                        </span>
+                                        {status}
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className='md:hidden'>
+                                            Choose Replace to see how your build fit changes.
+                                        </span>
+                                        <span className='hidden md:inline'>{status}</span>
+                                    </>
+                                )}
+                            </span>
+                        </div>
+                        <Drawer open={mobileScenario && buildFitOpen} onOpenChange={setBuildFitOpen} direction='bottom'>
+                            <DrawerTrigger asChild>
+                                <Button
+                                    ref={buildFitTriggerRef}
+                                    type='button'
+                                    variant='secondary'
+                                    className='justify-self-start rounded-full px-3 md:hidden'
+                                >
+                                    View build fit
+                                </Button>
+                            </DrawerTrigger>
+                            <DrawerContent
+                                className='data-[vaul-drawer-direction=bottom]:h-auto'
+                                disableAnimation={prefersReducedMotion}
+                                onOpenAutoFocus={(event) => {
+                                    event.preventDefault();
+                                    buildFitCloseRef.current?.focus({ preventScroll: true });
+                                }}
+                                onCloseAutoFocus={(event) => {
+                                    event.preventDefault();
+                                    // A resize can hide the trigger while the sheet is open.
+                                    const trigger = buildFitTriggerRef.current;
+                                    const focusTarget = trigger?.getClientRects().length
+                                        ? trigger
+                                        : rosterHeadingRef.current;
+                                    focusTarget?.focus({ preventScroll: true });
+                                }}
                             >
-                                Reset scenario
-                            </Button>
-                        ) : (
-                            <Button type='button' variant='ghost' onClick={onRefresh} disabled={loading || refreshing}>
-                                {refreshing ? 'Refreshing…' : 'Refresh'}
-                            </Button>
-                        )}
-                    </header>
-                    {roster.length > 0 ? (
-                        <ul className='panel-inset m-0 list-none divide-y divide-border'>
-                            {roster.map((entry) => {
-                                const replacement = replacements.get(entry.playerKey);
-                                const included = entry.position !== null && !isYahooReserveSlot(entry.position);
-                                const name = replacement?.player.name ?? entry.name;
-                                const eligiblePositions = entry.eligiblePositions.join(', ');
-                                const notes = [
-                                    entry.position ?? 'Unknown slot',
-                                    replacement
-                                        ? `Replaces ${entry.name}`
-                                        : eligiblePositions !== entry.position && eligiblePositions,
-                                    !included && open && 'Outside comparison',
-                                    replacement && replacement.sample.status !== 'ready' && 'Stats unavailable'
-                                ]
-                                    .filter(Boolean)
-                                    .join(' · ');
-
-                                return (
-                                    <li
-                                        key={entry.playerKey}
-                                        className={cn(
-                                            'grid min-h-12 items-center gap-2 py-1.5',
-                                            open && included && 'grid-cols-[minmax(0,1fr)_auto]'
-                                        )}
-                                    >
-                                        <div className='min-w-0'>
-                                            <span className='block font-medium wrap-anywhere'>{name}</span>
-                                            <span
-                                                className='block truncate text-xs text-muted-foreground'
-                                                title={notes}
-                                            >
-                                                {notes}
+                                <header className='panel-inset flex shrink-0 items-start justify-between gap-2 border-b border-border py-3'>
+                                    <div className='min-w-0'>
+                                        <DrawerTitle>Build fit</DrawerTitle>
+                                        <DrawerDescription className='m-0'>
+                                            Compare your actual roster with this scenario.
+                                        </DrawerDescription>
+                                    </div>
+                                    <DrawerClose asChild>
+                                        <Button
+                                            ref={buildFitCloseRef}
+                                            type='button'
+                                            variant='ghost'
+                                            size='icon'
+                                            className='rounded-full hover:bg-transparent active:bg-muted'
+                                            aria-label='Close'
+                                        >
+                                            <span className='grid size-8 place-items-center rounded-full bg-muted group-hover/button:bg-border group-active/button:bg-border'>
+                                                <X aria-hidden='true' className='size-[18px]' />
                                             </span>
-                                        </div>
-                                        {open && included && (
-                                            <div className='flex justify-end gap-1'>
-                                                {replacement && (
+                                        </Button>
+                                    </DrawerClose>
+                                </header>
+                                <div
+                                    data-vaul-no-drag
+                                    className='panel-inset min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]'
+                                >
+                                    <RosterBuildComparison {...comparison} />
+                                </div>
+                            </DrawerContent>
+                        </Drawer>
+                        <a
+                            className='hidden min-h-11 items-center text-sm font-medium whitespace-nowrap text-primary underline underline-offset-4 md:flex'
+                            href={`#${headingId}`}
+                            onClick={(event) => {
+                                const heading = document.getElementById(headingId);
+                                if (!heading) return;
+
+                                event.preventDefault();
+                                heading.focus({ preventScroll: true });
+                                heading.scrollIntoView();
+                            }}
+                        >
+                            View build fit
+                        </a>
+                    </div>
+                )}
+
+                <div className='grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start'>
+                    <section className='min-w-0 md:panel-surface' aria-labelledby='your-roster-title'>
+                        <header className='flex flex-wrap items-center justify-between gap-2 pb-2 md:panel-inset md:border-b md:border-border md:py-2'>
+                            <h3 ref={rosterHeadingRef} id='your-roster-title' tabIndex={-1} className='panel-title'>
+                                Your roster
+                            </h3>
+                            {open ? (
+                                <Button
+                                    type='button'
+                                    variant='outline'
+                                    className='max-md:border-transparent max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-muted-foreground max-md:active:bg-muted'
+                                    disabled={!replacements.size}
+                                    onClick={() => setReplacements(new Map())}
+                                >
+                                    Reset scenario
+                                </Button>
+                            ) : (
+                                <Button
+                                    type='button'
+                                    variant='ghost'
+                                    onClick={onRefresh}
+                                    disabled={loading || refreshing}
+                                >
+                                    {refreshing ? 'Refreshing…' : 'Refresh'}
+                                </Button>
+                            )}
+                        </header>
+                        {roster.length > 0 ? (
+                            <ul className='m-0 list-none divide-y divide-border max-md:panel-surface max-md:px-3 md:panel-inset'>
+                                {roster.map((entry) => {
+                                    const replacement = replacements.get(entry.playerKey);
+                                    const included = entry.position !== null && !isYahooReserveSlot(entry.position);
+                                    const name = replacement?.player.name ?? entry.name;
+                                    const eligiblePositions = entry.eligiblePositions.join(', ');
+                                    const notes = [
+                                        entry.position ?? 'Unknown slot',
+                                        replacement
+                                            ? `Replaces ${entry.name}`
+                                            : eligiblePositions !== entry.position && eligiblePositions,
+                                        !included && open && 'Outside comparison',
+                                        replacement && replacement.sample.status !== 'ready' && 'Stats unavailable'
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ');
+
+                                    return (
+                                        <li
+                                            key={entry.playerKey}
+                                            className={cn(
+                                                'grid min-h-12 items-center gap-2 py-1.5',
+                                                open && included && 'grid-cols-[minmax(0,1fr)_auto]'
+                                            )}
+                                        >
+                                            <div className='min-w-0'>
+                                                <span className='block font-medium wrap-anywhere'>{name}</span>
+                                                <span
+                                                    className='block truncate text-xs text-muted-foreground'
+                                                    title={notes}
+                                                >
+                                                    {notes}
+                                                </span>
+                                            </div>
+                                            {open && included && (
+                                                <div className='flex justify-end gap-1'>
+                                                    {replacement && (
+                                                        <Button
+                                                            type='button'
+                                                            variant='ghost'
+                                                            className='px-2 max-md:font-medium max-md:text-muted-foreground max-md:active:bg-muted'
+                                                            aria-label={`Undo replacement for ${entry.name}`}
+                                                            onClick={() => undo(entry.playerKey)}
+                                                        >
+                                                            Undo
+                                                        </Button>
+                                                    )}
                                                     <Button
                                                         type='button'
-                                                        variant='ghost'
-                                                        className='px-2'
-                                                        aria-label={`Undo replacement for ${entry.name}`}
-                                                        onClick={() => undo(entry.playerKey)}
+                                                        variant='outline'
+                                                        className='px-3 max-md:border-transparent max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-primary max-md:active:bg-muted'
+                                                        aria-label={`Replace ${name}`}
+                                                        onClick={(event) => {
+                                                            triggerRef.current = event.currentTarget;
+                                                            setTarget(entry);
+                                                        }}
                                                     >
-                                                        Undo
+                                                        Replace
                                                     </Button>
-                                                )}
-                                                <Button
-                                                    type='button'
-                                                    variant='outline'
-                                                    className='px-3'
-                                                    aria-label={`Replace ${name}`}
-                                                    onClick={(event) => {
-                                                        triggerRef.current = event.currentTarget;
-                                                        setTarget(entry);
-                                                    }}
-                                                >
-                                                    Replace
-                                                </Button>
-                                            </div>
-                                        )}
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    ) : (
-                        <p className='panel-inset m-0 py-4 text-muted-foreground'>
-                            {yourTeam ? 'No players on this roster.' : 'Yahoo didn’t return your roster.'}
-                        </p>
-                    )}
-                </section>
+                                                </div>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        ) : (
+                            <p className='m-0 py-4 text-muted-foreground md:panel-inset'>
+                                {yourTeam ? 'No players on this roster.' : 'Yahoo didn’t return your roster.'}
+                            </p>
+                        )}
+                    </section>
 
-                <div className='panel-surface min-w-0 overflow-hidden lg:sticky lg:top-4'>
-                    <RosterBuildSettings profile={profile} />
-                    <RosterBuildChart
-                        headingId={headingId}
-                        categories={categories}
-                        profile={profile}
-                        userTeamKey={league.userTeamKey}
-                        actual={actual}
-                        scenario={scenario}
-                        impact={impact}
-                        loading={loading}
-                    />
+                    <div className='min-w-0 max-md:border-t max-md:border-border md:panel-surface md:overflow-hidden lg:sticky lg:top-4'>
+                        <RosterBuildSettings profile={profile} />
+                        {!mobileScenario && <RosterBuildChart headingId={headingId} {...comparison} />}
+                    </div>
                 </div>
             </div>
 

@@ -1,6 +1,6 @@
 ---
 name: Draft Duck
-description: A light, precise Analysis Desk for fantasy basketball category decisions.
+description: A light, mobile-first fantasy basketball workspace inspired by box scores.
 colors:
     background: '#f4f6f9'
     foreground: '#172331'
@@ -117,11 +117,9 @@ components:
 
 ## Overview
 
-**Creative North Star: "Analysis Desk"**
+A mobile-first workspace where category priorities and player evidence are easy to scan. Compact context headers, distinct view controls, and ruled statistical rows follow the hierarchy of a box score. Cool off-white ground, white surfaces, graphite text, and cobalt actions give dense information a clear hierarchy. Duck personality comes through familiar copy and the lowercase text wordmark.
 
-A light, precise workspace where category priorities and player evidence are easy to read. Cool off-white ground, white surfaces, graphite text, and cobalt actions give dense information a calm hierarchy. Duck personality comes through occasional familiar copy and the lowercase text wordmark, while statistical labels remain literal.
-
-The interface uses Public Sans throughout, restrained corners, borders, and tonal changes. Controls stay readable and touchable as the composition becomes compact on phones. The implemented system is light-only; it uses Lucide icons and no generated logos or illustrations.
+The interface uses Public Sans throughout, restrained corners, borders, and tonal changes. Design the phone layout first, then use the extra desktop width for inline controls, wider tables, and side-by-side content. The light interface uses Lucide icons and the Draft Duck text wordmark.
 
 **Key Characteristics:**
 
@@ -173,7 +171,9 @@ Use a four-pixel spacing rhythm with common gaps and insets drawn from the front
 
 The medium breakpoint (768px) changes board control placement, pinned identity columns, and drawer direction. The large breakpoint (1024px) changes quiz composition. Described choice rows begin wrapping horizontally at the small breakpoint (640px). Do not equate every desktop adaptation with one shared cutoff.
 
-The board's build header and search share a sticky block at the safe-area top. The full statistics table is always shown on phones and desktop. Phones use a **Board view** bottom sheet for presentation controls, while desktop shows the toolbar inline. There is no alternate compact player view or Stats table toggle. The table pans horizontally in its own container while the page scrolls vertically: rank pins at the left, and name joins it from medium width. Column headings pin below the measured sticky board header using an aria-hidden visual overlay that follows horizontal table scroll; the real semantic header stays in the table and page scrolling remains vertical. Team cells and their column track disappear on phones, without an empty gap.
+The board's build header and search share a sticky block at the safe-area top. Phones place the labelled **Board view** button beside search and open the presentation controls in a bottom sheet. Desktop shows the toolbar inline. The statistics table scrolls horizontally in its own container. Rank and player name pin together at every width, with 52px and 120px tracks on phones. The visual column headings pin below the measured board header and share the table's horizontal scroll offset. The real table retains its semantic header. The NBA team column is visible from the medium breakpoint.
+
+The Team header places league context and account actions above **Roster / This week / Season**. The three view buttons share the width on phones and stay grouped on desktop. The selected view uses cobalt text, semibold weight, and an underline. Roster opens with the saved build, category findings, and scenario entry. This week leads with the matchup score, and Season leads with the manager's category ranks. The league tables pin team identity and show the manager first.
 
 Quiz category weights stay expanded at every step. **Closest build** remains in the league-stage priorities panel, rather than a separate quiz step. The walkthrough chart has no extra visible heading; its accessible summary remains. Walkthrough charts precede answers at every size: compact vertical bars and stacked answers on phones, taller vertical bars and side-by-side answers at large width. Editable priorities use horizontal rows below large width and vertical bars above it. The quiz action footer is fixed with reserved content space and safe-area padding.
 
@@ -203,7 +203,7 @@ Choice controls reuse button treatments. The quiz stance bar reads **Punt → Ne
 
 ### Cards / Containers
 
-Shared cards and task panels use white fill, 8px corners, and a hairline border. Standard horizontal insets grow from 16px to 20px at the small breakpoint. Small cards keep 12px insets. Home preset names and the connected Team league name sit on graphite bands. Team results use muted table headers and ruled rows.
+Shared cards and task panels use white fill, 8px corners, and a hairline border. Standard horizontal insets grow from 16px to 20px at the small breakpoint. Small cards keep 12px insets. Home presets form a single divided list, with the build name, focus categories, punts, and weight preview in each touchable row. The weight preview sits beside the text at medium widths. Team results use muted table headers, ruled rows, and tabular values.
 
 ### Inputs / Fields
 
@@ -221,9 +221,9 @@ Home, Team, and How it works use compact in-page links with a 44px target. The s
 
 The full player table serves every screen size, using tabular numerals, restrained row fills, score heat, and horizontally pinned identity columns. Player-name buttons carry a Lucide cue for the explanation drawer. Player explanations pair signed strengths and exact values with explicit **No attempts** / **Unavailable** states and weighted contribution text.
 
-Settings, numerical weights, and player explanations use white Vaul drawers: a bottom sheet on phones and a right-side panel from medium width (28rem, capped at 90vw). **Board view** is a content-height bottom sheet. Preserve labelled dialogs and dismissal focus behavior. On phones, Settings and Board view controls fill the available width; settings choice groups share that width across their columns. Settings and the weights drawer keep edits local until Apply; Cancel discards them.
+Settings, numerical weights, and player explanations use white Vaul drawers, with rounded bottom sheets on phones and a right-side panel from medium width (28rem, capped at 90vw). **Board view** is a content-height bottom sheet. Preserve labelled dialogs and dismissal focus behavior. Settings choice groups share the available sheet width across their columns. Settings and the weights drawer keep edits local until Apply. Cancel discards them.
 
-Weight/progress changes use an ease-out transition (300ms), disabled for reduced motion. Table state colors use short transitions (150ms); loading pulse is motion-safe. Player-detail drawer motion explicitly honors reduced motion. Do not infer a universal animation treatment from these local patterns.
+Weight and progress changes use a 300ms ease-out transition. Table state colors use short 150ms transitions, and the loading pulse is motion-safe. The shared sheet and overlay disable transitions for reduced motion.
 
 ## Do's and Don'ts
 

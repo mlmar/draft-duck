@@ -260,7 +260,10 @@ export function PlayerSearchDrawer({
                         className='min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]'
                     >
                         {searching ? (
-                            <ul aria-hidden='true' className='m-0 grid list-none gap-2 p-0'>
+                            <ul
+                                aria-hidden='true'
+                                className='m-0 grid list-none p-0 max-md:divide-y max-md:divide-border md:gap-2'
+                            >
                                 {[1, 2, 3].map((row) => (
                                     <li
                                         key={row}
@@ -272,7 +275,7 @@ export function PlayerSearchDrawer({
                                 ))}
                             </ul>
                         ) : (
-                            <ul className='m-0 grid list-none gap-2 p-0'>
+                            <ul className='m-0 grid list-none p-0 max-md:divide-y max-md:divide-border md:gap-2'>
                                 {players.map((player) => {
                                     const inRoster = excluded.has(player.playerKey);
                                     const details = [
@@ -286,7 +289,7 @@ export function PlayerSearchDrawer({
                                             <Button
                                                 type='button'
                                                 variant='outline'
-                                                className='grid min-h-16 w-full justify-start justify-items-start gap-0 py-2 text-left whitespace-normal disabled:text-muted-foreground disabled:opacity-100'
+                                                className='grid min-h-16 w-full justify-start justify-items-start gap-0 py-2 text-left whitespace-normal disabled:text-muted-foreground disabled:opacity-100 max-md:rounded-none max-md:border-transparent max-md:focus-visible:ring-inset'
                                                 disabled={inRoster || readingStats}
                                                 onClick={() => selectPlayer(player)}
                                             >

@@ -41,7 +41,7 @@ function OnboardPage() {
     }, []);
 
     return (
-        <PageShell inset='quiz' wide>
+        <PageShell inset='quiz' wide className='py-3 md:py-6'>
             <OnboardQuiz />
         </PageShell>
     );

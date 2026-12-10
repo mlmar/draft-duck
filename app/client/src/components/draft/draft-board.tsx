@@ -27,7 +27,7 @@ import {
 } from '@draft-duck/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Layers, Pencil, Settings } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const SEARCH_DEBOUNCE_MS = 200;
 const CAT_HIGHLIGHT_MODE = DEFAULT_CAT_HIGHLIGHT_MODE;
@@ -41,7 +41,7 @@ type DraftBoardProps = {
 
 export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBoardProps) {
     const boardHeader = useRef<HTMLDivElement>(null);
-    const [headerHeight, setHeaderHeight] = useState(192);
+    const [tableHeaderTop, setTableHeaderTop] = useState(192);
     const isDesktop = useMediaQuery('(min-width: 768px)');
     const savedProfile = useDraftProfileStore((state) => state.profile);
     const profile = savedProfile ?? DEFAULT_BOARD_PROFILE;
@@ -52,7 +52,10 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
     useEffect(() => {
         const node = boardHeader.current;
         if (!node) return;
-        const observer = new ResizeObserver(() => setHeaderHeight(node.getBoundingClientRect().height));
+        const observer = new ResizeObserver(() => {
+            const stickyInset = Number.parseFloat(getComputedStyle(node).top) || 0;
+            setTableHeaderTop(node.getBoundingClientRect().height + stickyInset);
+        });
         observer.observe(node);
         return () => observer.disconnect();
     }, [profile, hydrated, draft]);
@@ -273,13 +276,10 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
     );
 
     return (
-        <div
-            className='min-w-0 grid gap-3 md:gap-5'
-            style={{ '--board-header-height': `${headerHeight}px` } as CSSProperties}
-        >
+        <div className='grid min-w-0 gap-3 md:gap-5'>
             <div
                 ref={boardHeader}
-                className='sticky top-[env(safe-area-inset-top,0px)] z-40 -mx-4 grid gap-3 border-b border-border bg-background px-4 py-3 md:mx-0 md:px-0'
+                className='sticky top-[env(safe-area-inset-top,0px)] z-40 -mx-4 grid gap-2 border-b border-border bg-background px-4 py-3 md:mx-0 md:gap-3 md:px-0'
             >
                 <header className='flex items-start justify-between gap-3'>
                     <div className='min-w-0 grid gap-1'>
@@ -345,8 +345,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
             <p className='mb-0 text-sm text-muted-foreground'>
                 {showSimple || !plusMinus
                     ? `${modeLabels[displayStatsMode]} raw stats. Changing this display does not change rankings.`
-                    : 'Category scores show standardized strength. Punted categories are excluded; weights affect ranking.'}{' '}
-                Select a player to explore their fit.
+                    : 'Category scores show standardized strength. Punted categories are excluded; weights affect ranking.'}
             </p>
             {rankError ? (
                 <div
@@ -394,7 +393,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
                     </div>
                 ) : hasRows ? (
                     <PlayerTable
-                        stickyTop={headerHeight}
+                        stickyTop={tableHeaderTop}
                         groups={capped.groups}
                         enabledCats={profile.enabledCats}
                         emptyLabel='No players on this board.'

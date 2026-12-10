@@ -19,6 +19,7 @@ import {
 } from '@/lib/api';
 import type { DraftProfile, YahooLabPlayerSample, YahooLeagueOption } from '@draft-duck/core';
 import { useQuery } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 export const YAHOO_QUERIES = ['yahoo'] as const;
@@ -189,7 +190,6 @@ export function LeagueWorkspace({
     const name = details?.name ?? selectedLeague.name;
     const seasonName = details?.season ?? selectedLeague.season;
     const teamName = details?.teams.find(({ teamKey }) => teamKey === details.userTeamKey)?.name;
-    const metadata = [teamName, seasonName].filter(Boolean).join(' · ');
     const loadingRosterStats = hasSeason && !snapshot.data && (snapshot.isPending || snapshot.isFetching);
     const loadingResults = !results.data && (results.isPending || results.isFetching);
     const refreshing = showingRosters ? league.isFetching || snapshot.isFetching : results.isFetching;
@@ -243,21 +243,38 @@ export function LeagueWorkspace({
 
     return (
         <section aria-labelledby='league-name' className='grid min-w-0 grid-cols-1 gap-4'>
-            <header className='panel-surface min-w-0'>
-                <div className='panel-inset grid gap-1 rounded-t-lg bg-foreground py-4'>
-                    <h1 id='league-name' tabIndex={-1} className='m-0 leading-tight wrap-anywhere text-background'>
-                        {name}
-                    </h1>
-                    {metadata && <p className='m-0 text-sm wrap-anywhere text-background/80'>{metadata}</p>}
+            <header className='min-w-0 md:panel-surface'>
+                <div className='flex items-start justify-between gap-2 pt-2 pb-1 md:panel-inset md:gap-4 md:py-4'>
+                    <div className='min-w-0'>
+                        <h1
+                            id='league-name'
+                            tabIndex={-1}
+                            className='m-0 text-2xl leading-tight wrap-anywhere md:text-3xl'
+                        >
+                            {name}
+                        </h1>
+                        {(teamName || seasonName) && (
+                            <p className='mt-1 mb-0 flex gap-1 text-sm text-muted-foreground md:block md:wrap-anywhere'>
+                                {teamName && <span className='max-md:truncate'>{teamName}</span>}
+                                {seasonName && (
+                                    <span className='shrink-0'>
+                                        {teamName && ' · '}
+                                        {seasonName}
+                                    </span>
+                                )}
+                            </p>
+                        )}
+                    </div>
+                    <div className='flex shrink-0 items-center gap-1 md:gap-2'>{headerControls}</div>
                 </div>
-                <div className='panel-inset flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2'>
-                    <nav aria-label='League views' className='flex flex-wrap gap-1 w-[100%]'>
+                <div className='flex items-center justify-between gap-1 border-b border-border md:panel-inset md:border-t md:border-b-0'>
+                    <nav aria-label='League views' className='grid min-w-0 flex-1 grid-cols-3 md:max-w-md'>
                         {VIEWS.map(({ key, label }) => (
                             <Button
-                                className='flex-1'
                                 key={key}
                                 type='button'
-                                variant={selection === key ? 'secondary' : 'ghost'}
+                                variant='ghost'
+                                className='relative min-w-0 rounded-none px-1 text-sm font-medium text-muted-foreground transition-none focus-visible:z-10 aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-current aria-pressed:hover:text-primary'
                                 aria-pressed={selection === key}
                                 onClick={() => {
                                     if (key !== 'roster') setLabOpen(false);
@@ -268,17 +285,24 @@ export function LeagueWorkspace({
                             </Button>
                         ))}
                     </nav>
-                    <div className='flex flex-wrap items-center gap-2'>
-                        {details && !showingRosters && (
-                            <Button type='button' variant='ghost' onClick={refresh} disabled={refreshing}>
+                    {details && !showingRosters && (
+                        <Button
+                            type='button'
+                            variant='ghost'
+                            className='w-11 px-0 md:w-auto md:px-3'
+                            aria-label={refreshing ? 'Refreshing results' : 'Refresh results'}
+                            onClick={refresh}
+                            disabled={refreshing}
+                        >
+                            <RefreshCw aria-hidden='true' />
+                            <span className='hidden md:inline'>
                                 {results.data && refreshing ? 'Refreshing…' : 'Refresh'}
-                            </Button>
-                        )}
-                        {headerControls}
-                    </div>
+                            </span>
+                        </Button>
+                    )}
                 </div>
                 {notice && (
-                    <p className='panel-inset m-0 pb-3 text-sm' role='status'>
+                    <p className='m-0 py-3 text-sm md:panel-inset md:border-t md:border-border' role='status'>
                         {notice}
                     </p>
                 )}
