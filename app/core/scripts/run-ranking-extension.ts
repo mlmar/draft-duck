@@ -148,12 +148,16 @@ lines.push(
 function testRecord(test: TestResult, baseline: TestResult, profile: string, transition: string): string[] {
     const delta = test.primary - baseline.primary;
     const comparator = test.id === 'per-game' ? 'reference baseline' : 'per-game';
-    const conclusion =
-        test.id === 'per-game'
-            ? 'Reference value established.'
-            : delta > 0
-              ? 'Higher than per-game on this transition.'
-              : 'No improvement over per-game on this transition.';
+    let conclusion = 'No improvement over per-game on this transition.';
+    if (test.id === 'per-game') conclusion = 'Reference value established.';
+    else if (delta > 0) conclusion = 'Higher than per-game on this transition.';
+
+    let decision = 'Context only; cannot select a new rule.';
+    if (profile === '8-cat') decision = 'Secondary sensitivity; excluded from the decision.';
+    else if (test.id === 'game-70-total-30') {
+        decision = 'Also compared with the strongest single-view baseline in the decision above.';
+    }
+
     return [
         `### ${profile} · ${transition} · ${test.id}`,
         '',
@@ -161,7 +165,7 @@ function testRecord(test: TestResult, baseline: TestResult, profile: string, tra
         `- **Procedure and evidence:** Neutral ${profile}, source minimum 20 games, availability floor off. Weights ${test.candidate.perGame}/${test.candidate.totals}/${test.candidate.per36} (per-game/totals/per-36); minute adjustment ${test.candidate.minutesAdjusted ? 'on' : 'off'}. Hashes and top-12 player IDs are in the [machine record](2026-09-29-extension-results.json).`,
         `- **Result:** Discounted top-156 value ${n(test.primary)}; versus ${comparator} ${delta >= 0 ? '+' : ''}${n(delta)}. Picks 12/50/156: ${n(test.at12)} / ${n(test.at50)} / ${n(test.at156)}.`,
         `- **Exceptions:** ${test.missing} source players have no future row and receive zero; 1–19-game future players remain scored. No candidate-specific exclusions.`,
-        `- **Conclusion:** ${conclusion} ${profile === '8-cat' ? 'Secondary sensitivity; excluded from the decision.' : test.id === 'game-70-total-30' ? 'Also compared with the strongest single-view baseline in the decision above.' : 'Context only; cannot select a new rule.'}`,
+        `- **Conclusion:** ${conclusion} ${decision}`,
         ''
     ];
 }

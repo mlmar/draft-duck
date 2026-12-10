@@ -10,18 +10,36 @@ type SettingsDrawerProps = {
     onOpenChange: (open: boolean) => void;
     value: QuizDraft;
     updating: boolean;
-    onApply: (value: QuizDraft) => void;
+    onApply: (value: QuizDraft) => void | string;
 };
 
 // Edits are local until Apply; Cancel preserves the active board and ranking basis.
 export function SettingsDrawer({ open, onOpenChange, value, updating, onApply }: SettingsDrawerProps) {
     const isDesktop = useMediaQuery('(min-width: 768px)');
     const [workingValue, setWorkingValue] = useState(value);
+    const [error, setError] = useState('');
+
     useEffect(() => {
         if (open) setWorkingValue(value);
     }, [open, value]);
+
+    function changeOpen(next: boolean) {
+        if (!next) setError('');
+        onOpenChange(next);
+    }
+
+    function apply() {
+        const saveError = onApply(workingValue);
+        if (saveError) {
+            setError(saveError);
+            return;
+        }
+
+        changeOpen(false);
+    }
+
     return (
-        <Drawer open={open} onOpenChange={onOpenChange} direction={isDesktop ? 'right' : 'bottom'}>
+        <Drawer open={open} onOpenChange={changeOpen} direction={isDesktop ? 'right' : 'bottom'}>
             <DrawerContent
                 id='draft-settings'
                 aria-labelledby='draft-settings-title'
@@ -39,24 +57,30 @@ export function SettingsDrawer({ open, onOpenChange, value, updating, onApply }:
                     ) : null}
                 </div>
                 <div className='min-h-0 flex-1 overflow-y-auto px-5 py-6'>
-                    <ProfileSettings value={workingValue} onChange={setWorkingValue} />
-                </div>
-                <div className='flex shrink-0 gap-3 border-t border-border px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
-                    <DrawerClose asChild>
-                        <Button type='button' variant='outline' className='flex-1'>
-                            Cancel
-                        </Button>
-                    </DrawerClose>
-                    <Button
-                        type='button'
-                        className='flex-1'
-                        onClick={() => {
-                            onApply(workingValue);
-                            onOpenChange(false);
+                    <ProfileSettings
+                        value={workingValue}
+                        onChange={(next) => {
+                            setWorkingValue(next);
+                            setError('');
                         }}
-                    >
-                        Apply
-                    </Button>
+                    />
+                </div>
+                <div className='shrink-0 border-t border-border px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
+                    {error && (
+                        <p role='alert' className='mt-0 mb-3 text-sm text-destructive'>
+                            {error}
+                        </p>
+                    )}
+                    <div className='flex gap-3'>
+                        <DrawerClose asChild>
+                            <Button type='button' variant='outline' className='flex-1'>
+                                Cancel
+                            </Button>
+                        </DrawerClose>
+                        <Button type='button' className='flex-1' onClick={apply}>
+                            Apply
+                        </Button>
+                    </div>
                 </div>
             </DrawerContent>
         </Drawer>

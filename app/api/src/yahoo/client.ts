@@ -20,17 +20,12 @@ import {
     type YahooTeamLabSnapshot,
     type YahooTeamStats
 } from '@draft-duck/core';
-import { setTimeout as delay } from 'node:timers/promises';
+import { collectPlayerSamples } from './player-samples.ts';
+import { createYahooRead, invalidYahooResponse, YahooLeagueError } from './transport.ts';
 
-const API_ROOT = 'https://fantasysports.yahooapis.com/fantasy/v2/';
 const NBA_GAMES = 'users;use_login=1/games;game_codes=nba';
 const PAGE_SIZE = 25;
 const MAX_PLAYER_PAGES = 36;
-const PLAYER_STAT_BATCH_SIZE = 10;
-const PLAYER_STAT_CONCURRENCY = 2;
-const REQUEST_TIMEOUT_MS = 25_000;
-const READ_TIMEOUT_MS = 8_000;
-const RETRY_DELAYS_MS = [250, 500];
 const LEAGUE_KEY = /^\d+\.l\.\d+$/;
 const TEAM_KEY = /^\d+\.l\.\d+\.t\.\d+$/;
 const PLAYER_KEY = /^\d+\.p\.\d+$/;
@@ -82,32 +77,6 @@ type PlayerProduction = { player: YahooDropCandidate; sample: 'ready' | 'no-game
 
 export const yahooLeagueKeyPattern = LEAGUE_KEY;
 export const yahooPlayerKeyPattern = PLAYER_KEY;
-
-export class YahooLeagueError extends Error {
-    constructor(
-        readonly statusCode: 400 | 401 | 403 | 422 | 502 | 503,
-        readonly code: string,
-        message: string
-    ) {
-        super(message);
-    }
-}
-
-function invalidYahooResponse() {
-    return new YahooLeagueError(502, 'YAHOO_UPSTREAM', 'Yahoo returned an unexpected league response.');
-}
-
-function unavailableYahoo() {
-    return new YahooLeagueError(503, 'YAHOO_UNAVAILABLE', 'Yahoo is temporarily unavailable. Try again shortly.');
-}
-
-function retryAfterMs(header: string | null) {
-    if (header === null) return 0;
-    if (/^\d+$/.test(header)) return Number(header) * 1_000;
-
-    const date = Date.parse(header);
-    return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 0;
-}
 
 function object(value: unknown): Fields | null {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -527,86 +496,18 @@ function canFillSlot(slot: string, positions: string[]) {
 
 /** Normalize Yahoo league reads within the lifetime of one incoming API request. */
 export class YahooLeagueClient {
-    // All constituent reads share a deadline, so paging cannot hold a route open indefinitely.
-    private readonly deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-    private readonly expiresAt = performance.now() + REQUEST_TIMEOUT_MS;
-    private throttledUntil = 0;
+    private readonly readYahoo: ReturnType<typeof createYahooRead>;
 
-    constructor(
-        private readonly accessToken: string,
-        private readonly fetcher: typeof fetch = fetch
-    ) {}
-
-    private async waitToRead(backoff: number | null) {
-        if (backoff === null) throw unavailableYahoo();
-
-        const retryAt = performance.now() + backoff;
-        // A concurrent read can extend Yahoo's cooldown while this read is waiting.
-        while (true) {
-            const now = performance.now();
-            const readAt = Math.max(retryAt, this.throttledUntil);
-            if (this.deadline.aborted || Math.max(now, readAt) >= this.expiresAt) throw unavailableYahoo();
-            if (readAt <= now) return;
-
-            try {
-                await delay(readAt - now, undefined, { signal: this.deadline });
-            } catch {
-                throw unavailableYahoo();
-            }
-        }
+    constructor(accessToken: string, fetcher: typeof fetch = fetch) {
+        this.readYahoo = createYahooRead(accessToken, fetcher);
     }
 
-    /** Retry transient reads within the shared deadline and surface revoked access immediately. */
     private async read(resource: string) {
-        const url = new URL(resource, API_ROOT);
-        url.searchParams.set('format', 'json');
+        const body = await this.readYahoo(resource);
+        const content = object(object(body)?.fantasy_content);
+        if (!content) throw invalidYahooResponse();
 
-        await this.waitToRead(0);
-        for (const backoff of [...RETRY_DELAYS_MS, null]) {
-            const signal = AbortSignal.any([this.deadline, AbortSignal.timeout(READ_TIMEOUT_MS)]);
-            let response: Response;
-            try {
-                response = await this.fetcher(url, {
-                    headers: { Authorization: `Bearer ${this.accessToken}`, Accept: 'application/json' },
-                    redirect: 'error',
-                    signal
-                });
-            } catch (error) {
-                if (!signal.aborted && !(error instanceof TypeError)) throw invalidYahooResponse();
-                await this.waitToRead(backoff);
-                continue;
-            }
-
-            if (response.status === 401) {
-                throw new YahooLeagueError(401, 'YAHOO_RECONNECT', 'Reconnect your Yahoo account to continue.');
-            }
-
-            if (response.status === 429 || response.status >= 500) {
-                const wait = retryAfterMs(response.headers.get('Retry-After'));
-                this.throttledUntil = Math.max(this.throttledUntil, performance.now() + wait);
-                await response.body?.cancel().catch(() => undefined);
-                await this.waitToRead(backoff);
-                continue;
-            }
-
-            if (!response.ok) throw invalidYahooResponse();
-
-            let body: unknown;
-            try {
-                body = await response.json();
-            } catch {
-                if (!signal.aborted) throw invalidYahooResponse();
-                await this.waitToRead(backoff);
-                continue;
-            }
-
-            const content = object(object(body)?.fantasy_content);
-            if (!content) throw invalidYahooResponse();
-
-            return content;
-        }
-
-        throw unavailableYahoo();
+        return content;
     }
 
     private async nbaChildren(resource: 'teams' | 'leagues') {
@@ -847,64 +748,6 @@ export class YahooLeagueClient {
         return samples;
     }
 
-    private async seasonPlayerStats(league: MemberLeague, playerKeys: string[], metadata: StatDefinition[]) {
-        const batches: string[][] = [];
-        for (let start = 0; start < playerKeys.length; start += PLAYER_STAT_BATCH_SIZE) {
-            batches.push(playerKeys.slice(start, start + PLAYER_STAT_BATCH_SIZE));
-        }
-
-        // Bulk scoring can still use other batches after an upstream failure.
-        const readBatch = async (batch: string[], source: YahooSeasonStatSource) => {
-            try {
-                return await this.readPlayerStatsBatch(league, batch, metadata, source);
-            } catch (error) {
-                if (error instanceof YahooLeagueError && error.statusCode === 503) return null;
-                if (error instanceof YahooLeagueError && error.statusCode === 502)
-                    return new Map<string, YahooLabPlayerSample>();
-                throw error;
-            }
-        };
-
-        const [first, ...remaining] = batches;
-        let source: YahooSeasonStatSource = 'average_season';
-        if (!first) return { source, samples: new Map<string, YahooLabPlayerSample>() };
-
-        // Select one source for the whole comparison so every roster is measured on the same basis.
-        let samples = await readBatch(first, source);
-        if (samples) {
-            const shootingKeys = league.categories
-                .map(({ key }) => key)
-                .filter((key) => key === 'fgPct' || key === 'ftPct');
-            const shootingCoverage = (rows: Map<string, YahooLabPlayerSample>) => {
-                const values = [...rows.values()];
-                return shootingKeys.filter((key) =>
-                    values.some((sample) => sample.status === 'ready' && sample.production.shooting[key] !== undefined)
-                ).length;
-            };
-
-            const measured = shootingCoverage(samples);
-            if (samples.size === 0 || measured < shootingKeys.length) {
-                const totals = await readBatch(first, 'season');
-                const preservesSamples = totals && [...samples.keys()].every((key) => totals.has(key));
-                if (totals?.size && preservesSamples && (samples.size === 0 || shootingCoverage(totals) > measured)) {
-                    source = 'season';
-                    samples = totals;
-                }
-            }
-        }
-
-        const combined = new Map(samples);
-        for (let start = 0; start < remaining.length; start += PLAYER_STAT_CONCURRENCY) {
-            const group = remaining.slice(start, start + PLAYER_STAT_CONCURRENCY);
-            const results = await Promise.all(group.map((batch) => readBatch(batch, source)));
-            for (const result of results) {
-                for (const [key, sample] of result ?? []) combined.set(key, sample);
-            }
-        }
-
-        return { source, samples: combined };
-    }
-
     /** Join eligible roster slots to one sample per player, shared across teams if needed. */
     private async currentRosterBuild(league: MemberLeague) {
         const [{ teams }, metadata] = await Promise.all([this.rosters(league), this.playerStatDefinitions(league)]);
@@ -915,7 +758,9 @@ export class YahooLeagueClient {
             }
         }
 
-        const { samples, source } = await this.seasonPlayerStats(league, [...active], metadata);
+        const { samples, source } = await collectPlayerSamples([...active], league.categories, (batch, source) =>
+            this.readPlayerStatsBatch(league, batch, metadata, source)
+        );
         const rosters = teams.map(({ teamKey, name, players: roster }) => {
             let partial = false;
             const players = roster.flatMap(({ playerKey, position }) => {

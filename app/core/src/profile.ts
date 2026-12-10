@@ -17,19 +17,20 @@ export const draftProfileSchema = z
             .min(LEAGUE_SIZE_MIN)
             .max(LEAGUE_SIZE_MAX)
             .refine((n) => n % 2 === 0, { message: 'leagueSize must be even' }),
-        draftRounds: z.number().int().positive(),
+        // The persisted schema accepts positive integers even beyond Zod 4's safe-integer range.
+        draftRounds: z.number().positive().refine(Number.isInteger, { message: 'draftRounds must be an integer' }),
         draftType: z.enum(['snake', 'linear']),
         dataMode: z.enum(DATA_MODES).default('perGame'),
         enabledCats: z.array(catKeySchema).min(1),
-        stances: z.record(catKeySchema, catStanceSchema).default({}),
-        intensity: z.record(catKeySchema, z.number().min(0).max(3)).optional(),
+        stances: z.partialRecord(catKeySchema, catStanceSchema).default({}),
+        intensity: z.partialRecord(catKeySchema, z.number().min(0).max(3)).optional(),
         draftSlot: z.number().int().min(1).optional(),
         archetypeId: z.enum(ARCHETYPE_IDS).optional()
     })
     .superRefine((profile, ctx) => {
         if (profile.draftSlot !== undefined && profile.draftSlot > profile.leagueSize) {
             ctx.addIssue({
-                code: z.ZodIssueCode.custom,
+                code: 'custom',
                 message: 'draftSlot cannot exceed leagueSize',
                 path: ['draftSlot']
             });

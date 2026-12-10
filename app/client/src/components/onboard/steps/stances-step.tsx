@@ -21,7 +21,7 @@ export function StanceBar({ value, onChange }: QuizStepProps) {
                         <p className='mb-0 text-sm font-medium'>
                             {CAT_LABELS[cat]}
                             {isCustom ? (
-                                <span className='block text-xs font-normal text-muted-foreground'> Custom</span>
+                                <span className='block text-sm font-normal text-muted-foreground'> Custom</span>
                             ) : null}
                         </p>
                         <div

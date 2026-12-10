@@ -7,11 +7,10 @@ Draft Duck helps fantasy basketball managers choose a build, prepare for a draft
 With Docker Compose, run these commands from the repo root. Stop any dev servers already using ports `3000` or `3300` first.
 
 ```sh
-docker compose build
-docker compose up
+docker compose up --build
 ```
 
-Open the client at `http://localhost:3000`. The API runs at `http://localhost:3300`. Both services log to this terminal and stop with `Ctrl+C`. Client and API source edits reload automatically. Run `docker compose build` again after changing dependencies or build-time configuration. Restart the API after changing CSV data.
+Open the client at `http://localhost:3000`. The API runs at `http://localhost:3300`. Both services log to this terminal and stop with `Ctrl+C`. Client and API source edits reload automatically. Run `docker compose up --build` again after changing workspace manifests, the lockfile, or build-time configuration so Compose recreates the services with the updated images. Restart the API after changing CSV data.
 
 The default stack runs without `.env`. For live Yahoo sign-in, follow the [optional local HTTPS setup](docs/deploy.md#local-yahoo-https-with-docker).
 

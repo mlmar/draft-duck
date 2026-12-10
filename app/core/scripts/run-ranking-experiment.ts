@@ -107,19 +107,21 @@ function testRecord(
     cats: '9-cat' | '8-cat' = '9-cat'
 ): string {
     const delta = test.primary - baseline.primary;
-    const conclusion =
-        test.id === baseline.id
-            ? 'Reference baseline; no improvement claim.'
-            : delta > 0
-              ? 'Measured improvement over per-game on this transition.'
-              : 'No measured improvement over per-game on this transition.';
+    let conclusion = 'No measured improvement over per-game on this transition.';
+    if (test.id === baseline.id) conclusion = 'Reference baseline; no improvement claim.';
+    else if (delta > 0) conclusion = 'Measured improvement over per-game on this transition.';
+
+    let selection = 'Holdout result; no retuning permitted.';
+    if (cats === '8-cat') selection = 'Secondary sensitivity only; excluded from selection.';
+    else if (stage === 'development') selection = 'Eligible for selection by the frozen primary metric.';
+
     return (
         `### ${cats.toUpperCase()} · ${stage.toUpperCase()} · ${transitionId} · ${test.id}\n\n` +
         `- **Hypothesis:** ${test.id === baseline.id ? 'Establish the per-game reference.' : 'This prespecified rule exceeds per-game on discounted value through pick 156.'}\n` +
         `- **Evidence and procedure:** Source-season eligible players ranked with the neutral ${cats} profile, availability floor off; candidate weights ${test.candidate.perGame}/${test.candidate.totals}/${test.candidate.per36} (per-game/totals/per-36), minute adjustment ${test.candidate.minutesAdjusted ? 'on' : 'off'}. Input hashes and exact command are in [results.json](results.json).\n` +
         `- **Result:** Primary ${number(test.primary)}; versus per-game ${delta >= 0 ? '+' : ''}${number(delta)}. Discounted value at picks 12/50/156: ${number(test.at12)} / ${number(test.at50)} / ${number(test.at156)}.\n` +
         `- **Data exceptions:** ${test.missing} source players had no outcome row and received zero value; players with 1–19 games were retained. No candidate-specific exclusions.\n` +
-        `- **Conclusion:** ${conclusion} ${cats === '8-cat' ? 'Secondary sensitivity only; excluded from selection.' : stage === 'development' ? 'Eligible for selection by the frozen primary metric.' : 'Holdout result; no retuning permitted.'}\n`
+        `- **Conclusion:** ${conclusion} ${selection}\n`
     );
 }
 

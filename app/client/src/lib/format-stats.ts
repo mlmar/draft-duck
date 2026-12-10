@@ -1,4 +1,4 @@
-import type { CatKey, DataMode, PlayerSeason, RankedPlayer } from '@draft-duck/core';
+import type { CatKey, DataMode, PlayerSeason, RankedPlayer, YahooCategory } from '@draft-duck/core';
 
 // Percents are stored 0-1. Null shot rates have no attempts.
 
@@ -21,4 +21,30 @@ export function formatDisplayedCatStat(
         player.rawStatsByMode?.[mode] ??
         (player.rawStatsByMode === undefined && mode === rankingMode ? player : undefined);
     return stats ? formatCatStat(stats, cat) : '-';
+}
+
+// Format only at render time so comparisons and rank shading use the original values.
+const statPrecision = { maximumFractionDigits: 1, roundingMode: 'trunc' } as const;
+const statFormat = new Intl.NumberFormat(undefined, statPrecision);
+const percentFormat = new Intl.NumberFormat(undefined, { ...statPrecision, style: 'percent' });
+const deltaFormat = new Intl.NumberFormat(undefined, { ...statPrecision, signDisplay: 'exceptZero' });
+const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+export function isPercent(category?: YahooCategory) {
+    return category?.key === 'fgPct' || category?.key === 'ftPct' || category?.label.includes('%') === true;
+}
+
+export function statValue(category: YahooCategory, value: number | null | undefined) {
+    if (value == null) return 'Unavailable';
+    return isPercent(category) ? percentFormat.format(value) : statFormat.format(value);
+}
+
+export function shortDate(date: string | null) {
+    if (!date) return null;
+    const parsed = new Date(date);
+    return Number.isNaN(parsed.getTime()) ? null : dateFormat.format(parsed);
+}
+
+export function statDelta(value: number) {
+    return deltaFormat.format(value);
 }

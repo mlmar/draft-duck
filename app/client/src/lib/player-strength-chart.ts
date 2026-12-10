@@ -26,8 +26,12 @@ export function signedBarGeometry(z: number | null | undefined): SignedBarGeomet
     if (z === null || z === undefined || !Number.isFinite(z)) return null;
 
     const clippedZ = Math.min(PLAYER_STRENGTH_LIMIT, Math.max(-PLAYER_STRENGTH_LIMIT, z));
+    let direction: SignedBarGeometry['direction'] = 'zero';
+    if (clippedZ > 0) direction = 'positive';
+    else if (clippedZ < 0) direction = 'negative';
+
     return {
-        direction: clippedZ > 0 ? 'positive' : clippedZ < 0 ? 'negative' : 'zero',
+        direction,
         halfHeightPercent: (Math.abs(clippedZ) / PLAYER_STRENGTH_LIMIT) * 50,
         clipped: Math.abs(z) > PLAYER_STRENGTH_LIMIT
     };

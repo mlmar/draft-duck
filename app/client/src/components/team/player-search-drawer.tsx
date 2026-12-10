@@ -4,6 +4,7 @@ import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } fr
 import { Input } from '@/components/ui/input';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { loadYahooLabPlayerStats, searchYahooPlayers, YahooApiError } from '@/lib/api';
+import { isYahooSessionExpired, YAHOO_QUERIES, yahooPrivateQuery } from '@/lib/yahoo-query';
 import type { YahooLabPlayerSample, YahooLabSearchPlayer, YahooTeamLabSnapshot } from '@draft-duck/core';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -85,25 +86,21 @@ export function PlayerSearchDrawer({
     // Switching the key immediately cancels a superseded search during the debounce interval.
     const searchName = open && name.length >= 2 && name === debouncedName ? name : '';
     const search = useQuery({
-        queryKey: ['yahoo', leagueKey, 'team-lab-search', searchName],
+        ...yahooPrivateQuery,
+        queryKey: [...YAHOO_QUERIES, leagueKey, 'team-lab-search', searchName],
         queryFn: ({ signal }) => searchYahooPlayers(bearer, leagueKey, searchName, signal),
         enabled: !!searchName,
-        gcTime: 0,
-        retry: false,
-        refetchOnWindowFocus: false,
-        refetchOnReconnect: false
+        retry: false
     });
     const selectedKey = selected?.playerKey ?? '';
     const stats = useQuery({
-        queryKey: ['yahoo', leagueKey, 'team-lab-player', snapshot.season, snapshot.source, selectedKey],
+        ...yahooPrivateQuery,
+        queryKey: [...YAHOO_QUERIES, leagueKey, 'team-lab-player', snapshot.season, snapshot.source, selectedKey],
         queryFn: ({ signal }) => loadYahooLabPlayerStats(bearer, leagueKey, selectedKey, snapshot, signal),
         enabled: open && !!selectedKey,
-        gcTime: 0,
-        retry: false,
-        refetchOnWindowFocus: false,
-        refetchOnReconnect: false
+        retry: false
     });
-    const expired = [search.error, stats.error].some((error) => error instanceof YahooApiError && error.status === 401);
+    const expired = [search.error, stats.error].some(isYahooSessionExpired);
 
     useEffect(() => {
         if (expired) onExpired();
@@ -295,7 +292,7 @@ export function PlayerSearchDrawer({
                                             >
                                                 <span className='font-semibold'>{player.name}</span>
                                                 {details.length > 0 && (
-                                                    <span className='text-xs font-normal text-muted-foreground'>
+                                                    <span className='text-sm font-normal text-muted-foreground'>
                                                         {details.join(' · ')}
                                                     </span>
                                                 )}

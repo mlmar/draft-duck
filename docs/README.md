@@ -1,34 +1,16 @@
-# Draft Duck roadmap
+# Draft Duck documentation
 
-Category-league fantasy basketball helper: quiz for CAT preferences, rank players with weighted z-scores, then optionally group that board into draft-round buckets.
+Draft Duck ranks NBA players for fantasy basketball category leagues. The public Draft board uses CSV season statistics and the manager’s saved build. Team uses read-only Yahoo authorization to show the manager’s current roster, league comparisons, and hypothetical replacements. Add/drop advice remains disabled in production.
 
-This folder describes the shipped CSV-backed draft helper and its historical milestones. M1–M4 are complete; M5 records extension seams. The client and API deployment setup is in [deploy.md](deploy.md). external provider, auth, live NBA fetch, and AI remain future work.
+## Current architecture
 
-## Active feature roadmaps
+- `app/client` renders the TanStack Start SPA and prerendered public pages. Draft profiles persist in local storage, and Yahoo sessions and league selection stay in the current tab. Visiting Team clears the retired manual Team Lab’s `dd.teamRoster` key.
+- `app/api` serves public rankings and protected Yahoo endpoints through Fastify. Yahoo session validation precedes league reads. The provider adapter normalizes responses, and adjacent modules own transport and sample collection.
+- `app/core` contains shared profile validation, rankings, and Yahoo analysis. The API imports the CSV reader from the Node-only `@draft-duck/core/csv` subpath.
 
-- [Team lab](plans/2026-10-06-team-lab.md): responsive roster and candidate workspace, average/total category chart, and reversible row/bulk swap previews are implemented on `main` as of `996e875`. Final user acceptance and deployment have not been verified in this review.
+## Contributor checks
 
-- [Player visualizations](plans/2026-10-02-player-visualizations.md): authoritative category contributions and the player detail drawer are implemented on `main`. Compact charts on all six named build cards are implemented on `feat/finish-player-visualizations`; tests, type checks, production prerendering, and generated-output checks pass. The user retained horizontal player strengths and authorized mini-chart implementation before drawer acceptance on 2026-11-06. Browser validation and Phase 2.2, Phase 2.3, and final acceptance remain pending; shipping is not recorded.
-
-## Status
-
-This table tracks shipped milestone status. Later experiments do not change that status unless app behavior changes.
-
-| Milestone          | Status                    |
-| ------------------ | ------------------------- |
-| M1 Foundation      | Done                      |
-| M2 Ranking engine  | Done                      |
-| M3 Onboarding      | Done                      |
-| M4 Draft assistant | Done                      |
-| M5 Extensibility   | Seams only (during M1–M4) |
-
-## v1 cut
-
-A first-time user (no account) should be able to:
-
-1. Answer a short onboarding quiz (league size, draft type, CAT need / punt).
-2. Get a ranked stats table from the selected 2025–26 per-game, per-36, or totals CSV in [`app/data/`](../app/data/). The other views drive sleeper/dud tags.
-3. Edit that profile on `/draft` and optionally turn on draft assistance to see equal round buckets (leftovers in the last round).
+Use Node 22 and run `npm ci`, `npm run check`, and `npm test` from the root. The check covers all three workspace TypeScript configs, Prettier, and nested ternaries. **Verify deploy** adds the Pages build and API image smoke. Use `playwright-cli` with Playwright’s bundled browser and a separate profile for browser verification. See [AGENTS.md](../AGENTS.md) for contributor conventions and [deploy.md](deploy.md) for local setup and the production workflow. The [Yahoo stub server](../app/api/test/yahoo-stub-server.ts) supplies local consent and league fixtures.
 
 ## How to read these docs
 
@@ -43,21 +25,13 @@ A first-time user (no account) should be able to:
 | [plans/M4-draft-assistant.md](plans/M4-draft-assistant.md)                                   | M4 implementation plan (current tree)                  |
 | [plans/2026-09-21-quiz-centered-ux.md](plans/2026-09-21-quiz-centered-ux.md)                 | Quiz-first onboarding and board UX direction           |
 | [plans/2026-09-22-design-system.md](plans/2026-09-22-design-system.md)                       | Visual system, mobile chrome, draft Settings drawer    |
-| [M5-extensibility.md](M5-extensibility.md)                                                   | NBA adapter, suggestion hook, external provider seams              |
+| [M5-extensibility.md](M5-extensibility.md)                                                   | NBA adapter, suggestion hook, external provider seams  |
 | [deploy.md](deploy.md)                                                                       | Pages + Cloud Run, WIF, GitHub Actions                 |
 | [plans/2026-09-25-deploy-review.md](plans/2026-09-25-deploy-review.md)                       | Review follow-up for the first public deploy           |
 | [plans/2026-09-26-punt-complement-reweight.md](plans/2026-09-26-punt-complement-reweight.md) | Tuner 0–3, stance presets, onboarding chart mix        |
 | [plans/2026-09-26-onboarding-chart.md](plans/2026-09-26-onboarding-chart.md)                 | Weight chart, two opens, locked Not sure question bank |
 | [plans/2026-09-28-onboarding-g-review.md](plans/2026-09-28-onboarding-g-review.md)           | Review follow-up: comments, walk guards, no migrate    |
 
-Each milestone has **goal, in scope, out of scope, stack/touchpoints, acceptance checks, suggested build order**. M1–M4 are sequential. M5 is “do not paint into a corner” plus later optional work.
+M1–M5 record the original draft-board milestones and extension plans. The current architecture above reflects later Yahoo work.
 
 Product specs stay in `docs/M1`–`docs/M5`. [`docs/plans/`](plans/README.md) contains historical implementation plans. Dated implementation notes live in [`docs/changes/`](changes/).
-
-## Stack (one line)
-
-TanStack Start SPA with selective prerender (`app/client`) → Fastify (`app/api`) → shared TypeScript ranker (`app/core`). Details in [00-product-and-stack.md](00-product-and-stack.md).
-
-## Second half (live season, not this deploy)
-
-external provider OAuth, accounts, live NBA stats, injury/news, auction drafts, AI writeups. Recorded only as seams in [M5-extensibility.md](M5-extensibility.md). Do not start those until the draft helper is public.

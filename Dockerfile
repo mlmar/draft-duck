@@ -9,13 +9,12 @@ COPY app/core/package.json app/core/
 # Workspace graph needs the client manifest. Source stays out of the image.
 COPY app/client/package.json app/client/
 
-# The lockfile also has client Vite. Its esbuild (0.25) fights tsx's (0.28).
-# ignore-scripts skips postinstall. Drop Vite, then install only tsx's esbuild binary.
-# Do not `npm rebuild esbuild`: that walks Vite's copy and dies (verify 36187397297).
+# The workspace install also brings in Vite and its CSS dependencies. Drop those
+# client packages and run tsx's esbuild setup directly after skipping postinstall.
 # HUSKY=0: prepare would call husky, which is omit=dev and not in the image.
 ENV HUSKY=0
-RUN npm ci --omit=dev --workspace=@draft-duck/api --workspace=@draft-duck/core --include-workspace-root --ignore-scripts \
-    && rm -rf node_modules/vite \
+RUN npm ci --omit=dev --workspace=@draft-duck/api --workspace=@draft-duck/core --include-workspace-root --ignore-scripts --no-audit \
+    && rm -rf node_modules/vite node_modules/postcss node_modules/source-map-js \
     && node node_modules/esbuild/install.js
 
 COPY app/api app/api

@@ -1,6 +1,7 @@
 import { PlayerTable, type CatValueMode } from '@/components/draft/player-table';
 import { BoardViewDrawer } from '@/components/draft/board-view-drawer';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
 import { boardPlayerGroups } from '@/lib/board-players';
 import { PlayerDetailDrawer } from '@/components/draft/player-detail-drawer';
 import { SettingsDrawer } from '@/components/draft/settings-drawer';
@@ -43,12 +44,11 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
     const boardHeader = useRef<HTMLDivElement>(null);
     const [tableHeaderTop, setTableHeaderTop] = useState(192);
     const isDesktop = useMediaQuery('(min-width: 768px)');
-    const savedProfile = useDraftProfileStore((state) => state.profile);
+    const { hydrated, profile: savedProfile } = useHydratedProfile();
     const profile = savedProfile ?? DEFAULT_BOARD_PROFILE;
-
+    const draft = useMemo(() => profileToQuizDraft(profile), [profile]);
     const setProfile = useDraftProfileStore((state) => state.setProfile);
-    const [draft, setDraft] = useState<QuizDraft | null>(null);
-    const [hydrated, setHydrated] = useState(false);
+
     useEffect(() => {
         const node = boardHeader.current;
         if (!node) return;
@@ -58,7 +58,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
         });
         observer.observe(node);
         return () => observer.disconnect();
-    }, [profile, hydrated, draft]);
+    }, [hydrated]);
 
     const [nameQuery, setNameQuery] = useState('');
     // Input stays live. The table filters after the pause so each key is not a full rebuild.
@@ -76,25 +76,19 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
     const settingsButtonRef = useRef<HTMLButtonElement>(null);
     const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-    function persistDraft(next: QuizDraft) {
-        if (!canPersist(next)) return;
+    // Only a saved profile changes the ranking query. The drawers retain failed edits for retry.
+    function saveBuild(next: QuizDraft) {
+        if (!canPersist(next)) return 'Choose at least one category and enter a valid number of rounds.';
+
         const parsed = draftProfileSchema.safeParse(quizDraftToProfile(next));
-        if (!parsed.success) return;
-        setProfile(parsed.data);
+        if (!parsed.success) return 'Check your build settings and try again.';
+
+        try {
+            setProfile(parsed.data);
+        } catch {
+            return 'Couldn’t save your build. Check that browser storage is enabled and try again.';
+        }
     }
-
-    useEffect(() => {
-        const applySaved = () => {
-            const saved = useDraftProfileStore.getState().profile;
-            // Visitors can browse neutral rankings without creating a saved build.
-            setDraft(profileToQuizDraft(saved ?? DEFAULT_BOARD_PROFILE));
-            setHydrated(true);
-        };
-
-        const unsub = useDraftProfileStore.persist.onFinishHydration(applySaved);
-        if (useDraftProfileStore.persist.hasHydrated()) applySaved();
-        return unsub;
-    }, []);
 
     const rankQuery = useQuery({
         queryKey: ['rank', profile],
@@ -111,11 +105,6 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
         const frame = window.requestAnimationFrame(restorePlayerDetailFocus);
         return () => window.cancelAnimationFrame(frame);
     }, [profile, selectedDetails]);
-
-    function handleDiscreteChange(next: QuizDraft) {
-        setDraft(next);
-        persistDraft(next);
-    }
 
     function handleSimpleViewChange(on: boolean) {
         setSimpleView(on);
@@ -135,7 +124,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
     const yourPicks = useMemo(() => overallPicksForDraft(profile), [profile]);
     const yourPickSet = useMemo(() => new Set(yourPicks), [yourPicks]);
 
-    if (!hydrated || draft === null) {
+    if (!hydrated) {
         return (
             <div className='grid min-h-[60vh] place-items-center'>
                 <LoadingCopy />
@@ -275,6 +264,55 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
         </div>
     );
 
+    // Keep the board's loading, empty, and populated states mutually exclusive.
+    let boardRows;
+    if (rankQuery.isFetching && players.length === 0) {
+        boardRows = (
+            <>
+                <LoadingCopy ranking />
+                <div aria-hidden='true' className='grid gap-3'>
+                    {[0, 1, 2].map((row) => (
+                        <div key={row} className='h-16 rounded-lg bg-muted motion-safe:animate-pulse' />
+                    ))}
+                </div>
+            </>
+        );
+    } else if (!hasRows && !rankError) {
+        boardRows = (
+            <div className='grid justify-items-start gap-3 rounded-lg border border-border bg-card p-6'>
+                <h2 className='mb-0 text-lg'>{query ? 'No players match that name.' : 'No players on this board.'}</h2>
+                <p className='mb-0 text-muted-foreground'>
+                    {query
+                        ? 'Try another name or return to the full list.'
+                        : 'Check your build settings, then try ranking again.'}
+                </p>
+                <Button
+                    type='button'
+                    variant='outline'
+                    onClick={() => (query ? setNameQuery('') : setSettingsOpen(true))}
+                >
+                    {query ? 'Clear search' : 'Review settings'}
+                </Button>
+            </div>
+        );
+    } else if (hasRows) {
+        boardRows = (
+            <PlayerTable
+                stickyTop={tableHeaderTop}
+                groups={capped.groups}
+                enabledCats={profile.enabledCats}
+                emptyLabel='No players on this board.'
+                profile={profile}
+                highlight={highlight}
+                valueMode={showSimple ? 'raw' : valueMode}
+                displayStatsMode={displayStatsMode}
+                yourOverallPicks={yourPickSet}
+                onPlayerSelect={handlePlayerSelect}
+                playerDetailsDisabled={rankQuery.isPlaceholderData}
+            />
+        );
+    }
+
     return (
         <div className='grid min-w-0 gap-3 md:gap-5'>
             <div
@@ -315,18 +353,13 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
                 {isDesktop ? viewControls : null}
             </div>
 
-            <WeightsDrawer
-                open={weightsOpen}
-                onOpenChange={setWeightsOpen}
-                value={draft}
-                onApply={handleDiscreteChange}
-            />
+            <WeightsDrawer open={weightsOpen} onOpenChange={setWeightsOpen} value={draft} onApply={saveBuild} />
             <SettingsDrawer
                 open={settingsOpen}
                 onOpenChange={handleSettingsOpenChange}
                 value={draft}
                 updating={rankQuery.isFetching}
-                onApply={handleDiscreteChange}
+                onApply={saveBuild}
             />
             <PlayerDetailDrawer
                 open={playerDetailsOpen}
@@ -364,48 +397,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
                 </p>
             ) : null}
             <div aria-busy={rankQuery.isFetching} className='min-w-0'>
-                {rankQuery.isFetching && players.length === 0 ? (
-                    <>
-                        <LoadingCopy ranking />
-                        <div aria-hidden='true' className='grid gap-3'>
-                            {[0, 1, 2].map((row) => (
-                                <div key={row} className='h-16 rounded-lg bg-muted motion-safe:animate-pulse' />
-                            ))}
-                        </div>
-                    </>
-                ) : !hasRows && !rankError ? (
-                    <div className='grid justify-items-start gap-3 rounded-lg border border-border bg-card p-6'>
-                        <h2 className='mb-0 text-lg'>
-                            {query ? 'No players match that name.' : 'No players on this board.'}
-                        </h2>
-                        <p className='mb-0 text-muted-foreground'>
-                            {query
-                                ? 'Try another name or return to the full list.'
-                                : 'Check your build settings, then try ranking again.'}
-                        </p>
-                        <Button
-                            type='button'
-                            variant='outline'
-                            onClick={() => (query ? setNameQuery('') : setSettingsOpen(true))}
-                        >
-                            {query ? 'Clear search' : 'Review settings'}
-                        </Button>
-                    </div>
-                ) : hasRows ? (
-                    <PlayerTable
-                        stickyTop={tableHeaderTop}
-                        groups={capped.groups}
-                        enabledCats={profile.enabledCats}
-                        emptyLabel='No players on this board.'
-                        profile={profile}
-                        highlight={highlight}
-                        valueMode={showSimple ? 'raw' : valueMode}
-                        displayStatsMode={displayStatsMode}
-                        yourOverallPicks={yourPickSet}
-                        onPlayerSelect={handlePlayerSelect}
-                        playerDetailsDisabled={rankQuery.isPlaceholderData}
-                    />
-                ) : null}
+                {boardRows}
             </div>
             {capped.hiddenCount > 0 ? (
                 <Button

@@ -2,10 +2,11 @@ import { YahooConnection } from '@/components/team/yahoo-connection';
 import { PageShell } from '@/components/page-shell';
 import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
 import { seoMeta } from '@/lib/seo';
-import { TEAM_ROSTER_STORAGE_KEY } from '@draft-duck/core';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect } from 'react';
+
+const LEGACY_TEAM_ROSTER_KEY = 'dd.teamRoster';
 
 /** Team restores its Yahoo session from the current browser tab. */
 export const Route = createFileRoute('/team')({
@@ -25,7 +26,7 @@ function TeamPage() {
 
     useEffect(() => {
         try {
-            localStorage.removeItem(TEAM_ROSTER_STORAGE_KEY);
+            localStorage.removeItem(LEGACY_TEAM_ROSTER_KEY);
         } catch {
             // Restricted storage must not prevent the workspace from opening.
         }

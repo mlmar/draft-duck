@@ -1,18 +1,24 @@
 # Build the API image, push to Artifact Registry, point Cloud Run at that digest.
 # Trigger is push to main, not pull_request closed. Closed-PR runs get a read-only
 # GHA cache and cache-to: type=gha can fail the job before deploy-cloudrun.
-name: Deploy API
+name: Deploy production
 
 on:
     workflow_dispatch:
+        inputs:
+            api_only:
+                description: Deploy and verify the API without publishing Pages
+                type: boolean
+                default: true
     push:
         branches: [main]
 
 concurrency:
-    group: draft-duck-api-release
+    group: draft-duck-production-release
+    cancel-in-progress: false
 
 jobs:
-    deploy:
+    api:
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -26,6 +32,8 @@ jobs:
             CLIENT_ORIGIN: https://mlmar.github.io
         steps:
             - uses: actions/checkout@v4
+              with:
+                  ref: ${{ github.sha }}
 
             - name: Validate the OAuth deployment configuration
               env:
@@ -87,3 +95,45 @@ jobs:
 
             - name: Verify the deployed API
               run: bash .github/scripts/check-yahoo-api.sh "$PUBLIC_API_URL" "$CLIENT_ORIGIN"
+
+    client:
+        needs: api
+        if: github.event_name == 'push' || !inputs.api_only
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ github.sha }}
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '22'
+                  cache: npm
+
+            - run: npm ci
+
+            - name: Require Cloud Run origin
+              env:
+                  PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+              run: node app/client/scripts/assert-public-api-url.mjs
+
+            - name: Verify Yahoo API before publishing
+              env:
+                  PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+              run: bash .github/scripts/check-yahoo-api.sh "$PUBLIC_API_URL" https://mlmar.github.io
+
+            - name: Build
+              run: npm run build -w @draft-duck/client
+              env:
+                  PUBLIC_BASE_PATH: /draft-duck/
+                  PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+
+            - name: Publish build/client
+              uses: peaceiris/actions-gh-pages@v4
+              with:
+                  github_token: ${{ secrets.GITHUB_TOKEN }}
+                  publish_dir: app/client/dist/client
+                  publish_branch: build/client
+                  force_orphan: true

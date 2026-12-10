@@ -61,7 +61,7 @@ function StrengthCell({
                 {label}
                 {weakNeed && <span className='sr-only'> for your build</span>}
                 {rank !== undefined && percentile !== null && (
-                    <span className='ml-1 text-xs font-normal text-muted-foreground tabular-nums max-md:inline-block max-md:whitespace-nowrap'>
+                    <span className='ml-1 text-sm font-normal text-muted-foreground tabular-nums max-md:inline-block max-md:whitespace-nowrap'>
                         {ordinal(rank)}
                     </span>
                 )}
@@ -69,7 +69,7 @@ function StrengthCell({
             {change && (
                 <span
                     className={cn(
-                        'block text-xs leading-4 font-medium tabular-nums',
+                        'block text-sm font-medium tabular-nums',
                         change.direction === 'improved'
                             ? 'text-[color-mix(in_srgb,var(--strength-good)_80%,var(--foreground))]'
                             : 'text-[color-mix(in_srgb,var(--strength-bad)_80%,var(--foreground))]'
@@ -191,7 +191,7 @@ export function RosterBuildComparison({
                             <TableCell className='px-2 py-1.5 whitespace-normal'>
                                 {stance ? priorityLabels[stance] : 'Outside build'}
                                 {weight !== null && (
-                                    <span className='block text-xs text-muted-foreground tabular-nums'>
+                                    <span className='block text-sm text-muted-foreground tabular-nums'>
                                         Weight {weight}
                                     </span>
                                 )}

@@ -32,8 +32,8 @@ Treat this as a checklist while building M1–M4, then a later optional slice fo
 | --------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `PlayerStatsProvider` | Ranking and draft endpoints depend on the interface, not `CsvProvider` by name. Wire CSV in api bootstrap. |
 | `NbaApiProvider`      | Same `PlayerSeason[]` shape. Stub file in `app/core` is enough.                                            |
-| `DraftProfile`        | League size, cats, stances only. **No** `providerLeagueId`, `providerTeamId`, tokens.                            |
-| `playerId`            | BR id string. external provider player keys wait for a mapping table later.                                            |
+| `DraftProfile`        | League size, cats, stances only. **No** `providerLeagueId`, `providerTeamId`, tokens.                      |
+| `playerId`            | BR id string. external provider player keys wait for a mapping table later.                                |
 | `SuggestionHook`      | Runs after sort. May append display-only fields; must not change `composite` or `rank` in v1.              |
 | Fastify vs Start      | Live fetch stays on Fastify. Do not add ranking endpoints as Start server functions.                       |
 

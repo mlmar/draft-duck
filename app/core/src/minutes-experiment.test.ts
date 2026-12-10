@@ -144,13 +144,17 @@ describe('minutes experiment', () => {
     });
 
     it('requires a positive mean and three positive transitions for candidate support', () => {
-        const rows = ['a', 'b', 'c', 'd'].map((transition, index) => ({
-            transition,
-            scores: MINUTES_CANDIDATES.map((candidate) => ({
-                id: candidate.id,
-                primary: candidate.id === 'mp-added-per-game-10' ? (index < 3 ? 2 : 0) : 1
-            }))
-        }));
+        const rows = ['a', 'b', 'c', 'd'].map((transition, index) => {
+            const testedScore = index < 3 ? 2 : 0;
+            return {
+                transition,
+                scores: MINUTES_CANDIDATES.map((candidate) => ({
+                    id: candidate.id,
+                    primary: candidate.id === 'mp-added-per-game-10' ? testedScore : 1
+                }))
+            };
+        });
+
         const decision = candidateDecision(rows).find((candidate) => candidate.id === 'mp-added-per-game-10');
         expect(decision).toMatchObject({ positiveTransitions: 3, meanDifference: 0.5, retrospectivelyPromising: true });
     });

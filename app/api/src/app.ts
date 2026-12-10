@@ -1,13 +1,13 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyRequest } from 'fastify';
 import {
-    CsvProvider,
     rankRequestSchema,
     rankWithDataModeSignals,
     type DataMode,
     type PlayerSeason,
     type PlayerStatsProvider
 } from '@draft-duck/core';
+import { CsvProvider } from '@draft-duck/core/csv';
 import { fileURLToPath } from 'node:url';
 import { registerYahooAuthRoutes, type YahooAuthOptions } from './yahoo/auth.ts';
 import { registerYahooLeagueRoutes } from './yahoo/routes.ts';
@@ -65,7 +65,12 @@ export async function buildApp({
     app.post('/rank', async (request, reply) => {
         const parsed = rankRequestSchema.safeParse(request.body);
         if (!parsed.success) {
-            return reply.code(400).send({ error: 'Invalid rank request', issues: parsed.error.issues });
+            // Keep a field-level path for each unknown category in a sparse profile map.
+            const issues = parsed.error.issues.flatMap((issue): typeof parsed.error.issues => {
+                if (issue.code !== 'unrecognized_keys') return [issue];
+                return issue.keys.map((key) => ({ ...issue, keys: [key], path: [...issue.path, key] }));
+            });
+            return reply.code(400).send({ error: 'Invalid rank request', issues });
         }
         return { players: rankWithDataModeSignals(playerUniverses, parsed.data.profile) };
     });
