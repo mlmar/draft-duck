@@ -9,7 +9,7 @@ import {
 } from '@/components/team/league-workspace';
 import { Button } from '@/components/ui/button';
 import { useYahooConnect, YAHOO_CLAIM_KEY, YAHOO_UNAVAILABLE_MESSAGE } from '@/hooks/use-yahoo-connect';
-import { deleteYahooSession, exchangeYahooTicket, loadYahooLeagues, YahooApiError } from '@/lib/api';
+import { deleteYahooSession, exchangeYahooTicket, loadYahooLeagues, warmApi, YahooApiError } from '@/lib/api';
 import type { DraftProfile, YahooLeagueOption } from '@draft-duck/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
@@ -266,10 +266,13 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                         : YAHOO_UNAVAILABLE_MESSAGE
                 );
             } finally {
-                if (restored && restored.expiresAt <= Date.now()) expireSession();
+                const restoredSessionExpired = restored !== null && restored.expiresAt <= Date.now();
+                if (restoredSessionExpired) expireSession();
                 else setSession(restored);
 
                 setChecking(false);
+
+                if (!fromYahoo && (!restored || restoredSessionExpired)) warmApi();
             }
         }
 
