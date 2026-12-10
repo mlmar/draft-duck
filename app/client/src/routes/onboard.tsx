@@ -1,9 +1,11 @@
 import { OnboardQuiz } from '@/components/onboard/onboard-quiz';
 import { PageShell } from '@/components/page-shell';
+import { warmApi } from '@/lib/api';
 import { seoMeta } from '@/lib/seo';
 import { searchString } from '@/lib/search';
 import { ARCHETYPE_IDS, type ArchetypeId } from '@draft-duck/core';
 import { createFileRoute } from '@tanstack/react-router';
+import { useEffect } from 'react';
 
 export type OnboardSearch = {
     build?: ArchetypeId;
@@ -34,6 +36,10 @@ export const Route = createFileRoute('/onboard')({
 });
 
 function OnboardPage() {
+    useEffect(() => {
+        warmApi();
+    }, []);
+
     return (
         <PageShell inset='quiz' wide>
             <OnboardQuiz />
