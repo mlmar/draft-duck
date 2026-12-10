@@ -5,7 +5,7 @@
 - `app/client` is the TanStack Start React client. GitHub Pages serves the SPA at `/draft-duck/` and uses the generated `404.html` fallback. See [the deployment guide](docs/deploy.md).
 - `app/api` serves public CSV-backed rankings and protected Yahoo reads through Fastify. The Yahoo adapter normalizes provider data, with request transport and sample selection in separate modules alongside it.
 - `app/core` owns shared ranking, profile, and Yahoo analysis logic. Use `@draft-duck/core` in browser code and the Node-only `@draft-duck/core/csv` subpath for the CSV provider.
-- Use Node 22 to match CI. Run `npm ci`, then `npm run check` for all three workspace typechecks, Prettier, and the nested ternary check. Run `npm test` for the workspace tests. **Verify deploy** runs these checks before its production build and API image smoke test.
+- Use Node 22 to match CI. Run `npm ci`, then `npm run check` for all three workspace typechecks and Prettier. Run `npm test` for the workspace tests. **Verify deploy** runs these checks before its production build and API image smoke test.
 - Follow [DESIGN.md](DESIGN.md) and the [design rules](.cursor/rules/design-aesthetic.mdc) for UI changes.
 
 ## Code readability and maintainability
