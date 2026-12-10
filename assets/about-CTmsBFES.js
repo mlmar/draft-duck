@@ -1,0 +1,1 @@
+import{j as o,P as s,L as t}from"./index-lgzZB-MZ.js";function r(){return o.jsxs(s,{children:[o.jsx("h1",{className:"mb-3",children:"About Draft Duck has moved"}),o.jsx("div",{children:o.jsx(t,{to:"/how-it-works",children:"How it works"})})]})}export{r as component};

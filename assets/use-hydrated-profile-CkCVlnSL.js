@@ -1,0 +1,1 @@
+import{u as t}from"./createLucideIcon-DjkqS96K.js";import{a as e}from"./index-lgzZB-MZ.js";function u(){const s=t(r=>r.profile),[o,a]=e.useState(!1);return e.useEffect(()=>{const r=()=>a(!0),i=t.persist.onFinishHydration(r);return t.persist.hasHydrated()&&r(),i},[]),{hydrated:o,profile:s}}export{u};
