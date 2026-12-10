@@ -10,7 +10,7 @@ Draft Duck ranks NBA players for fantasy basketball category leagues. The public
 
 ## Contributor checks
 
-Use Node 22 and run `npm ci`, `npm run check`, and `npm test` from the root. The check covers all three workspace TypeScript configs, Prettier, and nested ternaries. **Verify deploy** adds the Pages build and API image smoke. Use `playwright-cli` with Playwright’s bundled browser and a separate profile for browser verification. See [AGENTS.md](../AGENTS.md) for contributor conventions and [deploy.md](deploy.md) for local setup and the production workflow. The [Yahoo stub server](../app/api/test/yahoo-stub-server.ts) supplies local consent and league fixtures.
+Use Node 22 and run `npm ci`, `npm run check`, and `npm test` from the root. The check covers all three workspace TypeScript configs and Prettier. **Verify deploy** adds the Pages build and API image smoke. Use `playwright-cli` with Playwright’s bundled browser and a separate profile for browser verification. See [AGENTS.md](../AGENTS.md) for contributor conventions and [deploy.md](deploy.md) for local setup and the production workflow. The [Yahoo stub server](../app/api/test/yahoo-stub-server.ts) supplies local consent and league fixtures.
 
 ## How to read these docs
 
