@@ -11,6 +11,7 @@ import {
     type NamedBuildId
 } from '@draft-duck/core';
 import { WeightChart } from '@/components/onboard/weight-chart';
+import type { ReactNode } from 'react';
 
 export const namedBuildCardClassName =
     'h-auto min-w-0 w-full flex-col items-start gap-0.5 whitespace-normal px-3 py-2 text-left';
@@ -22,13 +23,15 @@ export function BuildCardFace({
     enabledCats,
     titleId,
     helperId,
-    weightSummaryId
+    weightSummaryId,
+    titleDetail
 }: {
     id: NamedBuildId;
     enabledCats: readonly CatKey[];
     titleId: string;
     helperId: string;
     weightSummaryId: string;
+    titleDetail?: ReactNode;
 }) {
     // Reuse onboarding's resolvers so each card preview reflects the same preset tuners and punt state.
     const cats = CAT_KEYS.filter((cat) => enabledCats.includes(cat));
@@ -40,13 +43,13 @@ export function BuildCardFace({
 
     return (
         <>
-            <span id={titleId} className='pr-8 font-medium'>
-                {NAMED_BUILDS[id].label}
+            <span className='flex w-full flex-wrap items-baseline justify-between gap-x-2'>
+                <span id={titleId} className='font-medium'>
+                    {NAMED_BUILDS[id].label}
+                </span>
+                {titleDetail}
             </span>
-            <span
-                id={helperId}
-                className='block min-h-10 w-full whitespace-normal font-normal text-sm text-muted-foreground'
-            >
+            <span id={helperId} className='block w-full text-sm font-normal whitespace-normal text-muted-foreground'>
                 {namedBuildHelper(id, cats)}
             </span>
             {/* The control description carries exact weights so the plot can stay hidden from screen readers. */}

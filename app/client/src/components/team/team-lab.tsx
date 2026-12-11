@@ -7,8 +7,7 @@ import {
     comparableRosterFits,
     fitLabel,
     summarizeRosterFit,
-    type RosterFit,
-    type RosterPresetFit
+    type RosterFit
 } from '@/components/team/roster-insights';
 import { Button } from '@/components/ui/button';
 import {
@@ -35,7 +34,7 @@ import {
     type YahooTeamLabSnapshot
 } from '@draft-duck/core';
 import { cn } from '@/lib/utils';
-import { X } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 type Replacement = { player: YahooLabSearchPlayer; sample: YahooLabPlayerSample };
@@ -55,27 +54,23 @@ type TeamLabProps = {
     onExpired: () => void;
 };
 
-/** Keep the build's headline findings and the scenario entry point together. */
+/** Show the saved build's verdict and the categories behind it. */
 function RosterFitSummary({
     profile,
     categories,
     userTeamKey,
     actual,
     fit,
-    presetFit,
     loading,
-    error,
-    children
+    error
 }: {
     profile: DraftProfile;
     categories: YahooCategory[];
     userTeamKey: string;
     actual?: YahooRosterBuild;
     fit: RosterFit;
-    presetFit: RosterPresetFit;
     loading: boolean;
     error?: ReactNode;
-    children: ReactNode;
 }) {
     const { strongest, gap, hasWeightedCategories, hasMeasurements } = summarizeRosterFit(
         categories,
@@ -91,29 +86,23 @@ function RosterFitSummary({
     else if (fit.score === null) status = 'A league percentile is missing for one or more weighted categories.';
     else if (fit.coverage === 'partial') status = 'Partial coverage. Ranks use the teams with available stats.';
 
-    const { winners, scores, evidence } = presetFit;
-    const best = winners[0];
-
     return (
-        <section aria-labelledby='roster-insights-title' className='panel-surface min-w-0 lg:grid lg:grid-cols-2'>
-            <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 panel-inset py-3'>
-                <div className='min-w-0'>
-                    <h2 id='roster-insights-title' className='panel-title'>
-                        Roster insights
-                    </h2>
-                    <p className='m-0 text-sm text-muted-foreground'>
-                        {archetypeLabel(profile.archetypeId) ?? 'Custom build'}
-                        {!loading && (
-                            <>
-                                {' '}
-                                · <strong className='text-foreground'>{fitLabel(fit)}</strong>
-                            </>
-                        )}
-                    </p>
-                </div>
-                {children}
+        <section aria-labelledby='roster-insights-title' className='grid min-w-0 gap-3 lg:grid-cols-2 lg:gap-6'>
+            <div className='min-w-0'>
+                <h2 id='roster-insights-title' className='panel-title'>
+                    Roster insights
+                </h2>
+                <p className='m-0 text-sm text-muted-foreground'>
+                    {archetypeLabel(profile.archetypeId) ?? 'Custom build'}
+                    {!loading && (
+                        <>
+                            {' '}
+                            · <strong className='text-foreground'>{fitLabel(fit)}</strong>
+                        </>
+                    )}
+                </p>
             </div>
-            <div className='grid content-center gap-2 empty:hidden panel-inset border-t border-border py-3 lg:border-t-0 lg:border-l'>
+            <div className='grid content-center gap-2 lg:border-l lg:border-border lg:pl-6'>
                 {(gap || strongest) && (
                     <dl className='m-0 grid grid-cols-2 gap-x-3 gap-y-2 lg:max-w-lg'>
                         {gap && (
@@ -147,37 +136,6 @@ function RosterFitSummary({
                 )}
                 {error}
             </div>
-            {!loading && (
-                <div className='panel-inset border-t border-border py-3 lg:col-span-2'>
-                    <h3 className='panel-title'>Closest preset{winners.length > 1 && ' · Tie'}</h3>
-                    {best ? (
-                        <>
-                            <p className='mt-1 mb-0'>
-                                {winners.map((id) => archetypeLabel(id)).join(', ')} · {scores.get(best)}/100
-                            </p>
-                            <p className='mt-1 mb-0 text-sm text-muted-foreground'>
-                                Weighted fit on your actual roster. Use Change build to compare scores and confirm a
-                                preset.
-                            </p>
-                            <ul
-                                aria-label='Preset comparison evidence'
-                                className='m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm tabular-nums'
-                            >
-                                {evidence.map(({ label, percentile, comparableTeams }) => (
-                                    <li key={label}>
-                                        {label} · {Math.round(percentile ?? 0)}/100 · {comparableTeams} teams
-                                    </li>
-                                ))}
-                            </ul>
-                        </>
-                    ) : (
-                        <p className='mt-1 mb-0 text-sm text-muted-foreground'>
-                            Preset fit unavailable. The comparison needs league percentiles across your enabled league
-                            categories.
-                        </p>
-                    )}
-                </div>
-            )}
         </section>
     );
 }
@@ -304,24 +262,13 @@ export function TeamLab({
                 userTeamKey={league.userTeamKey}
                 actual={actual}
                 fit={actualFit}
-                presetFit={presetFit}
                 loading={loading}
                 error={error}
-            >
-                <Button
-                    type='button'
-                    variant={open ? 'secondary' : 'default'}
-                    aria-pressed={open}
-                    disabled={!open && !canTryScenario}
-                    onClick={toggleScenario}
-                >
-                    {open ? 'Close scenario' : 'Try a scenario'}
-                </Button>
-            </RosterFitSummary>
+            />
 
             <div className='grid min-w-0 gap-3 md:gap-4'>
                 {open && (
-                    <div className='sticky top-[env(safe-area-inset-top,0px)] z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-background py-2 md:panel-surface md:top-0 md:flex md:justify-between md:gap-3 md:px-3 lg:hidden'>
+                    <div className='sticky top-[env(safe-area-inset-top,0px)] z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-background py-2 md:top-0 md:flex md:justify-between md:gap-3 lg:hidden'>
                         <div role='status' className='min-w-0'>
                             <span className='block text-sm font-medium'>Weighted build impact</span>
                             <span className='block text-sm text-muted-foreground'>
@@ -349,7 +296,7 @@ export function TeamLab({
                                     ref={buildFitTriggerRef}
                                     type='button'
                                     variant='secondary'
-                                    className='justify-self-start px-3 md:hidden'
+                                    className='justify-self-start rounded-full px-3 md:hidden'
                                 >
                                     View build fit
                                 </Button>
@@ -419,33 +366,54 @@ export function TeamLab({
                 )}
 
                 <div className='grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start'>
-                    <section className='min-w-0 panel-surface' aria-labelledby='your-roster-title'>
-                        <header className='flex flex-wrap items-center justify-between gap-2 panel-inset border-b border-border py-2'>
+                    <section className='min-w-0' aria-labelledby='your-roster-title'>
+                        <header className='flex flex-wrap items-center justify-between gap-x-2 pb-2'>
                             <h3 ref={rosterHeadingRef} id='your-roster-title' tabIndex={-1} className='panel-title'>
                                 {replacements.size > 0 ? 'Scenario roster' : 'Your roster'}
                             </h3>
-                            {open ? (
+                            <div className='ml-auto flex flex-wrap items-center justify-end gap-1'>
+                                {open && (
+                                    <Button
+                                        type='button'
+                                        variant='ghost'
+                                        className='px-2 font-medium text-muted-foreground'
+                                        disabled={!replacements.size}
+                                        onClick={() => setReplacements(new Map())}
+                                    >
+                                        Reset scenario
+                                    </Button>
+                                )}
                                 <Button
                                     type='button'
-                                    variant='outline'
-                                    disabled={!replacements.size}
-                                    onClick={() => setReplacements(new Map())}
+                                    variant={open ? 'ghost' : 'default'}
+                                    className={open ? 'px-2 font-medium text-muted-foreground' : 'rounded-full px-3'}
+                                    aria-pressed={open}
+                                    disabled={!open && !canTryScenario}
+                                    onClick={toggleScenario}
                                 >
-                                    Reset scenario
+                                    {open ? 'Close scenario' : 'Try a scenario'}
                                 </Button>
-                            ) : (
-                                <Button
-                                    type='button'
-                                    variant='ghost'
-                                    onClick={onRefresh}
-                                    disabled={loading || refreshing}
-                                >
-                                    {refreshing ? 'Refreshing…' : 'Refresh'}
-                                </Button>
-                            )}
+                                {!open && (
+                                    <Button
+                                        type='button'
+                                        variant='ghost'
+                                        size='icon'
+                                        aria-label='Refresh roster'
+                                        aria-busy={refreshing}
+                                        title='Refresh roster'
+                                        onClick={onRefresh}
+                                        disabled={loading || refreshing}
+                                    >
+                                        <RefreshCw
+                                            aria-hidden='true'
+                                            className={refreshing ? 'motion-safe:animate-spin' : undefined}
+                                        />
+                                    </Button>
+                                )}
+                            </div>
                         </header>
                         {roster.length > 0 ? (
-                            <ul className='m-0 list-none divide-y divide-border panel-inset'>
+                            <ul className='panel-surface m-0 list-none divide-y divide-border px-3 sm:px-4'>
                                 {roster.map((entry) => {
                                     const replacement = replacements.get(entry.playerKey);
                                     const included = entry.position !== null && !isYahooReserveSlot(entry.position);
@@ -485,7 +453,7 @@ export function TeamLab({
                                                         <Button
                                                             type='button'
                                                             variant='ghost'
-                                                            className='px-2'
+                                                            className='px-2 font-medium text-muted-foreground'
                                                             aria-label={`Undo replacement for ${entry.name}`}
                                                             onClick={() => undo(entry.playerKey)}
                                                         >
@@ -494,8 +462,8 @@ export function TeamLab({
                                                     )}
                                                     <Button
                                                         type='button'
-                                                        variant='outline'
-                                                        className='px-3'
+                                                        variant='ghost'
+                                                        className='px-2 font-medium text-primary hover:text-primary'
                                                         aria-label={`Replace ${name}`}
                                                         onClick={(event) => {
                                                             triggerRef.current = event.currentTarget;
@@ -511,14 +479,14 @@ export function TeamLab({
                                 })}
                             </ul>
                         ) : (
-                            <p className='m-0 py-4 text-muted-foreground md:panel-inset'>
+                            <p className='m-0 py-4 text-muted-foreground'>
                                 {yourTeam ? 'No players on this roster.' : 'Yahoo didn’t return your roster.'}
                             </p>
                         )}
                     </section>
 
-                    <div className='min-w-0 panel-surface overflow-hidden lg:sticky lg:top-4'>
-                        <RosterBuildSettings profile={profile} presetFit={presetFit} />
+                    <div className='min-w-0 border-t border-border lg:sticky lg:top-4 lg:border-t-0'>
+                        <RosterBuildSettings profile={profile} presetFit={presetFit} loading={loading} />
                         {!mobileScenario && <RosterBuildChart headingId={headingId} {...comparison} />}
                     </div>
                 </div>

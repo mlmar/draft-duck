@@ -64,7 +64,7 @@ function StrengthCell({
                 {label}
                 {weakNeed && <span className='sr-only'> for your build</span>}
                 {rank !== undefined && percentile !== null && (
-                    <span className='ml-1 text-sm font-normal text-muted-foreground tabular-nums '>
+                    <span className='ml-1 text-sm font-normal text-muted-foreground tabular-nums'>
                         {ordinal(rank)} of {comparableTeams}
                     </span>
                 )}
@@ -88,7 +88,7 @@ function StrengthCell({
 
 export function RosterBuildChart({ headingId, ...comparison }: RosterBuildComparisonProps & { headingId: string }) {
     return (
-        <section className='min-w-0 panel-inset py-3' aria-labelledby={headingId}>
+        <section className='min-w-0 py-3' aria-labelledby={headingId}>
             <h3 id={headingId} tabIndex={-1} className='panel-title scroll-mt-24 lg:scroll-mt-4'>
                 Build fit
             </h3>
