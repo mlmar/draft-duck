@@ -215,7 +215,7 @@ The shared editor shows each resolved weight once beneath the category title, wi
 
 ### Navigation
 
-Home, Team, and How it works use compact in-page links with a 44px target. The shared white header and footer serve the draft board and fallback. How it works is the public guide, and `/about` redirects to it. The draft board opens by direct URL. The focused quiz header keeps a home exit and a small context label.
+Home, Team, and How it works use compact in-page links with a 44px target. The shared white header and footer serve the draft board and fallback. How it works is the public guide, and `/about` redirects to it. Home, Team, and How it works link to the Draft board. The sticky board header shows the ranking basis at every width. The focused quiz header keeps a home exit and a small context label.
 
 ### Data and overlays
 

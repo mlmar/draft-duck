@@ -1,11 +1,11 @@
 import { BuildCardFace, namedBuildCardClassName } from '@/components/onboard/build-card-face';
 import { WeightChart } from '@/components/onboard/weight-chart';
 import { WeightsDrawer } from '@/components/onboard/weights-drawer';
+import type { RosterPresetFit } from '@/components/team/roster-insights';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { applyArchetype, profileToQuizDraft, quizDraftToProfile, type QuizDraft } from '@/lib/quiz';
-import { cn } from '@/lib/utils';
 import { useDraftProfileStore } from '@/stores/draft-profile';
 import {
     archetypeLabel,
@@ -18,11 +18,8 @@ import {
 import { useId, useMemo, useState } from 'react';
 
 const SAVE_ERROR = 'Couldn’t save your build. Try again.';
-const buildActionClassName =
-    'max-md:border-transparent max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-primary max-md:active:bg-muted';
-
 /** Show the saved build while changes are staged independently in the drawer. */
-export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
+export function RosterBuildSettings({ profile, presetFit }: { profile: DraftProfile; presetFit: RosterPresetFit }) {
     const setProfile = useDraftProfileStore((state) => state.setProfile);
     const [weightsOpen, setWeightsOpen] = useState(false);
     const draft = useMemo(() => profileToQuizDraft(profile), [profile]);
@@ -39,10 +36,7 @@ export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
     }
 
     return (
-        <section
-            aria-labelledby='saved-build-title'
-            className='grid gap-3 py-4 md:panel-inset md:border-b md:border-border'
-        >
+        <section aria-labelledby='saved-build-title' className='grid gap-3 py-4 panel-inset border-b border-border'>
             <div className='flex flex-wrap items-center justify-between gap-2'>
                 <h3 id='saved-build-title' className='panel-title'>
                     {archetypeLabel(profile.archetypeId) ?? 'Custom build'}
@@ -53,14 +47,13 @@ export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
                         onOpenChange={setWeightsOpen}
                         value={draft}
                         onApply={saveBuild}
-                        applyButtonClassName='max-md:rounded-full'
                         trigger={
-                            <Button type='button' variant='outline' className={buildActionClassName}>
+                            <Button type='button' variant='outline'>
                                 Edit weights
                             </Button>
                         }
                     />
-                    <ChangeBuildDrawer draft={draft} onApply={saveBuild} />
+                    <ChangeBuildDrawer draft={draft} presetFit={presetFit} onApply={saveBuild} />
                 </div>
             </div>
             <div role='group' aria-labelledby='build-weights-label' className='min-w-0'>
@@ -80,7 +73,15 @@ export function RosterBuildSettings({ profile }: { profile: DraftProfile }) {
 }
 
 /** Preview presets for the saved categories and apply a choice only after confirmation. */
-function ChangeBuildDrawer({ draft, onApply }: { draft: QuizDraft; onApply: (next: QuizDraft) => void | string }) {
+function ChangeBuildDrawer({
+    draft,
+    onApply,
+    presetFit
+}: {
+    draft: QuizDraft;
+    onApply: (next: QuizDraft) => void | string;
+    presetFit: RosterPresetFit;
+}) {
     const id = useId();
     const isDesktop = useMediaQuery('(min-width: 768px)');
     const [open, setOpen] = useState(false);
@@ -113,7 +114,7 @@ function ChangeBuildDrawer({ draft, onApply }: { draft: QuizDraft; onApply: (nex
     return (
         <Drawer open={open} onOpenChange={changeOpen} direction={isDesktop ? 'right' : 'bottom'} autoFocus>
             <DrawerTrigger asChild>
-                <Button type='button' variant='outline' className={buildActionClassName}>
+                <Button type='button' variant='outline'>
                     Change build
                 </Button>
             </DrawerTrigger>
@@ -125,13 +126,11 @@ function ChangeBuildDrawer({ draft, onApply }: { draft: QuizDraft; onApply: (nex
                     </DrawerDescription>
                 </div>
                 <div className='min-h-0 flex-1 overflow-y-auto px-4 py-4'>
-                    <ul
-                        aria-label='Build presets'
-                        className='m-0 grid list-none p-0 max-md:divide-y max-md:divide-border md:gap-2'
-                    >
+                    <ul aria-label='Build presets' className='m-0 grid list-none gap-2 p-0'>
                         {builds.map((buildId) => {
                             const titleId = `${id}-${buildId}-title`;
                             const helperId = `${id}-${buildId}-helper`;
+                            const score = presetFit.scores.get(buildId);
                             const weightSummaryId = `${id}-${buildId}-weights`;
 
                             return (
@@ -139,10 +138,7 @@ function ChangeBuildDrawer({ draft, onApply }: { draft: QuizDraft; onApply: (nex
                                     <Button
                                         type='button'
                                         variant={selected === buildId ? 'secondary' : 'outline'}
-                                        className={cn(
-                                            namedBuildCardClassName,
-                                            'max-md:min-h-11 max-md:rounded-none max-md:border-transparent max-md:focus-visible:ring-inset'
-                                        )}
+                                        className={namedBuildCardClassName}
                                         aria-pressed={selected === buildId}
                                         aria-labelledby={titleId}
                                         aria-describedby={`${helperId} ${weightSummaryId}`}
@@ -156,6 +152,12 @@ function ChangeBuildDrawer({ draft, onApply }: { draft: QuizDraft; onApply: (nex
                                             weightSummaryId={weightSummaryId}
                                         />
                                     </Button>
+                                    {score !== undefined && (
+                                        <p className='mt-1 mb-0 px-2 text-sm text-muted-foreground'>
+                                            Actual roster fit {score}/100
+                                            {presetFit.winners.includes(buildId) && ' · Closest'}
+                                        </p>
+                                    )}
                                 </li>
                             );
                         })}
@@ -171,12 +173,7 @@ function ChangeBuildDrawer({ draft, onApply }: { draft: QuizDraft; onApply: (nex
                         <Button type='button' variant='outline' className='flex-1' onClick={() => changeOpen(false)}>
                             Cancel
                         </Button>
-                        <Button
-                            type='button'
-                            className='flex-1 max-md:rounded-full'
-                            disabled={!selected}
-                            onClick={apply}
-                        >
+                        <Button type='button' className='flex-1' disabled={!selected} onClick={apply}>
                             Apply
                         </Button>
                     </div>

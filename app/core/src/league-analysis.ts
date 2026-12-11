@@ -51,6 +51,7 @@ type MeasuredSwap = {
 };
 
 const RECOMMENDATION_LIMIT = 5;
+const RANGE_SHARE_EPSILON = 1e-10;
 
 /** Honor explicit punts and disabled categories even when an older profile stores a positive intensity. */
 export function yahooBuildWeight(profile: DraftProfile, key: CatKey): number {
@@ -134,6 +135,43 @@ export function analyzeYahooRosterBuild(
     }));
 
     return rankRosterBuild(mapped, teams, userTeamKey);
+}
+
+/** Weight the manager’s league percentiles by the saved priorities. */
+export function scoreYahooRosterFit(
+    categories: YahooCategory[],
+    build: YahooRosterBuild | undefined,
+    profile: DraftProfile
+) {
+    const evidence = categories.flatMap(({ id, key, label }) => {
+        if (!key) return [];
+        const weight = yahooBuildWeight(profile, key);
+        if (weight <= 0) return [];
+
+        const percentile = build?.strengths[id] ?? null;
+        const peers = (build?.ranks ?? []).filter(({ categoryId }) => categoryId === id).map(({ teamKey }) => teamKey);
+        return [{ id, label, weight, percentile, peers }];
+    });
+
+    if (
+        !build ||
+        !evidence.length ||
+        evidence.some(({ percentile, peers }) => percentile === null || peers.length < 2)
+    ) {
+        return { score: null, verdict: 'Fit unavailable', coverage: 'unavailable' as const, evidence };
+    }
+
+    const weightSum = evidence.reduce((sum, { weight }) => sum + weight, 0);
+    const score = evidence.reduce((sum, { weight, percentile }) => sum + weight * (percentile ?? 0), 0) / weightSum;
+    const partialTeams = new Set(build.teams.filter(({ partial }) => partial).map(({ teamKey }) => teamKey));
+    const partial = evidence.some(
+        ({ peers }) => peers.length !== build.teams.length || peers.some((key) => partialTeams.has(key))
+    );
+    let verdict = 'Moderate fit';
+    if (score >= 200 / 3) verdict = 'Strong fit';
+    else if (score <= 100 / 3) verdict = 'Poor fit';
+
+    return { score, verdict, coverage: partial ? ('partial' as const) : ('complete' as const), evidence };
 }
 
 /** Replace only the manager's row, using the same peer values for every scenario. */
@@ -234,6 +272,53 @@ export function compareMatchupCategories(
         if (lead === 0) return { categoryId, outcome: 'tied' };
 
         return { categoryId, outcome: lead > 0 ? 'ahead' : 'behind' };
+    });
+}
+
+/** Measure the credited gap in the direction that improves the manager's result. */
+export function compareYahooMatchupGaps(matchup: YahooMatchup, userTeamKey: string, profile: DraftProfile) {
+    const own = matchup.teams.find(({ teamKey }) => teamKey === userTeamKey);
+    const opponent = matchup.teams.find(({ teamKey }) => teamKey !== userTeamKey);
+    const outcomes = new Map(matchup.results.map(({ categoryId, outcome }) => [categoryId, outcome]));
+
+    return matchup.categories.map((category) => {
+        const outcome = outcomes.get(category.id) ?? 'unavailable';
+        const ownValue = valueFor(own?.values ?? {}, category.id);
+        const rivalValue = valueFor(opponent?.values ?? {}, category.id);
+        const margin =
+            matchup.coverage === 'unavailable' || outcome === 'unavailable' || ownValue === null || rivalValue === null
+                ? null
+                : directionalDelta(category, ownValue - rivalValue);
+
+        const weekly = matchup.weeklyRanks;
+        const values = new Map<string, number>();
+        if (matchup.week !== null && weekly && weekly.coverage !== 'unavailable') {
+            for (const team of weekly.teams) {
+                const value = valueFor(team.values, category.id);
+                if (value !== null) values.set(team.teamKey, value);
+            }
+        }
+        const range = values.size >= 4 ? Math.max(...values.values()) - Math.min(...values.values()) : 0;
+        const rangeShare = margin !== null && range > 0 ? Math.abs(margin) / range : null;
+        let guidance: 'swing' | 'concede' | null = null;
+
+        if (outcome === 'behind' && margin !== null && margin < 0 && category.key) {
+            if (profile.enabledCats.includes(category.key) && profile.stances[category.key] === 'punt') {
+                guidance = 'concede';
+            } else if (yahooBuildWeight(profile, category.key) > 0 && rangeShare !== null) {
+                // Decimal shooting rates can land a few ulps either side of a cutoff.
+                if (rangeShare <= 0.25 + RANGE_SHARE_EPSILON) guidance = 'swing';
+                if (rangeShare >= 0.5 - RANGE_SHARE_EPSILON) guidance = 'concede';
+            }
+        }
+
+        return {
+            category,
+            margin,
+            guidance,
+            rangeShare,
+            explicitPunt: category.key !== null && profile.stances[category.key] === 'punt'
+        };
     });
 }
 

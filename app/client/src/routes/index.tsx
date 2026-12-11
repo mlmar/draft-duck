@@ -95,9 +95,12 @@ function HomePage() {
         <PageShell wide className='max-w-4xl pt-0 pb-6 md:pt-0 md:pb-8'>
             <header className='page-masthead'>
                 <span className='text-lg font-bold tracking-tight'>draft duck</span>
-                <nav aria-label='Page navigation'>
+                <nav aria-label='Page navigation' className='flex flex-wrap justify-end gap-x-3'>
                     <Link to='/how-it-works' className='page-link'>
                         How it works
+                    </Link>
+                    <Link to='/draft' className='page-link'>
+                        Draft board
                     </Link>
                 </nav>
             </header>
@@ -114,7 +117,9 @@ function HomePage() {
                         <h2 id='builds-title' className='panel-title'>
                             Preset builds
                         </h2>
-                        <p className='mt-1 mb-0 text-sm text-muted-foreground'>Yahoo still scores punted categories.</p>
+                        <p className='mt-1 mb-0 text-sm text-muted-foreground'>
+                            Selecting a preset saves your build and opens Team. Yahoo still scores punted categories.
+                        </p>
                     </div>
                     <div className='flex flex-wrap gap-x-4'>
                         <LinkButton

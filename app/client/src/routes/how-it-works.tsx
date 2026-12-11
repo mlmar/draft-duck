@@ -22,9 +22,12 @@ function HowItWorksPage() {
 
     return (
         <PageShell className='gap-5 py-2 md:gap-6 md:py-4'>
-            <nav aria-label='Page navigation' className='border-b border-border'>
+            <nav aria-label='Page navigation' className='page-masthead'>
                 <Link to='/' className='page-link'>
                     <ArrowLeft aria-hidden='true' className='size-4' /> Home
+                </Link>
+                <Link to='/draft' className='page-link'>
+                    Draft board
                 </Link>
             </nav>
 
@@ -58,12 +61,12 @@ function HowItWorksPage() {
 
             <Card className='gap-2'>
                 <CardHeader>
-                    <h2 className='panel-title tabular-nums'>Blocks · Need · 10th of 12</h2>
+                    <h2 className='panel-title tabular-nums'>BLK · Need · 6th of 8</h2>
                 </CardHeader>
                 <CardContent>
                     <p className='m-0 text-muted-foreground'>
-                        Suppose you prioritized blocks and rank 10th in a 12-team league. Try a swap to see if it
-                        improves that rank.
+                        Blocks are a priority, and your current roster rates rank sixth among eight teams with data.
+                        Season rank can differ because it uses credited Yahoo totals.
                     </p>
                 </CardContent>
             </Card>
@@ -106,9 +109,20 @@ function HowItWorksPage() {
                         <p className='m-0'>
                             <strong>Roster</strong> compares season rates across teams with available stats. Strong and
                             Weak mark the top and bottom thirds. <strong>This week</strong> and <strong>Season</strong>{' '}
-                            show your Yahoo results.
+                            use credited Yahoo results. Overall roster fit is an average of league percentiles weighted
+                            by your saved priorities. Closest preset applies the same calculation to eligible presets
+                            using your actual roster.
                         </p>
                     </div>
+                </details>
+                <details id='weekly-gaps' className='scroll-mt-4'>
+                    <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How to read weekly gaps</summary>
+                    <p className='m-0 pb-3 text-muted-foreground'>
+                        Try to swing BLK when you’re behind by 1 and that gap is within a quarter of the league’s range
+                        this week. Consider conceding a weighted category when the deficit is at least half the range,
+                        or a saved punt when you’re trailing. Fewer turnovers are better and shooting gaps use
+                        percentage points.
+                    </p>
                 </details>
                 <details id='roster-change' className='scroll-mt-4'>
                     <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How scenarios work</summary>

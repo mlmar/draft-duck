@@ -2,7 +2,14 @@ import { measureBuildImpact } from '@/components/team/build-impact';
 import { PlayerSearchDrawer } from '@/components/team/player-search-drawer';
 import { RosterBuildChart, RosterBuildComparison } from '@/components/team/roster-build-chart';
 import { RosterBuildSettings } from '@/components/team/roster-build-settings';
-import { summarizeRosterFit } from '@/components/team/roster-insights';
+import {
+    closestRosterPresets,
+    comparableRosterFits,
+    fitLabel,
+    summarizeRosterFit,
+    type RosterFit,
+    type RosterPresetFit
+} from '@/components/team/roster-insights';
 import { Button } from '@/components/ui/button';
 import {
     Drawer,
@@ -17,6 +24,8 @@ import {
     analyzeYahooRosterScenario,
     archetypeLabel,
     isYahooReserveSlot,
+    ordinal,
+    scoreYahooRosterFit,
     type DraftProfile,
     type YahooCategory,
     type YahooLabPlayerSample,
@@ -52,6 +61,8 @@ function RosterFitSummary({
     categories,
     userTeamKey,
     actual,
+    fit,
+    presetFit,
     loading,
     error,
     children
@@ -60,38 +71,49 @@ function RosterFitSummary({
     categories: YahooCategory[];
     userTeamKey: string;
     actual?: YahooRosterBuild;
+    fit: RosterFit;
+    presetFit: RosterPresetFit;
     loading: boolean;
     error?: ReactNode;
     children: ReactNode;
 }) {
-    const { strongest, gap, hasWeightedCategories, hasMeasurements, complete } = summarizeRosterFit(
+    const { strongest, gap, hasWeightedCategories, hasMeasurements } = summarizeRosterFit(
         categories,
         profile,
         userTeamKey,
         actual
     );
 
-    let status = '';
+    let status = 'Complete coverage for weighted categories.';
     if (loading) status = 'Comparing your roster with your league…';
+    else if (!actual || actual.coverage === 'unavailable') status = 'Roster comparison coverage unavailable.';
     else if (!hasWeightedCategories) status = 'Your build gives no weight to the categories Yahoo returned.';
-    else if (!hasMeasurements) status = 'Roster comparisons are unavailable for your weighted categories.';
-    else if (!complete) status = 'Some Yahoo stats are missing. Ranks use the teams with available data.';
-    else if (!gap) status = 'No weighted categories rank in the bottom third.';
+    else if (fit.score === null) status = 'A league percentile is missing for one or more weighted categories.';
+    else if (fit.coverage === 'partial') status = 'Partial coverage. Ranks use the teams with available stats.';
+
+    const { winners, scores, evidence } = presetFit;
+    const best = winners[0];
 
     return (
-        <section aria-labelledby='roster-insights-title' className='min-w-0 md:panel-surface lg:grid lg:grid-cols-2'>
-            <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2 md:panel-inset md:py-3'>
+        <section aria-labelledby='roster-insights-title' className='panel-surface min-w-0 lg:grid lg:grid-cols-2'>
+            <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 panel-inset py-3'>
                 <div className='min-w-0'>
                     <h2 id='roster-insights-title' className='panel-title'>
                         Roster insights
                     </h2>
                     <p className='m-0 text-sm text-muted-foreground'>
                         {archetypeLabel(profile.archetypeId) ?? 'Custom build'}
+                        {!loading && (
+                            <>
+                                {' '}
+                                · <strong className='text-foreground'>{fitLabel(fit)}</strong>
+                            </>
+                        )}
                     </p>
                 </div>
                 {children}
             </div>
-            <div className='grid content-center gap-2 empty:hidden md:panel-inset md:rounded-b-lg md:border-t md:border-border md:bg-muted/40 md:py-3 lg:rounded-tr-lg lg:rounded-bl-none lg:border-t-0 lg:border-l'>
+            <div className='grid content-center gap-2 empty:hidden panel-inset border-t border-border py-3 lg:border-t-0 lg:border-l'>
                 {(gap || strongest) && (
                     <dl className='m-0 grid grid-cols-2 gap-x-3 gap-y-2 lg:max-w-lg'>
                         {gap && (
@@ -100,7 +122,7 @@ function RosterFitSummary({
                                 <dd className='m-0 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums'>
                                     <strong className='text-base'>{gap.label}</strong>
                                     <span>
-                                        Rank {gap.rank} of {gap.comparableTeams}
+                                        {ordinal(gap.rank)} of {gap.comparableTeams}
                                     </span>
                                 </dd>
                             </div>
@@ -111,7 +133,7 @@ function RosterFitSummary({
                                 <dd className='m-0 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums'>
                                     <strong className='text-base'>{strongest.label}</strong>
                                     <span>
-                                        Rank {strongest.rank} of {strongest.comparableTeams}
+                                        {ordinal(strongest.rank)} of {strongest.comparableTeams}
                                     </span>
                                 </dd>
                             </div>
@@ -125,6 +147,37 @@ function RosterFitSummary({
                 )}
                 {error}
             </div>
+            {!loading && (
+                <div className='panel-inset border-t border-border py-3 lg:col-span-2'>
+                    <h3 className='panel-title'>Closest preset{winners.length > 1 && ' · Tie'}</h3>
+                    {best ? (
+                        <>
+                            <p className='mt-1 mb-0'>
+                                {winners.map((id) => archetypeLabel(id)).join(', ')} · {scores.get(best)}/100
+                            </p>
+                            <p className='mt-1 mb-0 text-sm text-muted-foreground'>
+                                Weighted fit on your actual roster. Use Change build to compare scores and confirm a
+                                preset.
+                            </p>
+                            <ul
+                                aria-label='Preset comparison evidence'
+                                className='m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm tabular-nums'
+                            >
+                                {evidence.map(({ label, percentile, comparableTeams }) => (
+                                    <li key={label}>
+                                        {label} · {Math.round(percentile ?? 0)}/100 · {comparableTeams} teams
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    ) : (
+                        <p className='mt-1 mb-0 text-sm text-muted-foreground'>
+                            Preset fit unavailable. The comparison needs league percentiles across your enabled league
+                            categories.
+                        </p>
+                    )}
+                </div>
+            )}
         </section>
     );
 }
@@ -224,8 +277,24 @@ export function TeamLab({
         if (unavailable) status += ` · ${unavailable} unavailable`;
     }
 
+    const actualFit = scoreYahooRosterFit(categories, actual, profile);
+    const scenarioFit = scenario ? scoreYahooRosterFit(categories, scenario, profile) : undefined;
+    const fitComparable = scenarioFit !== undefined && comparableRosterFits(actualFit, scenarioFit);
+    const presetFit = closestRosterPresets(categories, profile, actual);
+
     const canTryScenario = snapshot?.roster.some(({ included }) => included) && !refreshing;
-    const comparison = { categories, profile, userTeamKey: league.userTeamKey, actual, scenario, impact, loading };
+    const comparison = {
+        categories,
+        profile,
+        userTeamKey: league.userTeamKey,
+        actual,
+        scenario,
+        actualFit,
+        scenarioFit,
+        fitComparable,
+        impact,
+        loading
+    };
 
     return (
         <div className='grid min-w-0 gap-4'>
@@ -234,17 +303,14 @@ export function TeamLab({
                 categories={categories}
                 userTeamKey={league.userTeamKey}
                 actual={actual}
+                fit={actualFit}
+                presetFit={presetFit}
                 loading={loading}
                 error={error}
             >
                 <Button
                     type='button'
                     variant={open ? 'secondary' : 'default'}
-                    className={cn(
-                        'max-md:rounded-full',
-                        open &&
-                            'max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-muted-foreground max-md:hover:bg-muted max-md:active:bg-muted'
-                    )}
                     aria-pressed={open}
                     disabled={!open && !canTryScenario}
                     onClick={toggleScenario}
@@ -283,7 +349,7 @@ export function TeamLab({
                                     ref={buildFitTriggerRef}
                                     type='button'
                                     variant='secondary'
-                                    className='justify-self-start rounded-full px-3 md:hidden'
+                                    className='justify-self-start px-3 md:hidden'
                                 >
                                     View build fit
                                 </Button>
@@ -353,16 +419,15 @@ export function TeamLab({
                 )}
 
                 <div className='grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start'>
-                    <section className='min-w-0 md:panel-surface' aria-labelledby='your-roster-title'>
-                        <header className='flex flex-wrap items-center justify-between gap-2 pb-2 md:panel-inset md:border-b md:border-border md:py-2'>
+                    <section className='min-w-0 panel-surface' aria-labelledby='your-roster-title'>
+                        <header className='flex flex-wrap items-center justify-between gap-2 panel-inset border-b border-border py-2'>
                             <h3 ref={rosterHeadingRef} id='your-roster-title' tabIndex={-1} className='panel-title'>
-                                Your roster
+                                {replacements.size > 0 ? 'Scenario roster' : 'Your roster'}
                             </h3>
                             {open ? (
                                 <Button
                                     type='button'
                                     variant='outline'
-                                    className='max-md:border-transparent max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-muted-foreground max-md:active:bg-muted'
                                     disabled={!replacements.size}
                                     onClick={() => setReplacements(new Map())}
                                 >
@@ -380,7 +445,7 @@ export function TeamLab({
                             )}
                         </header>
                         {roster.length > 0 ? (
-                            <ul className='m-0 list-none divide-y divide-border max-md:panel-surface max-md:px-3 md:panel-inset'>
+                            <ul className='m-0 list-none divide-y divide-border panel-inset'>
                                 {roster.map((entry) => {
                                     const replacement = replacements.get(entry.playerKey);
                                     const included = entry.position !== null && !isYahooReserveSlot(entry.position);
@@ -420,7 +485,7 @@ export function TeamLab({
                                                         <Button
                                                             type='button'
                                                             variant='ghost'
-                                                            className='px-2 max-md:font-medium max-md:text-muted-foreground max-md:active:bg-muted'
+                                                            className='px-2'
                                                             aria-label={`Undo replacement for ${entry.name}`}
                                                             onClick={() => undo(entry.playerKey)}
                                                         >
@@ -430,7 +495,7 @@ export function TeamLab({
                                                     <Button
                                                         type='button'
                                                         variant='outline'
-                                                        className='px-3 max-md:border-transparent max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-primary max-md:active:bg-muted'
+                                                        className='px-3'
                                                         aria-label={`Replace ${name}`}
                                                         onClick={(event) => {
                                                             triggerRef.current = event.currentTarget;
@@ -452,8 +517,8 @@ export function TeamLab({
                         )}
                     </section>
 
-                    <div className='min-w-0 max-md:border-t max-md:border-border md:panel-surface md:overflow-hidden lg:sticky lg:top-4'>
-                        <RosterBuildSettings profile={profile} />
+                    <div className='min-w-0 panel-surface overflow-hidden lg:sticky lg:top-4'>
+                        <RosterBuildSettings profile={profile} presetFit={presetFit} />
                         {!mobileScenario && <RosterBuildChart headingId={headingId} {...comparison} />}
                     </div>
                 </div>

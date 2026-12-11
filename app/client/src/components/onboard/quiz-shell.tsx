@@ -84,7 +84,7 @@ export function QuizShell({
                         <Button
                             type='button'
                             onClick={onContinue}
-                            className='h-auto min-h-11 w-full px-4 py-2 text-sm whitespace-normal sm:w-auto sm:text-base'
+                            className='h-auto min-h-11 w-full px-4 py-2 whitespace-normal sm:w-auto'
                         >
                             {continueLabel} <ArrowRight aria-hidden='true' />
                         </Button>

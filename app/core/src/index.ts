@@ -6,9 +6,11 @@ export {
     analyzeYahooRosterScenario,
     categoryRankPercentiles,
     compareMatchupCategories,
+    compareYahooMatchupGaps,
     prepareYahooSwapAdvice,
     rankSeasonCategories,
     recommendYahooSwaps,
+    scoreYahooRosterFit,
     yahooBuildWeight
 } from './league-analysis.ts';
 export { isYahooReserveSlot } from './league-data.ts';
