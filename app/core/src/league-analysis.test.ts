@@ -4,8 +4,10 @@ import {
     analyzeYahooRosterScenario,
     categoryRankPercentiles,
     compareMatchupCategories,
+    compareYahooMatchupGaps,
     rankSeasonCategories,
-    recommendYahooSwaps
+    recommendYahooSwaps,
+    scoreYahooRosterFit
 } from './league-analysis.ts';
 import type {
     YahooCategory,
@@ -457,5 +459,86 @@ describe('Yahoo swap recommendations', () => {
         const workable = recommendYahooSwaps(input);
         expect(workable.recommendations[0]?.pickup).toBe(candidate);
         expect(workable.emptyReason).toBeUndefined();
+    });
+});
+
+describe('weekly matchup decisions', () => {
+    const categories = [points, assists, fieldGoals, turnovers];
+    const teams = [
+        team('you', { '12': 4, '15': 0, '5': 0.45, '19': 4 }),
+        team('opponent', { '12': 5, '15': 0, '5': 0.5, '19': 2 }),
+        team('peer-1', { '12': 6, '15': 2, '5': 0.55, '19': 3 }),
+        team('peer-2', { '12': 2, '15': 4, '5': 0.5, '19': 2 })
+    ];
+
+    it('uses threshold-inclusive gaps, respects stat direction, and leaves ties without guidance', () => {
+        const result = matchup(categories, teams.slice(0, 2));
+        result.weeklyRanks = season(categories, teams);
+
+        const [pts, ast, fg, tov] = compareYahooMatchupGaps(result, 'you', profile);
+
+        expect(pts).toMatchObject({ margin: -1, rangeShare: 0.25, guidance: 'swing' });
+        expect(ast).toMatchObject({ margin: 0, guidance: null });
+        expect(fg?.margin).toBeCloseTo(-0.05);
+        expect(fg?.guidance).toBe('concede');
+        expect(tov).toMatchObject({ margin: -2, guidance: 'concede' });
+    });
+
+    it('keeps observed margins with sparse peer coverage and allows trailing explicit punts', () => {
+        const result = matchup(categories, [teams[0]!, team('opponent', { '12': 5, '15': null, '19': 8 })]);
+        result.weeklyRanks = season(categories, teams.slice(0, 3));
+
+        const [pts, ast, fg, tov] = compareYahooMatchupGaps(result, 'you', { ...profile, stances: { pts: 'punt' } });
+
+        expect(pts).toMatchObject({ margin: -1, rangeShare: null, guidance: 'concede', explicitPunt: true });
+        expect(ast).toMatchObject({ margin: null, guidance: null });
+        expect(fg).toMatchObject({ margin: null, guidance: null });
+        expect(tov).toMatchObject({ margin: 4, rangeShare: null, guidance: null });
+        expect(compareYahooMatchupGaps(result, 'you', profile)[0]?.guidance).toBeNull();
+    });
+});
+
+describe('weighted roster verdict', () => {
+    const categories = [points, assists];
+    const build = analyzeYahooRosterBuild(
+        categories,
+        [
+            { teamKey: 'you', name: 'You', partial: false, players: [{ values: { '12': 10, '15': 3 }, shooting: {} }] },
+            {
+                teamKey: 'peer',
+                name: 'Peer',
+                partial: false,
+                players: [{ values: { '12': 3, '15': 10 }, shooting: {} }]
+            }
+        ],
+        'you'
+    );
+
+    it('uses priority weights and the existing thirds for the verdict', () => {
+        const strong = { ...profile, stances: { pts: 'custom' } as const, intensity: { pts: 2 } };
+        const poor = { ...profile, stances: { ast: 'custom' } as const, intensity: { ast: 2 } };
+
+        expect(scoreYahooRosterFit(categories, build, strong)).toMatchObject({
+            score: 200 / 3,
+            verdict: 'Strong fit',
+            coverage: 'complete'
+        });
+        expect(scoreYahooRosterFit(categories, build, poor)).toMatchObject({ score: 100 / 3, verdict: 'Poor fit' });
+        expect(scoreYahooRosterFit(categories, build, profile)).toMatchObject({ score: 50, verdict: 'Moderate fit' });
+    });
+
+    it('flags partial peers and requires measurements in every weighted category', () => {
+        const partial = {
+            ...build,
+            teams: [...build.teams, { teamKey: 'missing', name: 'Missing', partial: true, values: {} }]
+        };
+        const missing = { ...partial, strengths: { ...partial.strengths, '15': null } };
+
+        expect(scoreYahooRosterFit(categories, partial, profile)).toMatchObject({ score: 50, coverage: 'partial' });
+        expect(scoreYahooRosterFit(categories, missing, profile)).toMatchObject({
+            score: null,
+            coverage: 'unavailable'
+        });
+        expect(scoreYahooRosterFit(categories, undefined, profile).verdict).toBe('Fit unavailable');
     });
 });

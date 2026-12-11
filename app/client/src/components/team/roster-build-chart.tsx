@@ -1,9 +1,10 @@
-import { strengthLabel } from '@/components/team/roster-insights';
+import { fitLabel, priorityLabels, strengthLabel, type RosterFit } from '@/components/team/roster-insights';
 import type { BuildImpact } from '@/components/team/build-impact';
 import { LeagueStatus, StatPlaceholder } from '@/components/team/league-loading';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatTuner, ordinal, profileWeight } from '@draft-duck/core';
-import type { CatStance, DraftProfile, YahooCategory, YahooRosterBuild } from '@draft-duck/core';
+import type { DraftProfile, YahooCategory, YahooRosterBuild } from '@draft-duck/core';
+import { statDelta } from '@/lib/format-stats';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
@@ -13,11 +14,12 @@ type RosterBuildComparisonProps = {
     userTeamKey: string;
     actual?: YahooRosterBuild;
     scenario?: YahooRosterBuild;
+    actualFit: RosterFit;
+    scenarioFit?: RosterFit;
+    fitComparable: boolean;
     impact?: BuildImpact;
     loading: boolean;
 };
-
-const priorityLabels: Record<CatStance, string> = { need: 'Need', neutral: 'Neutral', punt: 'Punt', custom: 'Custom' };
 
 function StrengthCell({
     build,
@@ -39,6 +41,7 @@ function StrengthCell({
     const percentile = build?.strengths[categoryId] ?? null;
     const strength = strengthLabel(percentile);
     const rank = build?.ranks.find((row) => row.categoryId === categoryId && row.teamKey === userTeamKey)?.rank;
+    const comparableTeams = build?.ranks.filter((row) => row.categoryId === categoryId).length;
     const weakNeed = strength === 'Weak' && needsCategory;
     const change = impact?.changes.get(categoryId);
 
@@ -61,8 +64,8 @@ function StrengthCell({
                 {label}
                 {weakNeed && <span className='sr-only'> for your build</span>}
                 {rank !== undefined && percentile !== null && (
-                    <span className='ml-1 text-sm font-normal text-muted-foreground tabular-nums max-md:inline-block max-md:whitespace-nowrap'>
-                        {ordinal(rank)}
+                    <span className='ml-1 text-sm font-normal text-muted-foreground tabular-nums '>
+                        {ordinal(rank)} of {comparableTeams}
                     </span>
                 )}
             </span>
@@ -85,10 +88,7 @@ function StrengthCell({
 
 export function RosterBuildChart({ headingId, ...comparison }: RosterBuildComparisonProps & { headingId: string }) {
     return (
-        <section
-            className='min-w-0 py-3 max-md:[&_[data-slot=table-container]]:panel-surface max-md:[&_th:first-child]:pl-2 md:panel-inset'
-            aria-labelledby={headingId}
-        >
+        <section className='min-w-0 panel-inset py-3' aria-labelledby={headingId}>
             <h3 id={headingId} tabIndex={-1} className='panel-title scroll-mt-24 lg:scroll-mt-4'>
                 Build fit
             </h3>
@@ -103,6 +103,9 @@ export function RosterBuildComparison({
     userTeamKey,
     actual,
     scenario,
+    actualFit,
+    scenarioFit,
+    fitComparable,
     impact,
     loading
 }: RosterBuildComparisonProps) {
@@ -152,12 +155,41 @@ export function RosterBuildComparison({
         );
     }
 
+    const fitChange =
+        fitComparable && actualFit.score !== null && scenarioFit?.score != null
+            ? Math.round(scenarioFit.score) - Math.round(actualFit.score)
+            : null;
+
     return (
         <>
+            <p className='mt-1 mb-2 text-sm text-muted-foreground'>
+                Current roster rates · Rank denominators count teams with available stats.
+            </p>
+            {scenarioFit && (
+                <div className='mb-3 grid gap-1 border-y border-border py-2 text-sm' aria-live='polite'>
+                    <span>
+                        Actual roster · <strong>{fitLabel(actualFit)}</strong>
+                    </span>
+                    <span>
+                        Scenario roster · <strong>{fitLabel(scenarioFit)}</strong>
+                    </span>
+                    {fitChange !== null && (
+                        <span>
+                            {fitChange === 0 ? 'No overall fit change' : `${statDelta(fitChange)} overall fit points`}
+                        </span>
+                    )}
+                    {!fitComparable && (
+                        <span className='text-muted-foreground'>
+                            Fit change unavailable without matching category and peer coverage.
+                        </span>
+                    )}
+                </div>
+            )}
             <LeagueStatus>{notice}</LeagueStatus>
             <Table
                 containerLabel='Saved priorities, actual roster, and scenario'
                 aria-busy={loading}
+                containerClassName='panel-surface'
                 className='table-fixed text-sm'
             >
                 <colgroup>
@@ -168,7 +200,7 @@ export function RosterBuildComparison({
                 </colgroup>
                 <TableHeader className='bg-muted'>
                     <TableRow>
-                        <TableHead scope='col' className='p-0'>
+                        <TableHead scope='col' className='px-2'>
                             Cat.
                         </TableHead>
                         <TableHead scope='col' className='px-2 whitespace-normal max-md:py-1'>
@@ -185,7 +217,7 @@ export function RosterBuildComparison({
                 <TableBody>
                     {rows.map(({ id, label, stance, weight }) => (
                         <TableRow key={id}>
-                            <TableHead scope='row' className='h-auto py-1.5 pr-1 pl-0 whitespace-normal wrap-anywhere'>
+                            <TableHead scope='row' className='h-auto py-1.5 pr-1 pl-2 whitespace-normal wrap-anywhere'>
                                 {label}
                             </TableHead>
                             <TableCell className='px-2 py-1.5 whitespace-normal'>

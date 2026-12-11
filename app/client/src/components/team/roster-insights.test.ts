@@ -1,6 +1,7 @@
+import { scoreYahooRosterFit } from '@draft-duck/core';
 import type { DraftProfile, YahooCategory, YahooRosterBuild, YahooValues } from '@draft-duck/core';
 import { describe, expect, it } from 'vitest';
-import { strengthLabel, summarizeRosterFit } from './roster-insights';
+import { closestRosterPresets, comparableRosterFits, strengthLabel, summarizeRosterFit } from './roster-insights';
 
 const categories: YahooCategory[] = [
     { id: 'pts', label: 'PTS', key: 'pts', direction: 'higher' },
@@ -65,5 +66,46 @@ describe('roster fit summary', () => {
         expect(full).toMatchObject({ gap: undefined, complete: true, hasMeasurements: true });
         expect(partial).toMatchObject({ gap: undefined, complete: false, hasMeasurements: true });
         expect(noOverlap).toMatchObject({ hasWeightedCategories: false, hasMeasurements: false });
+    });
+});
+
+describe('preset and scenario fit comparisons', () => {
+    const comparison = categories.filter(({ key }) => key === 'pts' || key === 'blk');
+    const saved = {
+        ...profile,
+        enabledCats: ['pts', 'blk'] as DraftProfile['enabledCats'],
+        stances: {},
+        intensity: {}
+    };
+
+    it('finds the closest eligible preset when its saved weights favor the stronger category', () => {
+        const actual = rosterBuild({ pts: 0, blk: 100 });
+
+        const preset = closestRosterPresets(comparison, saved, actual);
+
+        expect(preset.winners).toEqual(['stocks']);
+        expect(preset.scores.get('stocks')).toBe(100);
+        expect(preset.scores.has('puntFt')).toBe(false);
+    });
+
+    it('reports a tie at display precision and withholds comparisons with missing categories', () => {
+        const close = rosterBuild({ pts: 50, blk: 50.4 });
+        const missing = rosterBuild({ pts: 50, blk: null }, 'partial');
+
+        expect(closestRosterPresets(comparison, saved, close).winners).toEqual(['balanced', 'guards', 'stocks']);
+        expect(closestRosterPresets(comparison, saved, missing).winners).toEqual([]);
+    });
+
+    it('requires the same peer identities even when both comparisons have equal denominators', () => {
+        const build = rosterBuild({ pts: 50, blk: 50 });
+        const otherPeers = {
+            ...build,
+            ranks: build.ranks.map((rank) => (rank.teamKey === 'third' ? { ...rank, teamKey: 'different' } : rank))
+        };
+        const before = scoreYahooRosterFit(comparison, build, saved);
+        const after = scoreYahooRosterFit(comparison, otherPeers, saved);
+
+        expect(comparableRosterFits(before, before)).toBe(true);
+        expect(comparableRosterFits(before, after)).toBe(false);
     });
 });

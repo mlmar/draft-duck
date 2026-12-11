@@ -1,8 +1,10 @@
 import { LeagueStatus, StatPlaceholder } from '@/components/team/league-loading';
-import { shortDate, statValue } from '@/lib/format-stats';
+import { priorityLabels } from '@/components/team/roster-insights';
+import { matchupMargin, shortDate, statValue } from '@/lib/format-stats';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { categoryRankPercentiles, compareMatchupCategories, ordinal } from '@draft-duck/core';
+import { categoryRankPercentiles, compareMatchupCategories, compareYahooMatchupGaps, ordinal } from '@draft-duck/core';
 import type {
+    DraftProfile,
     YahooCategory,
     YahooLeague,
     YahooMatchup,
@@ -21,9 +23,9 @@ const wrappingHeading = 'whitespace-normal max-md:py-1';
 
 function TeamName({ name, isYours }: { name: string; isYours?: boolean }) {
     return (
-        <span className='inline-flex max-w-full gap-1 max-md:items-baseline max-md:align-middle md:inline md:wrap-anywhere md:whitespace-normal'>
-            <span className='max-md:truncate'>{name}</span>
-            {isYours && <span className='shrink-0 whitespace-nowrap'> (you)</span>}
+        <span className='whitespace-normal wrap-anywhere'>
+            {name}
+            {isYours && ' (you)'}
         </span>
     );
 }
@@ -83,7 +85,7 @@ export function LeagueRosters({ league, children }: { league: YahooLeague; child
                         {otherTeams.map((team) => (
                             <details key={team.teamKey} className='panel-inset'>
                                 <summary
-                                    className='min-h-11 list-inside cursor-pointer truncate py-2.5 font-medium'
+                                    className='min-h-11 list-inside cursor-pointer wrap-anywhere py-2.5 font-medium'
                                     title={team.name}
                                 >
                                     {team.name}
@@ -121,6 +123,12 @@ export function LeagueRosters({ league, children }: { league: YahooLeague; child
     );
 }
 
+function savedPriority(category: YahooCategory, profile: DraftProfile) {
+    if (!category.key || !profile.enabledCats.includes(category.key)) return 'Outside build';
+
+    return priorityLabels[profile.stances[category.key] ?? 'neutral'];
+}
+
 function rankBackground(percentile: number | undefined) {
     if (percentile === undefined) return undefined;
 
@@ -133,12 +141,14 @@ function rankBackground(percentile: number | undefined) {
 export function LeagueSeason({
     season,
     league,
+    profile,
     loading,
     error,
     beforeTable
 }: {
     season?: YahooSeason;
     league: YahooLeague;
+    profile: DraftProfile;
     loading: boolean;
     error?: ReactNode;
     beforeTable?: ReactNode;
@@ -178,6 +188,9 @@ export function LeagueSeason({
                 <h3 id='season-title' className='panel-title mb-3'>
                     Season category ranks
                 </h3>
+                <p className='mt-0 mb-2 text-sm text-muted-foreground'>
+                    Yahoo credited season results · Ranks count teams with available totals.
+                </p>
                 <LeagueStatus>{notice}</LeagueStatus>
                 {beforeTable}
                 <Table
@@ -201,6 +214,10 @@ export function LeagueSeason({
                         {ranked.categories.map((category) => {
                             const rank = yourRanks.get(category.id);
                             const comparison = percentiles.get(category.id)?.get(userTeamKey);
+                            const rankLabel =
+                                rank !== undefined && comparison
+                                    ? `${ordinal(rank)} of ${comparison.comparableTeams}`
+                                    : 'Unavailable';
                             // Match the league heatmap's tie treatment. A lone measurement has no comparison to shade.
                             const rankPercentile =
                                 comparison && comparison.comparableTeams >= 2 ? comparison.percentile : undefined;
@@ -209,6 +226,9 @@ export function LeagueSeason({
                                 <TableRow key={category.id}>
                                     <TableHead scope='row' className={cn('text-sm', wrappingHeading)}>
                                         {category.label}
+                                        <span className='block font-normal text-muted-foreground'>
+                                            {savedPriority(category, profile)}
+                                        </span>
                                     </TableHead>
                                     <TableCell className={statCell}>
                                         {loading ? (
@@ -217,8 +237,11 @@ export function LeagueSeason({
                                             statValue(category, yourTeam?.values[category.id])
                                         )}
                                     </TableCell>
-                                    <TableCell className={statCell} style={rankBackground(rankPercentile)}>
-                                        {loading ? <StatPlaceholder /> : (rank ?? 'Unavailable')}
+                                    <TableCell
+                                        className={cn(statCell, wrappingHeading)}
+                                        style={rankBackground(rankPercentile)}
+                                    >
+                                        {loading ? <StatPlaceholder /> : rankLabel}
                                     </TableCell>
                                 </TableRow>
                             );
@@ -229,6 +252,7 @@ export function LeagueSeason({
 
             <LeagueRankHeatmap
                 ranked={ranked}
+                profile={profile}
                 userTeamKey={userTeamKey}
                 title='All teams’ Yahoo totals and ranks'
                 label='All teams’ season category totals'
@@ -274,6 +298,7 @@ function TeamComparisonScore({
 
 export function LeagueRankHeatmap({
     ranked,
+    profile,
     userTeamKey,
     title,
     label,
@@ -282,6 +307,7 @@ export function LeagueRankHeatmap({
     basis = 'credited'
 }: {
     ranked: Pick<YahooSeason, 'categories' | 'ranks'> & { teams: (YahooTeamStats & { partial?: boolean })[] };
+    profile: DraftProfile;
     userTeamKey: string;
     title: string;
     label: string;
@@ -312,8 +338,15 @@ export function LeagueRankHeatmap({
             </h3>
             {isRoster && (
                 <p className='mt-0 max-w-prose text-sm text-muted-foreground'>
-                    Current rosters compared using Yahoo season rates. Counting stats are averaged per player, shooting
-                    percentages use combined makes and attempts, and fewer turnovers rank higher.
+                    Current roster rates use Yahoo season samples. Counting stats are averaged per player, shooting
+                    percentages use combined makes and attempts, and fewer turnovers rank higher. Ranks count teams with
+                    available stats. Category headers show your saved priorities.
+                </p>
+            )}
+            {!isRoster && (
+                <p className='mt-0 mb-2 text-sm text-muted-foreground'>
+                    {basis === 'weekly' ? 'Yahoo credited results for this week.' : 'Yahoo credited season results.'}{' '}
+                    Ranks count teams with available totals. Category headers show your saved priorities.
                 </p>
             )}
             {basis === 'weekly' && (
@@ -340,6 +373,9 @@ export function LeagueRankHeatmap({
                         {ranked.categories.map((category) => (
                             <TableHead key={category.id} scope='col' className={cn(categoryCell, wrappingHeading)}>
                                 {category.label}
+                                <span className='block font-normal text-muted-foreground'>
+                                    {savedPriority(category, profile)}
+                                </span>
                             </TableHead>
                         ))}
                     </TableRow>
@@ -389,7 +425,9 @@ export function LeagueRankHeatmap({
                                             {!loading && value != null && statValue(category, value)}
                                         </span>
                                         <span className='block min-h-5 text-sm text-muted-foreground'>
-                                            {rank !== undefined && ordinal(rank)}
+                                            {rank !== undefined &&
+                                                strength &&
+                                                `${ordinal(rank)} of ${strength.comparableTeams}`}
                                         </span>
                                     </TableCell>
                                 );
@@ -404,10 +442,12 @@ export function LeagueRankHeatmap({
 
 export function LeagueRosterHeatmap({
     league,
+    profile,
     build,
     loading
 }: {
     league: Pick<YahooLeague, 'categories' | 'teams' | 'userTeamKey'>;
+    profile: DraftProfile;
     build?: YahooRosterBuild;
     loading: boolean;
 }) {
@@ -421,6 +461,7 @@ export function LeagueRosterHeatmap({
                 teams: build?.teams ?? league.teams.map(({ teamKey, name }) => ({ teamKey, name, values: {} })),
                 ranks: build?.ranks ?? []
             }}
+            profile={profile}
             userTeamKey={league.userTeamKey}
             title='All league rosters'
             label='All league rosters by category'
@@ -447,9 +488,11 @@ function withLeagueTeams(league: YahooLeague, season?: YahooSeason) {
 export function LeagueWeek({
     matchup,
     league,
+    profile,
     loading
 }: {
     matchup?: YahooMatchup;
+    profile: DraftProfile;
     league: YahooLeague;
     loading: boolean;
 }) {
@@ -467,6 +510,7 @@ export function LeagueWeek({
     return (
         <LeagueRankHeatmap
             ranked={ranked}
+            profile={profile}
             userTeamKey={league.userTeamKey}
             title={week == null ? 'Weekly league ranks' : `Week ${week} league ranks`}
             label='All teams’ weekly category totals'
@@ -483,12 +527,14 @@ const leadingCell = `${statCell} bg-[var(--heat-good)] font-semibold`;
 export function LeagueMatchup({
     matchup,
     league,
+    profile,
     loading,
     error,
     beforeTable
 }: {
     matchup?: YahooMatchup;
     league: YahooLeague;
+    profile: DraftProfile;
     loading: boolean;
     error?: ReactNode;
     beforeTable?: ReactNode;
@@ -506,6 +552,9 @@ export function LeagueMatchup({
     const categories = matchup?.categories ?? league.categories;
     const outcomes = new Map(matchup?.results.map(({ categoryId, outcome }) => [categoryId, outcome]));
     const score = countCategoryOutcomes(categories.map(({ id }) => outcomes.get(id) ?? 'unavailable'));
+    const gaps = matchup ? compareYahooMatchupGaps(matchup, userTeamKey, profile) : [];
+    const margins = new Map(gaps.map(({ category, margin }) => [category.id, margin]));
+    const guidance = gaps.filter(({ guidance }) => guidance !== null);
     const hasScore = score.ahead + score.behind + score.tied > 0;
     let notice = error;
 
@@ -537,7 +586,7 @@ export function LeagueMatchup({
 
     return (
         <section aria-labelledby='matchup-title' className='min-w-0'>
-            <header className='mb-3 flex items-center justify-between gap-x-2 md:panel-surface md:panel-inset md:py-3'>
+            <header className='mb-3 flex items-center justify-between gap-x-2 panel-surface panel-inset py-3'>
                 <div className='min-w-0'>
                     <h3 id='matchup-title' className='panel-title'>
                         Matchup
@@ -564,6 +613,35 @@ export function LeagueMatchup({
                 {loading && <StatPlaceholder className='self-center w-32' />}
             </header>
             <LeagueStatus>{notice}</LeagueStatus>
+            {hasScore && !unavailable && (
+                <section aria-labelledby='weekly-decisions' className='panel-surface panel-inset mb-3 py-3'>
+                    <h4 id='weekly-decisions' className='panel-title'>
+                        Weekly decisions
+                    </h4>
+                    <p className='mt-1 mb-0 text-sm text-muted-foreground'>
+                        Guidance from current Yahoo credited results and your saved priorities.
+                    </p>
+                    {guidance.length ? (
+                        <ul className='m-0 mt-2 list-none divide-y divide-border p-0 text-sm'>
+                            {guidance.map(({ category, margin, guidance, rangeShare, explicitPunt }) => (
+                                <li key={category.id} className='py-2'>
+                                    <strong>
+                                        {guidance === 'swing' ? 'Try to swing' : 'Consider conceding'} {category.label}
+                                    </strong>
+                                    {' · '}
+                                    {matchupMargin(category, margin)}
+                                    {' · '}
+                                    {explicitPunt
+                                        ? 'Saved punt'
+                                        : `${Math.round((rangeShare ?? 0) * 100)}% of this week’s league range`}
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className='mt-2 mb-0 text-sm'>No swing or concede callouts from the available results.</p>
+                    )}
+                </section>
+            )}
             {beforeTable}
             <Table
                 aria-busy={loading}
@@ -589,7 +667,11 @@ export function LeagueMatchup({
                             <TableRow key={category.id}>
                                 <TableHead scope='row' className={cn('text-sm', wrappingHeading)}>
                                     {category.label}
-                                    {outcome === 'tied' && <span className='sr-only'> Tied</span>}
+                                    {!loading && (
+                                        <span className='block font-normal text-muted-foreground'>
+                                            {matchupMargin(category, margins.get(category.id) ?? null)}
+                                        </span>
+                                    )}
                                 </TableHead>
                                 <TableCell className={outcome === 'ahead' ? leadingCell : statCell}>
                                     {loading ? <StatPlaceholder /> : statValue(category, yourTeam?.values[category.id])}
