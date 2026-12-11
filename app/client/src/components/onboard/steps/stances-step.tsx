@@ -1,6 +1,7 @@
 import type { QuizStepProps } from '@/components/onboard/step-types';
 import { setCatStance } from '@/lib/quiz';
 import { CAT_LABELS, type CatStance } from '@draft-duck/core';
+import { useId } from 'react';
 import { cn } from '@/lib/utils';
 
 const STANCES: { value: Exclude<CatStance, 'custom'>; label: string }[] = [
@@ -11,6 +12,8 @@ const STANCES: { value: Exclude<CatStance, 'custom'>; label: string }[] = [
 
 // Three-segment bar. Custom is empty selection plus a label, not a fourth radio.
 export function StanceBar({ value, onChange }: QuizStepProps) {
+    const groupId = useId();
+
     return (
         <div className='divide-y divide-border'>
             {value.enabledCats.map((cat) => {
@@ -32,23 +35,30 @@ export function StanceBar({ value, onChange }: QuizStepProps) {
                             {STANCES.map((stance) => {
                                 const isSelected = !isCustom && selected === stance.value;
                                 return (
-                                    <button
-                                        key={stance.value}
-                                        type='button'
-                                        role='radio'
-                                        aria-checked={isSelected}
-                                        onClick={() => onChange(setCatStance(value, cat, stance.value))}
-                                        className={cn(
-                                            'h-11 rounded-md px-1 text-sm',
-                                            isSelected && stance.value === 'punt' && 'bg-muted text-muted-foreground',
-                                            isSelected &&
-                                                stance.value !== 'punt' &&
-                                                'bg-primary text-primary-foreground',
-                                            !isSelected && 'bg-transparent text-muted-foreground hover:bg-muted/60'
-                                        )}
-                                    >
-                                        {stance.label}
-                                    </button>
+                                    <label key={stance.value} className='relative'>
+                                        <input
+                                            className='peer sr-only'
+                                            type='radio'
+                                            name={`${groupId}-${cat}`}
+                                            value={stance.value}
+                                            checked={isSelected}
+                                            onChange={() => onChange(setCatStance(value, cat, stance.value))}
+                                        />
+                                        <span
+                                            className={cn(
+                                                'flex h-11 cursor-pointer items-center justify-center rounded-md px-1 text-sm peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50',
+                                                isSelected &&
+                                                    stance.value === 'punt' &&
+                                                    'bg-muted text-muted-foreground',
+                                                isSelected &&
+                                                    stance.value !== 'punt' &&
+                                                    'bg-primary text-primary-foreground',
+                                                !isSelected && 'text-muted-foreground hover:bg-muted/60'
+                                            )}
+                                        >
+                                            {stance.label}
+                                        </span>
+                                    </label>
                                 );
                             })}
                         </div>

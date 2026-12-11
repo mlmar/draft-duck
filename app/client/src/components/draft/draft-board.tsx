@@ -182,13 +182,25 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
             ref={settingsButtonRef}
             type='button'
             variant='outline'
+            size={isDesktop ? 'default' : 'icon'}
+            className={!isDesktop ? 'col-start-2 row-start-1 justify-self-end' : undefined}
             aria-label='Settings'
+            title='Settings'
             aria-expanded={settingsOpen}
             aria-controls='draft-settings'
             onClick={() => setSettingsOpen(true)}
-            className={!isDesktop ? 'size-11 px-0' : undefined}
         >
             <Settings aria-hidden='true' /> <span className='hidden md:inline'>Settings</span>
+        </Button>
+    );
+    const weightsButton = (
+        <Button
+            type='button'
+            variant='ghost'
+            className='col-start-2 row-start-2 justify-self-end px-2 font-medium text-primary hover:text-primary md:row-start-1'
+            onClick={() => setWeightsOpen(true)}
+        >
+            <Pencil aria-hidden='true' /> Edit weights
         </Button>
     );
     const viewControls = (
@@ -319,25 +331,20 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
                 ref={boardHeader}
                 className='sticky top-[env(safe-area-inset-top,0px)] z-40 -mx-4 grid gap-2 border-b border-border bg-background px-4 py-3 md:mx-0 md:gap-3 md:px-0'
             >
-                <header className='flex items-start justify-between gap-3'>
-                    <div className='min-w-0 grid gap-1'>
+                <header className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 md:gap-x-3'>
+                    <div className='col-span-2 col-start-1 row-start-1 grid min-w-0 gap-1 pr-12 md:col-span-1 md:pr-0'>
                         <h1 className='mb-0 text-2xl md:text-3xl'>{headline}</h1>
                         <p className='mb-0 text-sm text-muted-foreground'>
                             {profile.leagueSize}-team {profile.draftType} · {profile.draftRounds} rounds
                             {profile.draftSlot ? ` · Pick ${profile.draftSlot}` : ''}
                         </p>
                         <p className='mb-0 hidden text-sm font-medium md:block'>{summary}</p>
-                        <p className='mb-0 hidden text-sm text-muted-foreground md:block'>
-                            Ranked using {modeLabels[profile.dataMode ?? 'perGame'].toLowerCase()} statistics.
-                        </p>
                     </div>
-                    {isDesktop ? (
-                        <Button type='button' variant='outline' onClick={() => setWeightsOpen(true)}>
-                            <Pencil aria-hidden='true' /> Edit weights
-                        </Button>
-                    ) : (
-                        settingsButton
-                    )}
+                    {!isDesktop && settingsButton}
+                    <p className='col-start-1 row-start-2 m-0 text-sm text-muted-foreground md:col-span-2 md:mt-1'>
+                        Ranking · {modeLabels[profile.dataMode ?? 'perGame']}
+                    </p>
+                    {weightsButton}
                 </header>
                 <div className='flex items-center gap-2 md:gap-3'>
                     <Input

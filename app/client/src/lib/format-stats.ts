@@ -26,6 +26,7 @@ export function formatDisplayedCatStat(
 // Format only at render time so comparisons and rank shading use the original values.
 const statPrecision = { maximumFractionDigits: 1, roundingMode: 'trunc' } as const;
 const statFormat = new Intl.NumberFormat(undefined, statPrecision);
+const gapFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 const percentFormat = new Intl.NumberFormat(undefined, { ...statPrecision, style: 'percent' });
 const deltaFormat = new Intl.NumberFormat(undefined, { ...statPrecision, signDisplay: 'exceptZero' });
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -47,4 +48,18 @@ export function shortDate(date: string | null) {
 
 export function statDelta(value: number) {
     return deltaFormat.format(value);
+}
+
+/** Describe the advantage from the manager’s side, including lower-is-better categories. */
+export function matchupMargin(category: YahooCategory, margin: number | null) {
+    if (margin === null) return 'Gap unavailable';
+    if (margin === 0) return 'Tied';
+
+    const amount = Math.abs(margin) * (isPercent(category) ? 100 : 1);
+    const value = amount < 0.1 ? '<0.1' : gapFormat.format(amount);
+    if (category.direction === 'lower') {
+        return `${value} ${margin > 0 ? 'fewer' : 'more'}`;
+    }
+
+    return `${margin > 0 ? 'Ahead' : 'Behind'} by ${value}${isPercent(category) ? ' pp' : ''}`;
 }

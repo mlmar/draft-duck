@@ -1,4 +1,22 @@
-import { yahooBuildWeight, type DraftProfile, type YahooCategory, type YahooRosterBuild } from '@draft-duck/core';
+import { applyArchetype, profileToQuizDraft, quizDraftToProfile } from '@/lib/quiz';
+import {
+    isNamedBuildVisible,
+    NAMED_BUILD_IDS,
+    scoreYahooRosterFit,
+    yahooBuildWeight,
+    type CatStance,
+    type DraftProfile,
+    type NamedBuildId,
+    type YahooCategory,
+    type YahooRosterBuild
+} from '@draft-duck/core';
+
+export const priorityLabels: Record<CatStance, string> = {
+    need: 'Need',
+    neutral: 'Neutral',
+    punt: 'Punt',
+    custom: 'Custom'
+};
 
 // Use the same cutoffs for the chart labels and roster insights.
 export function strengthLabel(percentile: number | null) {
@@ -50,3 +68,53 @@ export function summarizeRosterFit(
         complete: actual?.coverage === 'complete' && weighted.length === measured.length
     };
 }
+
+export type RosterFit = ReturnType<typeof scoreYahooRosterFit>;
+
+export function fitLabel(fit: RosterFit) {
+    return fit.score === null ? fit.verdict : `${fit.verdict} · ${Math.round(fit.score)}/100`;
+}
+
+/** Only compare scenarios whose scores are based on the same measured teams and categories. */
+export function comparableRosterFits(actual: RosterFit, scenario: RosterFit) {
+    if (actual.score === null || scenario.score === null || actual.evidence.length !== scenario.evidence.length) {
+        return false;
+    }
+
+    return actual.evidence.every(({ id, peers }) => {
+        const after = scenario.evidence.find((row) => row.id === id);
+        return after?.peers.length === peers.length && peers.every((peer) => after.peers.includes(peer));
+    });
+}
+
+/** Compare eligible presets on one evidence set, using the same conversion as Apply. */
+export function closestRosterPresets(categories: YahooCategory[], profile: DraftProfile, actual?: YahooRosterBuild) {
+    const comparison = categories.filter(({ key }) => key !== null && profile.enabledCats.includes(key));
+    const enabled = comparison.flatMap(({ key }) => (key ? [key] : []));
+    const draft = profileToQuizDraft(profile);
+    const eligible = NAMED_BUILD_IDS.filter((id) => isNamedBuildVisible(id, enabled));
+    const evidence = comparison.map(({ id, label }) => ({
+        label,
+        percentile: actual?.strengths[id] ?? null,
+        comparableTeams: actual?.ranks.filter(({ categoryId }) => categoryId === id).length ?? 0
+    }));
+
+    const scores = new Map<NamedBuildId, number>();
+    if (
+        !evidence.length ||
+        evidence.some(({ percentile, comparableTeams }) => percentile === null || comparableTeams < 2)
+    ) {
+        return { winners: [] as NamedBuildId[], scores, evidence };
+    }
+
+    for (const id of eligible) {
+        const fit = scoreYahooRosterFit(comparison, actual, quizDraftToProfile(applyArchetype(draft, id)));
+        if (fit.score !== null) scores.set(id, Math.round(fit.score));
+    }
+    const best = Math.max(...scores.values());
+    const winners = eligible.filter((id) => scores.get(id) === best);
+
+    return { winners, scores, evidence };
+}
+
+export type RosterPresetFit = ReturnType<typeof closestRosterPresets>;

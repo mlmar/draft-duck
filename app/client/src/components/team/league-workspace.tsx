@@ -279,8 +279,8 @@ export function LeagueWorkspace({
 
     return (
         <section aria-labelledby='league-name' className='grid min-w-0 grid-cols-1 gap-4'>
-            <header className='min-w-0 md:panel-surface'>
-                <div className='flex items-start justify-between gap-2 pt-2 pb-1 md:panel-inset md:gap-4 md:py-4'>
+            <header className='min-w-0'>
+                <div className='flex items-start justify-between gap-2 pt-2 pb-1 md:gap-4 md:pt-3'>
                     <div className='min-w-0'>
                         <h1
                             id='league-name'
@@ -290,8 +290,8 @@ export function LeagueWorkspace({
                             {name}
                         </h1>
                         {(teamName || seasonName) && (
-                            <p className='mt-1 mb-0 flex gap-1 text-sm text-muted-foreground md:block md:wrap-anywhere'>
-                                {teamName && <span className='max-md:truncate'>{teamName}</span>}
+                            <p className='mt-1 mb-0 text-sm text-muted-foreground wrap-anywhere'>
+                                {teamName && <span>{teamName}</span>}
                                 {seasonName && (
                                     <span className='shrink-0'>
                                         {teamName && ' · '}
@@ -303,7 +303,7 @@ export function LeagueWorkspace({
                     </div>
                     <div className='flex shrink-0 items-center gap-1 md:gap-2'>{headerControls}</div>
                 </div>
-                <div className='flex items-center justify-between gap-1 border-b border-border md:panel-inset md:border-t md:border-b-0'>
+                <div className='flex items-center justify-between gap-1 border-b border-border'>
                     <nav aria-label='League views' className='grid min-w-0 flex-1 grid-cols-3 md:max-w-md'>
                         {VIEWS.map(({ key, label }) => (
                             <Button
@@ -338,7 +338,7 @@ export function LeagueWorkspace({
                     )}
                 </div>
                 {notice && (
-                    <p className='m-0 py-3 text-sm md:panel-inset md:border-t md:border-border' role='status'>
+                    <p className='m-0 py-3 text-sm' role='status'>
                         {notice}
                     </p>
                 )}
@@ -372,6 +372,7 @@ export function LeagueWorkspace({
                     />
                     <LeagueRosterHeatmap
                         league={details}
+                        profile={profile}
                         build={acceptedSnapshot?.actual}
                         loading={loadingRosterStats}
                     />
@@ -382,6 +383,7 @@ export function LeagueWorkspace({
                     {selection === 'season' ? (
                         <LeagueSeason
                             season={season.data}
+                            profile={profile}
                             league={details}
                             loading={loadingResults}
                             error={viewError}
@@ -391,12 +393,18 @@ export function LeagueWorkspace({
                         <>
                             <LeagueMatchup
                                 matchup={matchup.data}
+                                profile={profile}
                                 league={details}
                                 loading={loadingResults}
                                 error={viewError}
                                 beforeTable={adviceSection}
                             />
-                            <LeagueWeek matchup={matchup.data} league={details} loading={loadingResults} />
+                            <LeagueWeek
+                                matchup={matchup.data}
+                                league={details}
+                                profile={profile}
+                                loading={loadingResults}
+                            />
                         </>
                     )}
                 </>

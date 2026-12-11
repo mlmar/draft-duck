@@ -121,7 +121,7 @@ export function OnboardQuiz() {
             questionProgress={step.id === 'walk' ? { index: step.index, count: step.count - 1 } : undefined}
             onBack={handleBack}
             onContinue={step.id === 'walk' ? undefined : finishQuiz}
-            continueLabel='Save build'
+            continueLabel='Save build and open Team'
         >
             {step.id !== 'walk' && saveError && (
                 <p role='alert' className='mt-4 mb-0 text-destructive'>
