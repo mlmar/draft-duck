@@ -279,8 +279,8 @@ export function LeagueWorkspace({
 
     return (
         <section aria-labelledby='league-name' className='grid min-w-0 grid-cols-1 gap-4'>
-            <header className='min-w-0 panel-surface'>
-                <div className='flex items-start justify-between gap-2 panel-inset pt-2 pb-1 md:gap-4 md:py-4'>
+            <header className='min-w-0'>
+                <div className='flex items-start justify-between gap-2 pt-2 pb-1 md:gap-4 md:pt-3'>
                     <div className='min-w-0'>
                         <h1
                             id='league-name'
@@ -303,7 +303,7 @@ export function LeagueWorkspace({
                     </div>
                     <div className='flex shrink-0 items-center gap-1 md:gap-2'>{headerControls}</div>
                 </div>
-                <div className='flex items-center justify-between gap-1 border-b border-border md:panel-inset md:border-t md:border-b-0'>
+                <div className='flex items-center justify-between gap-1 border-b border-border'>
                     <nav aria-label='League views' className='grid min-w-0 flex-1 grid-cols-3 md:max-w-md'>
                         {VIEWS.map(({ key, label }) => (
                             <Button
@@ -338,7 +338,7 @@ export function LeagueWorkspace({
                     )}
                 </div>
                 {notice && (
-                    <p className='m-0 py-3 text-sm md:panel-inset md:border-t md:border-border' role='status'>
+                    <p className='m-0 py-3 text-sm' role='status'>
                         {notice}
                     </p>
                 )}

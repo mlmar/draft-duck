@@ -586,7 +586,7 @@ export function LeagueMatchup({
 
     return (
         <section aria-labelledby='matchup-title' className='min-w-0'>
-            <header className='mb-3 flex items-center justify-between gap-x-2 panel-surface panel-inset py-3'>
+            <header className='mb-3 flex items-center justify-between gap-x-2 py-1'>
                 <div className='min-w-0'>
                     <h3 id='matchup-title' className='panel-title'>
                         Matchup
@@ -614,7 +614,7 @@ export function LeagueMatchup({
             </header>
             <LeagueStatus>{notice}</LeagueStatus>
             {hasScore && !unavailable && (
-                <section aria-labelledby='weekly-decisions' className='panel-surface panel-inset mb-3 py-3'>
+                <section aria-labelledby='weekly-decisions' className='mb-3 border-t border-border pt-3'>
                     <h4 id='weekly-decisions' className='panel-title'>
                         Weekly decisions
                     </h4>
@@ -622,7 +622,7 @@ export function LeagueMatchup({
                         Guidance from current Yahoo credited results and your saved priorities.
                     </p>
                     {guidance.length ? (
-                        <ul className='m-0 mt-2 list-none divide-y divide-border p-0 text-sm'>
+                        <ul className='m-0 mt-2 list-none divide-y divide-border border-b border-border p-0 text-sm'>
                             {guidance.map(({ category, margin, guidance, rangeShare, explicitPunt }) => (
                                 <li key={category.id} className='py-2'>
                                     <strong>
