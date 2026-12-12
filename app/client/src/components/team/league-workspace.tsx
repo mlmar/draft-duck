@@ -209,6 +209,8 @@ export function LeagueWorkspace({
     const refreshing = showingRosters
         ? refreshingRoster || league.isFetching || snapshot.isFetching
         : results.isFetching;
+    const refreshLabel = showingRosters ? 'Refresh roster' : 'Refresh results';
+    const refreshDisabled = !details || labOpen || refreshing || (showingRosters && loadingRosterStats);
     const comparisonError = hasSeason ? snapshot.error : null;
     const refreshError = showingRosters ? (league.error ?? comparisonError) : results.error;
 
@@ -321,21 +323,19 @@ export function LeagueWorkspace({
                             </Button>
                         ))}
                     </nav>
-                    {details && !showingRosters && (
-                        <Button
-                            type='button'
-                            variant='ghost'
-                            className='w-11 px-0 md:w-auto md:px-3'
-                            aria-label={refreshing ? 'Refreshing results' : 'Refresh results'}
-                            onClick={refresh}
-                            disabled={refreshing}
-                        >
-                            <RefreshCw aria-hidden='true' />
-                            <span className='hidden md:inline'>
-                                {results.data && refreshing ? 'Refreshing…' : 'Refresh'}
-                            </span>
-                        </Button>
-                    )}
+                    <Button
+                        type='button'
+                        variant='ghost'
+                        className='w-11 px-0 md:w-auto md:px-3'
+                        aria-label={refreshLabel}
+                        aria-busy={refreshing}
+                        title={refreshLabel}
+                        onClick={refresh}
+                        disabled={refreshDisabled}
+                    >
+                        <RefreshCw aria-hidden='true' className={refreshing ? 'motion-safe:animate-spin' : undefined} />
+                        <span className='hidden md:inline'>Refresh</span>
+                    </Button>
                 </div>
                 {notice && (
                     <p className='m-0 py-3 text-sm' role='status'>
@@ -367,7 +367,6 @@ export function LeagueWorkspace({
                         error={viewError}
                         open={labOpen}
                         onOpenChange={setLabOpen}
-                        onRefresh={refresh}
                         onExpired={onExpired}
                     />
                     <LeagueRosterHeatmap

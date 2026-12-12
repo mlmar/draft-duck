@@ -34,7 +34,7 @@ import {
     type YahooTeamLabSnapshot
 } from '@draft-duck/core';
 import { cn } from '@/lib/utils';
-import { RefreshCw, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 type Replacement = { player: YahooLabSearchPlayer; sample: YahooLabPlayerSample };
@@ -50,7 +50,6 @@ type TeamLabProps = {
     error?: ReactNode;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    onRefresh: () => void;
     onExpired: () => void;
 };
 
@@ -152,7 +151,6 @@ export function TeamLab({
     error,
     open,
     onOpenChange,
-    onRefresh,
     onExpired
 }: TeamLabProps) {
     const [replacements, setReplacements] = useState(() => new Map<string, Replacement>());
@@ -393,23 +391,6 @@ export function TeamLab({
                                 >
                                     {open ? 'Close scenario' : 'Try a scenario'}
                                 </Button>
-                                {!open && (
-                                    <Button
-                                        type='button'
-                                        variant='ghost'
-                                        size='icon'
-                                        aria-label='Refresh roster'
-                                        aria-busy={refreshing}
-                                        title='Refresh roster'
-                                        onClick={onRefresh}
-                                        disabled={loading || refreshing}
-                                    >
-                                        <RefreshCw
-                                            aria-hidden='true'
-                                            className={refreshing ? 'motion-safe:animate-spin' : undefined}
-                                        />
-                                    </Button>
-                                )}
                             </div>
                         </header>
                         {roster.length > 0 ? (
