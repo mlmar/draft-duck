@@ -1,10 +1,11 @@
+import { PageMasthead } from '@/components/app-chrome';
 import { LinkButton } from '@/components/link-button';
 import { PageShell } from '@/components/page-shell';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
 import { seoMeta } from '@/lib/seo';
-import { Link, createFileRoute } from '@tanstack/react-router';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { createFileRoute } from '@tanstack/react-router';
+import { ArrowRight } from 'lucide-react';
 
 export const Route = createFileRoute('/how-it-works')({
     component: HowItWorksPage,
@@ -22,14 +23,7 @@ function HowItWorksPage() {
 
     return (
         <PageShell className='gap-5 py-2 md:gap-6 md:py-4'>
-            <nav aria-label='Page navigation' className='page-masthead'>
-                <Link to='/' className='page-link'>
-                    <ArrowLeft aria-hidden='true' className='size-4' /> Home
-                </Link>
-                <Link to='/draft' className='page-link'>
-                    Draft board
-                </Link>
-            </nav>
+            <PageMasthead backToHome />
 
             <header className='grid gap-2'>
                 <h1 className='m-0 leading-tight'>How it works</h1>

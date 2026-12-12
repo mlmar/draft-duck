@@ -1,14 +1,19 @@
 // Official white wordmark published by Yahoo Fantasy Basketball. Keep its colors and aspect ratio.
 import yahooFantasyWordmark from '@/assets/yahoo-fantasy-wordmark.png';
+import { PageMasthead } from '@/components/app-chrome';
+import { WeightChart } from '@/components/onboard/weight-chart';
+import { PageShell } from '@/components/page-shell';
 import { DEFAULT_WORKSPACE_SELECTION, LeagueWorkspace } from '@/components/team/league-workspace';
 import { Button } from '@/components/ui/button';
 import { useYahooConnect } from '@/hooks/use-yahoo-connect';
 import { loadYahooLeagues } from '@/lib/api';
+import { profileToQuizDraft } from '@/lib/quiz';
+import { cn } from '@/lib/utils';
 import { isYahooSessionExpired, YAHOO_QUERIES, yahooQueryLifetime } from '@/lib/yahoo-query';
-import type { DraftProfile, YahooLeagueOption } from '@draft-duck/core';
+import { archetypeLabel, type DraftProfile, type YahooLeagueOption } from '@draft-duck/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ChevronsUpDown, Ellipsis } from 'lucide-react';
+import { ChevronRight, ChevronsUpDown, Ellipsis } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const LEAGUE_KEY = 'dd.yahooLeague';
@@ -33,14 +38,17 @@ function rememberedLeague() {
 function LeaguePicker({
     leagues,
     selected,
-    onSelect
+    onSelect,
+    presentation = 'switcher'
 }: {
     leagues: YahooLeagueOption[];
     selected: string;
     onSelect: (key: string) => void;
+    presentation?: 'setup' | 'switcher';
 }) {
     if (!leagues.length) return <p className='my-0'>Yahoo returned no NBA leagues for this account.</p>;
 
+    const isSetup = presentation === 'setup';
     const hasSeasonInfo = leagues.every(({ isCurrentSeason }) => isCurrentSeason !== undefined);
     const current = leagues.filter(({ isCurrentSeason }) => isCurrentSeason === true);
     const previous = new Map<string, YahooLeagueOption[]>();
@@ -55,20 +63,31 @@ function LeaguePicker({
     }
 
     function leagueButtons(options: YahooLeagueOption[]) {
+        const listClass = isSetup ? 'panel-surface overflow-hidden' : 'flex flex-wrap gap-2';
+        const buttonClass = isSetup
+            ? 'h-auto min-h-11 w-full justify-between rounded-none border-b-border px-4 py-3 text-left whitespace-normal last:border-b-transparent hover:bg-secondary/40 focus-visible:ring-inset motion-safe:active:translate-y-0'
+            : 'h-auto min-h-11 w-full justify-start py-2 text-left whitespace-normal sm:w-auto';
+
         return (
-            <div className='flex flex-wrap gap-2'>
-                {options.map(({ leagueKey, name }) => (
-                    <Button
-                        key={leagueKey}
-                        type='button'
-                        variant={selected === leagueKey ? 'secondary' : 'outline'}
-                        aria-pressed={selected === leagueKey}
-                        onClick={() => onSelect(leagueKey)}
-                        className='h-auto min-h-11 w-full justify-start py-2 text-left whitespace-normal sm:w-auto'
-                    >
-                        {name}
-                    </Button>
-                ))}
+            <div className={listClass}>
+                {options.map(({ leagueKey, name }) => {
+                    const isSelected = leagueKey === selected;
+                    const switcherVariant = isSelected ? 'secondary' : 'outline';
+
+                    return (
+                        <Button
+                            key={leagueKey}
+                            type='button'
+                            variant={isSetup ? 'ghost' : switcherVariant}
+                            aria-pressed={isSetup ? undefined : isSelected}
+                            onClick={() => onSelect(leagueKey)}
+                            className={buttonClass}
+                        >
+                            {isSetup ? <span className='min-w-0 wrap-anywhere'>{name}</span> : name}
+                            {isSetup && <ChevronRight aria-hidden='true' className='text-primary' />}
+                        </Button>
+                    );
+                })}
             </div>
         );
     }
@@ -120,6 +139,25 @@ function YahooAttribution() {
             </span>
             Fantasy data provided by Yahoo Fantasy
         </a>
+    );
+}
+
+function SavedBuildPanel({ profile }: { profile: DraftProfile }) {
+    const { enabledCats, stances, intensity } = profileToQuizDraft(profile);
+
+    return (
+        <section
+            aria-labelledby='yahoo-saved-build-title'
+            className='panel-surface panel-inset grid min-w-0 gap-3 py-4'
+        >
+            <div className='grid gap-1'>
+                <h2 id='yahoo-saved-build-title' className='m-0 text-sm font-medium text-muted-foreground'>
+                    Your saved build
+                </h2>
+                <p className='panel-title'>{archetypeLabel(profile.archetypeId) ?? 'Custom build'}</p>
+            </div>
+            <WeightChart enabledCats={enabledCats} stances={stances} tuners={intensity} variant='mini' compact />
+        </section>
     );
 }
 
@@ -223,13 +261,10 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
             </div>
         </details>
     );
-    const picker = leagues.data && (
-        <LeaguePicker leagues={leagues.data} selected={selectedLeague} onSelect={selectLeague} />
-    );
-
-    if (bearer && signedIn && activeLeague) {
+    if (bearer && signedIn && activeLeague && leagues.data) {
         return (
-            <>
+            <PageShell wide className='grid grid-cols-1 content-start gap-3 pt-0 pb-6 md:gap-4 md:pt-0 md:pb-8'>
+                <PageMasthead backToHome />
                 <LeagueWorkspace
                     key={activeLeague.leagueKey}
                     selectedLeague={activeLeague}
@@ -264,13 +299,13 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                             className='panel-inset border-t border-border py-3'
                             hidden={!pickerOpen}
                         >
-                            {picker}
+                            <LeaguePicker leagues={leagues.data} selected={selectedLeague} onSelect={selectLeague} />
                         </div>
                     }
                     notice={notice}
                 />
                 <YahooAttribution />
-            </>
+            </PageShell>
         );
     }
 
@@ -278,33 +313,44 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
     if (checking || sessionExpired) title = 'Team';
     else if (signedIn) title = 'Choose your league';
 
+    const showConnect = !checking && !signedIn && !sessionExpired;
+
     return (
-        <>
+        <PageShell wide className='max-w-4xl pt-0 pb-6 md:pt-0 md:pb-8'>
+            <PageMasthead backToHome />
             <section
                 aria-labelledby='yahoo-connection-title'
-                className='panel-surface panel-inset grid max-w-2xl gap-3 py-4 sm:py-5'
+                className={cn(
+                    'mt-5 mb-4 grid gap-5 md:mt-7 md:mb-5',
+                    showConnect && 'md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-start md:gap-8'
+                )}
             >
-                <div className='flex items-start justify-between gap-3'>
-                    <h1 id='yahoo-connection-title' className='m-0 text-2xl leading-tight md:text-3xl'>
-                        {title}
-                    </h1>
-                    {account}
-                </div>
-                {notice && (
-                    <p className='m-0' role='status'>
-                        {notice}
-                    </p>
-                )}
-                {(checking || sessionExpired) && (
-                    <p className='m-0 text-muted-foreground' role='status'>
-                        Checking Yahoo connection…
-                    </p>
-                )}
-                {!checking && !signedIn && !sessionExpired && (
-                    <>
-                        <p className='m-0 text-muted-foreground'>
-                            Sign in with read-only access to find your leagues and see how your roster fits your build.
+                <div className='grid min-w-0 gap-3'>
+                    <div className='grid gap-1'>
+                        <div className='flex items-center justify-between gap-3'>
+                            <h1 id='yahoo-connection-title' className='m-0 leading-tight text-balance'>
+                                {title}
+                            </h1>
+                            {account}
+                        </div>
+                        {showConnect && (
+                            <p className='m-0 max-w-[65ch] text-pretty text-muted-foreground'>
+                                Sign in with read-only access to find your leagues and see how your roster fits your
+                                build.
+                            </p>
+                        )}
+                    </div>
+                    {notice && (
+                        <p className='m-0' role='status'>
+                            {notice}
                         </p>
+                    )}
+                    {(checking || sessionExpired) && (
+                        <p className='m-0 text-muted-foreground' role='status'>
+                            Checking Yahoo connection…
+                        </p>
+                    )}
+                    {showConnect && (
                         <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
                             <Button type='button' disabled={connecting} onClick={() => void connect()}>
                                 {connecting ? 'Opening Yahoo…' : 'Sign in with Yahoo'}
@@ -317,30 +363,38 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                                 How we use Yahoo data
                             </Link>
                         </div>
-                    </>
-                )}
-                {signedIn && !signingOut && (
-                    <>
-                        {leagues.isPending && (
-                            <p className='m-0 text-muted-foreground' role='status'>
-                                Loading your leagues…
-                            </p>
-                        )}
-                        {leagues.isError && (
-                            <div className='flex flex-wrap items-center gap-3'>
-                                <p className='m-0' role='status'>
-                                    Couldn’t load your leagues.
+                    )}
+                    {signedIn && !signingOut && (
+                        <>
+                            {leagues.isPending && (
+                                <p className='m-0 text-muted-foreground' role='status'>
+                                    Loading your leagues…
                                 </p>
-                                <Button type='button' variant='outline' onClick={() => void leagues.refetch()}>
-                                    Try again
-                                </Button>
-                            </div>
-                        )}
-                        {picker}
-                    </>
-                )}
+                            )}
+                            {leagues.isError && (
+                                <div className='flex flex-wrap items-center gap-3'>
+                                    <p className='m-0' role='status'>
+                                        Couldn’t load your leagues.
+                                    </p>
+                                    <Button type='button' variant='outline' onClick={() => void leagues.refetch()}>
+                                        Try again
+                                    </Button>
+                                </div>
+                            )}
+                            {leagues.data && (
+                                <LeaguePicker
+                                    leagues={leagues.data}
+                                    selected={selectedLeague}
+                                    onSelect={selectLeague}
+                                    presentation='setup'
+                                />
+                            )}
+                        </>
+                    )}
+                </div>
+                {showConnect && <SavedBuildPanel profile={profile} />}
             </section>
             {signedIn && leagues.data && <YahooAttribution />}
-        </>
+        </PageShell>
     );
 }

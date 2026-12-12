@@ -1,3 +1,4 @@
+import { PageMasthead } from '@/components/app-chrome';
 import { LinkButton } from '@/components/link-button';
 import { EntryCtas } from '@/components/entry-ctas';
 import { WeightChart } from '@/components/onboard/weight-chart';
@@ -16,7 +17,7 @@ import {
     tunersForArchetype,
     type NamedBuildId
 } from '@draft-duck/core';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
@@ -93,17 +94,7 @@ function HomePage() {
 
     return (
         <PageShell wide className='max-w-4xl pt-0 pb-6 md:pt-0 md:pb-8'>
-            <header className='page-masthead'>
-                <span className='text-lg font-bold tracking-tight'>draft duck</span>
-                <nav aria-label='Page navigation' className='flex flex-wrap justify-end gap-x-3'>
-                    <Link to='/how-it-works' className='page-link'>
-                        How it works
-                    </Link>
-                    <Link to='/draft' className='page-link'>
-                        Draft board
-                    </Link>
-                </nav>
-            </header>
+            <PageMasthead />
             <div className='mt-5 mb-4 md:mt-7 md:mb-5'>
                 <h1 className='mb-1 leading-tight text-balance'>Get your ducks in a row.</h1>
                 <p className='m-0 max-w-[65ch] text-muted-foreground'>
