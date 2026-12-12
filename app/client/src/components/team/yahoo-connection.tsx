@@ -5,6 +5,8 @@ import { WeightChart } from '@/components/onboard/weight-chart';
 import { PageShell } from '@/components/page-shell';
 import { DEFAULT_WORKSPACE_SELECTION, LeagueWorkspace } from '@/components/team/league-workspace';
 import { Button } from '@/components/ui/button';
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { useYahooConnect } from '@/hooks/use-yahoo-connect';
 import { loadYahooLeagues } from '@/lib/api';
 import { profileToQuizDraft } from '@/lib/quiz';
@@ -13,7 +15,7 @@ import { isYahooSessionExpired, YAHOO_QUERIES, yahooQueryLifetime } from '@/lib/
 import { archetypeLabel, type DraftProfile, type YahooLeagueOption } from '@draft-duck/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, ChevronsUpDown, Ellipsis } from 'lucide-react';
+import { Check, ChevronRight, ChevronsUpDown, Ellipsis } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const LEAGUE_KEY = 'dd.yahooLeague';
@@ -35,22 +37,20 @@ function rememberedLeague() {
     }
 }
 
-function LeaguePicker({
-    leagues,
-    selected,
-    onSelect,
-    presentation = 'switcher'
-}: {
+type LeaguePickerProps = {
     leagues: YahooLeagueOption[];
     selected: string;
     onSelect: (key: string) => void;
-    presentation?: 'setup' | 'switcher';
-}) {
+};
+
+function LeaguePicker({ leagues, selected, onSelect }: LeaguePickerProps) {
     if (!leagues.length) return <p className='my-0'>Yahoo returned no NBA leagues for this account.</p>;
 
-    const isSetup = presentation === 'setup';
     const hasSeasonInfo = leagues.every(({ isCurrentSeason }) => isCurrentSeason !== undefined);
     const current = leagues.filter(({ isCurrentSeason }) => isCurrentSeason === true);
+    const selectedPrevious = leagues.some(
+        ({ leagueKey, isCurrentSeason }) => leagueKey === selected && isCurrentSeason === false
+    );
     const previous = new Map<string, YahooLeagueOption[]>();
 
     // The API orders leagues by game key, so earlier groups represent newer seasons.
@@ -63,28 +63,23 @@ function LeaguePicker({
     }
 
     function leagueButtons(options: YahooLeagueOption[]) {
-        const listClass = isSetup ? 'panel-surface overflow-hidden' : 'flex flex-wrap gap-2';
-        const buttonClass = isSetup
-            ? 'h-auto min-h-11 w-full justify-between rounded-none border-b-border px-4 py-3 text-left whitespace-normal last:border-b-transparent hover:bg-secondary/40 focus-visible:ring-inset motion-safe:active:translate-y-0'
-            : 'h-auto min-h-11 w-full justify-start py-2 text-left whitespace-normal sm:w-auto';
-
         return (
-            <div className={listClass}>
+            <div className='panel-surface overflow-hidden'>
                 {options.map(({ leagueKey, name }) => {
                     const isSelected = leagueKey === selected;
-                    const switcherVariant = isSelected ? 'secondary' : 'outline';
+                    const Icon = isSelected ? Check : ChevronRight;
 
                     return (
                         <Button
                             key={leagueKey}
                             type='button'
-                            variant={isSetup ? 'ghost' : switcherVariant}
-                            aria-pressed={isSetup ? undefined : isSelected}
+                            variant={isSelected ? 'secondary' : 'ghost'}
+                            aria-pressed={selected ? isSelected : undefined}
                             onClick={() => onSelect(leagueKey)}
-                            className={buttonClass}
+                            className='h-auto min-h-11 w-full justify-between rounded-none border-b-border px-4 py-3 text-left whitespace-normal last:border-b-transparent hover:bg-secondary/40 focus-visible:ring-inset motion-safe:active:translate-y-0'
                         >
-                            {isSetup ? <span className='min-w-0 wrap-anywhere'>{name}</span> : name}
-                            {isSetup && <ChevronRight aria-hidden='true' className='text-primary' />}
+                            <span className='min-w-0 wrap-anywhere'>{name}</span>
+                            <Icon aria-hidden='true' className='text-primary' />
                         </Button>
                     );
                 })}
@@ -111,7 +106,7 @@ function LeaguePicker({
                 <p className='m-0 text-muted-foreground'>No leagues for the current Yahoo season.</p>
             )}
             {previous.size > 0 && (
-                <details className='border-t border-border pt-2'>
+                <details className='border-t border-border pt-2' open={selectedPrevious}>
                     <summary className='min-h-11 cursor-pointer py-2.5 font-medium'>Show previous seasons</summary>
                     <div className='grid gap-4 pt-1'>
                         {[...previous].map(([season, options]) => (
@@ -124,6 +119,65 @@ function LeaguePicker({
                 </details>
             )}
         </div>
+    );
+}
+
+function SwitchLeagueDrawer({ leagues, selected, onSelect }: LeaguePickerProps) {
+    const isDesktop = useMediaQuery('(min-width: 768px)');
+    const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+    const [open, setOpen] = useState(false);
+    const pendingLeague = useRef<string | null>(null);
+
+    return (
+        <Drawer open={open} onOpenChange={setOpen} direction={isDesktop ? 'right' : 'bottom'} autoFocus>
+            <DrawerTrigger asChild>
+                <Button
+                    type='button'
+                    variant='ghost'
+                    className='w-11 px-0 sm:w-auto sm:px-3'
+                    aria-label='Switch league'
+                >
+                    <ChevronsUpDown aria-hidden='true' />
+                    <span className='hidden sm:inline'>Switch league</span>
+                </Button>
+            </DrawerTrigger>
+            <DrawerContent
+                aria-describedby={undefined}
+                className='data-[vaul-drawer-direction=bottom]:h-auto'
+                disableAnimation={prefersReducedMotion}
+                onCloseAutoFocus={(event) => {
+                    const key = pendingLeague.current;
+                    if (key === null) return;
+
+                    // Select after the focus trap releases so the new league heading can receive focus.
+                    pendingLeague.current = null;
+                    event.preventDefault();
+                    onSelect(key);
+                }}
+            >
+                <div className='panel-inset flex shrink-0 items-center justify-between gap-3 border-b border-border py-2'>
+                    <DrawerTitle className='m-0'>Switch league</DrawerTitle>
+                    <DrawerClose asChild>
+                        <Button type='button' variant='ghost'>
+                            Close
+                        </Button>
+                    </DrawerClose>
+                </div>
+                <div
+                    data-vaul-no-drag
+                    className='panel-inset min-h-0 overflow-y-auto pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]'
+                >
+                    <LeaguePicker
+                        leagues={leagues}
+                        selected={selected}
+                        onSelect={(key) => {
+                            if (key !== selected) pendingLeague.current = key;
+                            setOpen(false);
+                        }}
+                    />
+                </div>
+            </DrawerContent>
+        </Drawer>
     );
 }
 
@@ -166,7 +220,6 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
     const triedInitialSelection = useRef(false);
     const focusSelectedLeague = useRef(false);
     const [selectedLeague, setSelectedLeague] = useState('');
-    const [pickerOpen, setPickerOpen] = useState(false);
     // A league switch resets league data and scenarios. The active view remains selected.
     const [selection, setSelection] = useState(DEFAULT_WORKSPACE_SELECTION);
 
@@ -175,7 +228,6 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
         triedInitialSelection.current = false;
         focusSelectedLeague.current = false;
         setSelectedLeague('');
-        setPickerOpen(false);
         setSelection(DEFAULT_WORKSPACE_SELECTION);
     }, []);
     const { bearer, checking, connecting, signingOut, notice, connect, expireSession, signOut } =
@@ -219,16 +271,9 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
     }, [activeLeague]);
 
     function selectLeague(key: string) {
-        if (key === selectedLeague) {
-            setPickerOpen(false);
-            document.getElementById('switch-league')?.focus();
-            return;
-        }
-
         triedInitialSelection.current = true;
         focusSelectedLeague.current = true;
         setSelectedLeague(key);
-        setPickerOpen(false);
     }
 
     const onLeagueLoaded = useCallback(
@@ -277,30 +322,13 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                     onLeagueUnavailable={onLeagueUnavailable}
                     headerControls={
                         <>
-                            <Button
-                                id='switch-league'
-                                type='button'
-                                variant='ghost'
-                                className='w-11 px-0 sm:w-auto sm:px-3'
-                                aria-label='Switch league'
-                                aria-expanded={pickerOpen}
-                                aria-controls='switch-league-panel'
-                                onClick={() => setPickerOpen((open) => !open)}
-                            >
-                                <ChevronsUpDown aria-hidden='true' />
-                                <span className='hidden sm:inline'>Switch league</span>
-                            </Button>
+                            <SwitchLeagueDrawer
+                                leagues={leagues.data}
+                                selected={selectedLeague}
+                                onSelect={selectLeague}
+                            />
                             {account}
                         </>
-                    }
-                    leaguePicker={
-                        <div
-                            id='switch-league-panel'
-                            className='panel-inset border-t border-border py-3'
-                            hidden={!pickerOpen}
-                        >
-                            <LeaguePicker leagues={leagues.data} selected={selectedLeague} onSelect={selectLeague} />
-                        </div>
                     }
                     notice={notice}
                 />
@@ -386,7 +414,6 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                                     leagues={leagues.data}
                                     selected={selectedLeague}
                                     onSelect={selectLeague}
-                                    presentation='setup'
                                 />
                             )}
                         </>
