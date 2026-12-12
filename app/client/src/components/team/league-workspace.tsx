@@ -104,7 +104,6 @@ type LeagueWorkspaceProps = {
     onLeagueLoaded: (leagueKey: string) => void;
     onLeagueUnavailable: (leagueKey: string) => void;
     headerControls: ReactNode;
-    leaguePicker: ReactNode;
     notice: string;
 };
 
@@ -119,7 +118,6 @@ export function LeagueWorkspace({
     onLeagueLoaded,
     onLeagueUnavailable,
     headerControls,
-    leaguePicker,
     notice
 }: LeagueWorkspaceProps) {
     const [labOpen, setLabOpen] = useState(false);
@@ -342,7 +340,6 @@ export function LeagueWorkspace({
                         {notice}
                     </p>
                 )}
-                {leaguePicker}
             </header>
 
             {league.isPending && <LeagueDetailsPlaceholder />}
