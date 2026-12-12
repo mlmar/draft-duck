@@ -215,7 +215,9 @@ The shared editor shows each resolved weight once beneath the category title, wi
 
 ### Navigation
 
-Home, Team, and How it works use compact in-page links with a 44px target. The shared white header and footer serve the draft board and fallback. How it works is the public guide, and `/about` redirects to it. Home, Team, and How it works link to the Draft board. The sticky board header shows the ranking basis at every width. The focused quiz header keeps a home exit and a small context label.
+Home, Team, and How it works share a compact masthead with the `draft duck` wordmark and the guide link. On Team and the guide, the wordmark links back to Home. The draft board remains available by direct URL and its sticky header shows the ranking basis at every width. The shared white header and footer serve the draft board and fallback. `/about` redirects to How it works. The focused quiz header keeps a home exit and a small context label.
+
+Connect Yahoo and Choose your league use Home’s content width, title scale, and spacing. League choices use full-width divided rows with trailing chevrons. The connected Team workspace uses the wide shell.
 
 ### Data and overlays
 

@@ -41,7 +41,6 @@ function StrengthCell({
     const percentile = build?.strengths[categoryId] ?? null;
     const strength = strengthLabel(percentile);
     const rank = build?.ranks.find((row) => row.categoryId === categoryId && row.teamKey === userTeamKey)?.rank;
-    const comparableTeams = build?.ranks.filter((row) => row.categoryId === categoryId).length;
     const weakNeed = strength === 'Weak' && needsCategory;
     const change = impact?.changes.get(categoryId);
 
@@ -64,9 +63,7 @@ function StrengthCell({
                 {label}
                 {weakNeed && <span className='sr-only'> for your build</span>}
                 {rank !== undefined && percentile !== null && (
-                    <span className='ml-1 text-sm font-normal text-muted-foreground tabular-nums'>
-                        {ordinal(rank)} of {comparableTeams}
-                    </span>
+                    <span className='ml-1 text-sm font-normal text-muted-foreground tabular-nums'>{ordinal(rank)}</span>
                 )}
             </span>
             {change && (
@@ -163,7 +160,7 @@ export function RosterBuildComparison({
     return (
         <>
             <p className='mt-1 mb-2 text-sm text-muted-foreground'>
-                Current roster rates · Rank denominators count teams with available stats.
+                Current roster rates · Ranks count teams with available stats.
             </p>
             {scenarioFit && (
                 <div className='mb-3 grid gap-1 border-y border-border py-2 text-sm' aria-live='polite'>
@@ -204,7 +201,7 @@ export function RosterBuildComparison({
                             Cat.
                         </TableHead>
                         <TableHead scope='col' className='px-2 whitespace-normal max-md:py-1'>
-                            Saved priority
+                            Priority
                         </TableHead>
                         <TableHead scope='col' className='px-2 whitespace-normal max-md:py-1'>
                             Actual roster

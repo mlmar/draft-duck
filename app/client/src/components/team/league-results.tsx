@@ -214,10 +214,7 @@ export function LeagueSeason({
                         {ranked.categories.map((category) => {
                             const rank = yourRanks.get(category.id);
                             const comparison = percentiles.get(category.id)?.get(userTeamKey);
-                            const rankLabel =
-                                rank !== undefined && comparison
-                                    ? `${ordinal(rank)} of ${comparison.comparableTeams}`
-                                    : 'Unavailable';
+                            const rankLabel = rank !== undefined && comparison ? ordinal(rank) : 'Unavailable';
                             // Match the league heatmap's tie treatment. A lone measurement has no comparison to shade.
                             const rankPercentile =
                                 comparison && comparison.comparableTeams >= 2 ? comparison.percentile : undefined;
@@ -425,9 +422,7 @@ export function LeagueRankHeatmap({
                                             {!loading && value != null && statValue(category, value)}
                                         </span>
                                         <span className='block min-h-5 text-sm text-muted-foreground'>
-                                            {rank !== undefined &&
-                                                strength &&
-                                                `${ordinal(rank)} of ${strength.comparableTeams}`}
+                                            {rank !== undefined && strength && ordinal(rank)}
                                         </span>
                                     </TableCell>
                                 );
