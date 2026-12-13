@@ -216,7 +216,7 @@ function SavedBuildPanel({ profile }: { profile: DraftProfile }) {
 }
 
 /** Select a league for the current Yahoo session and keep the workspace focused on it. */
-export function YahooConnection({ profile }: { profile: DraftProfile }) {
+export function YahooConnection({ profile }: { profile: DraftProfile | null }) {
     const triedInitialSelection = useRef(false);
     const focusSelectedLeague = useRef(false);
     const [selectedLeague, setSelectedLeague] = useState('');
@@ -350,7 +350,7 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                 aria-labelledby='yahoo-connection-title'
                 className={cn(
                     'mt-5 mb-4 grid gap-5 md:mt-7 md:mb-5',
-                    showConnect && 'md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-start md:gap-8'
+                    showConnect && profile && 'md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-start md:gap-8'
                 )}
             >
                 <div className='grid min-w-0 gap-3'>
@@ -363,8 +363,7 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                         </div>
                         {showConnect && (
                             <p className='m-0 max-w-[65ch] text-pretty text-muted-foreground'>
-                                Sign in with read-only access to find your leagues and see how your roster fits your
-                                build.
+                                Sign in with read-only access to find your leagues and compare builds for your roster.
                             </p>
                         )}
                     </div>
@@ -419,7 +418,7 @@ export function YahooConnection({ profile }: { profile: DraftProfile }) {
                         </>
                     )}
                 </div>
-                {showConnect && <SavedBuildPanel profile={profile} />}
+                {showConnect && profile && <SavedBuildPanel profile={profile} />}
             </section>
             {signedIn && leagues.data && <YahooAttribution />}
         </PageShell>

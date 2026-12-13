@@ -1,7 +1,13 @@
 import { scoreYahooRosterFit } from '@draft-duck/core';
 import type { DraftProfile, YahooCategory, YahooRosterBuild, YahooValues } from '@draft-duck/core';
 import { describe, expect, it } from 'vitest';
-import { closestRosterPresets, comparableRosterFits, strengthLabel, summarizeRosterFit } from './roster-insights';
+import {
+    closestRosterPresets,
+    comparableRosterFits,
+    rosterPresetRationale,
+    strengthLabel,
+    summarizeRosterFit
+} from './roster-insights';
 
 const categories: YahooCategory[] = [
     { id: 'pts', label: 'PTS', key: 'pts', direction: 'higher' },
@@ -86,14 +92,45 @@ describe('preset and scenario fit comparisons', () => {
         expect(preset.winners).toEqual(['stocks']);
         expect(preset.scores.get('stocks')).toBe(100);
         expect(preset.scores.has('puntFt')).toBe(false);
+        expect(preset.alternatives).toEqual(['balanced']);
+        expect(preset.ranked).toEqual(['stocks', 'balanced', 'guards']);
+    });
+
+    it('keeps poor fits browsable and features only the two highest qualifying alternatives', () => {
+        const low = closestRosterPresets(comparison, saved, rosterBuild({ pts: 0, blk: 50 }));
+        const fullProfile = { ...saved, enabledCats: [...profile.enabledCats, 'trb'] as DraftProfile['enabledCats'] };
+        const full = closestRosterPresets(
+            categories,
+            fullProfile,
+            rosterBuild({ pts: 20, ast: 30, fg: 80, ft: 40, blk: 100, reb: 90 })
+        );
+
+        expect(low.winners).toEqual(['stocks']);
+        expect(low.alternatives).toEqual([]);
+        expect(low.ranked).toContain('balanced');
+
+        expect(full.winners).toEqual(['stocks']);
+        expect(full.ranked).toEqual(['stocks', 'puntAst', 'puntFt', 'puntFg', 'balanced', 'guards']);
+        expect(full.alternatives).toEqual(['puntAst', 'puntFt']);
     });
 
     it('reports a tie at display precision and withholds comparisons with missing categories', () => {
         const close = rosterBuild({ pts: 50, blk: 50.4 });
         const missing = rosterBuild({ pts: 50, blk: null }, 'partial');
 
-        expect(closestRosterPresets(comparison, saved, close).winners).toEqual(['balanced', 'guards', 'stocks']);
-        expect(closestRosterPresets(comparison, saved, missing).winners).toEqual([]);
+        expect(closestRosterPresets(comparison, saved, close)).toMatchObject({
+            winners: ['balanced', 'guards', 'stocks'],
+            alternatives: []
+        });
+        expect(closestRosterPresets(comparison, saved, missing)).toMatchObject({ winners: [], alternatives: [] });
+    });
+
+    it('uses measured ranks to explain the focus and punt of a preset', () => {
+        const actual = rosterBuild({ pts: 50, fg: 100 / 3, ft: 0, blk: 100 });
+
+        expect(rosterPresetRationale('puntFt', categories, profile, 'me', actual)).toBe(
+            'Emphasizes BLK (1st of 4) and punts FT% (4th of 4).'
+        );
     });
 
     it('requires the same peer identities even when both comparisons have equal denominators', () => {

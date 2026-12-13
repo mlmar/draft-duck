@@ -3,7 +3,7 @@ import { YahooConnection } from '@/components/team/yahoo-connection';
 import { PageShell } from '@/components/page-shell';
 import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
 import { seoMeta } from '@/lib/seo';
-import { createFileRoute, Navigate } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useEffect } from 'react';
 
 const LEGACY_TEAM_ROSTER_KEY = 'dd.teamRoster';
@@ -32,7 +32,7 @@ function TeamPage() {
         }
     }, []);
 
-    if (hydrated) return profile ? <YahooConnection profile={profile} /> : <Navigate to='/' replace />;
+    if (hydrated) return <YahooConnection profile={profile} />;
 
     return (
         <PageShell wide className='max-w-4xl pt-0 pb-6 md:pt-0 md:pb-8'>

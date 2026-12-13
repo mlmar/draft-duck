@@ -98,10 +98,15 @@ function HomePage() {
             <div className='mt-5 mb-4 md:mt-7 md:mb-5'>
                 <h1 className='mb-1 leading-tight text-balance'>Get your ducks in a row.</h1>
                 <p className='m-0 max-w-[65ch] text-muted-foreground'>
-                    Pick a build and see how your Yahoo roster fits.
+                    Find a build that fits your Yahoo roster or choose your own category priorities.
                 </p>
             </div>
             <EntryCtas />
+            {(!hydrated || !profile) && (
+                <LinkButton to='/team' className='mb-4'>
+                    Check my Yahoo roster
+                </LinkButton>
+            )}
             <section aria-labelledby='builds-title' className='pb-4'>
                 <div className='mb-3 flex flex-wrap items-center justify-between gap-x-4'>
                     <div>
@@ -112,20 +117,26 @@ function HomePage() {
                             Selecting a preset saves your build and opens Team. Yahoo still scores punted categories.
                         </p>
                     </div>
-                    <div className='flex flex-wrap gap-x-4'>
-                        <LinkButton
-                            to='/onboard'
-                            search={{ start: 'not-sure' }}
-                            variant='link'
-                            className='justify-start px-0 text-sm'
-                        >
-                            Find my build
-                        </LinkButton>
+                    <div className='flex flex-wrap items-start gap-x-4'>
+                        <div>
+                            <LinkButton
+                                to='/onboard'
+                                search={{ start: 'not-sure' }}
+                                variant='link'
+                                className='justify-start px-0'
+                                aria-describedby='find-build-description'
+                            >
+                                Find my build
+                            </LinkButton>
+                            <p id='find-build-description' className='m-0 mb-2 text-sm text-muted-foreground'>
+                                Take a quick quiz about how you like to play.
+                            </p>
+                        </div>
                         <LinkButton
                             to='/onboard'
                             search={{ build: 'custom' }}
                             variant='link'
-                            className='justify-start px-0 text-sm'
+                            className='justify-start px-0'
                         >
                             Pick your punt
                         </LinkButton>
