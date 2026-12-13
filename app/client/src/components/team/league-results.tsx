@@ -2,7 +2,14 @@ import { LeagueStatus, StatPlaceholder } from '@/components/team/league-loading'
 import { priorityLabels } from '@/components/team/roster-insights';
 import { matchupMargin, shortDate, statValue } from '@/lib/format-stats';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { categoryRankPercentiles, compareMatchupCategories, compareYahooMatchupGaps, ordinal } from '@draft-duck/core';
+import {
+    archetypeLabel,
+    categoryRankPercentiles,
+    compareMatchupCategories,
+    compareYahooMatchupGaps,
+    ordinal,
+    yahooBuildWeight
+} from '@draft-duck/core';
 import type {
     DraftProfile,
     YahooCategory,
@@ -137,11 +144,42 @@ function rankBackground(percentile: number | undefined) {
     return { backgroundColor: `color-mix(in oklch, var(--muted), ${color} ${distance}%)` };
 }
 
+/** Use the same build context and action placement on both credited-results views. */
+function ResultsBuildPanel({
+    profile,
+    guidance,
+    children
+}: {
+    profile: DraftProfile | null;
+    guidance?: ReactNode;
+    children?: ReactNode;
+}) {
+    return (
+        <section aria-labelledby='results-build-title' className='panel-surface my-3 grid min-w-0 gap-3 p-4'>
+            <div>
+                <h4 id='results-build-title' className='m-0 text-sm font-semibold text-muted-foreground'>
+                    Your saved build
+                </h4>
+                <p className='panel-title mt-1'>
+                    {profile ? (archetypeLabel(profile.archetypeId) ?? 'Custom build') : 'No saved build'}
+                </p>
+            </div>
+            {profile ? (
+                guidance
+            ) : (
+                <p className='m-0 text-sm text-muted-foreground'>Save a build to see which categories to target.</p>
+            )}
+            {children}
+        </section>
+    );
+}
+
 /** Show the manager's category positions followed by every Yahoo team total. */
 export function LeagueSeason({
     season,
     league,
     profile,
+    hasSavedBuild,
     loading,
     error,
     beforeTable
@@ -149,6 +187,7 @@ export function LeagueSeason({
     season?: YahooSeason;
     league: YahooLeague;
     profile: DraftProfile;
+    hasSavedBuild: boolean;
     loading: boolean;
     error?: ReactNode;
     beforeTable?: ReactNode;
@@ -160,6 +199,28 @@ export function LeagueSeason({
         ranked.ranks.filter(({ teamKey }) => teamKey === userTeamKey).map(({ categoryId, rank }) => [categoryId, rank])
     );
     const percentiles = categoryRankPercentiles(ranked.ranks);
+    // Match the advice engine's bottom-half cutoff using all teams returned by Yahoo.
+    const midpoint = Math.ceil((season?.teams.length ?? 0) / 2);
+    const [target] = ranked.categories
+        .flatMap(({ id, key, label }) => {
+            if (!hasSavedBuild || !key) return [];
+
+            const rank = yourRanks.get(id);
+            const comparison = percentiles.get(id)?.get(userTeamKey);
+            const weight = yahooBuildWeight(profile, key);
+            if (
+                !comparison ||
+                comparison.comparableTeams < 2 ||
+                rank === undefined ||
+                rank <= midpoint ||
+                weight <= 0
+            ) {
+                return [];
+            }
+
+            return [{ label, rank, weight, comparableTeams: comparison.comparableTeams }];
+        })
+        .sort((left, right) => right.rank - left.rank || right.weight - left.weight);
 
     let notice = error;
     if (loading)
@@ -192,7 +253,28 @@ export function LeagueSeason({
                     Yahoo credited season results · Ranks count teams with available totals.
                 </p>
                 <LeagueStatus>{notice}</LeagueStatus>
-                {beforeTable}
+                <ResultsBuildPanel
+                    profile={hasSavedBuild ? profile : null}
+                    guidance={
+                        !loading &&
+                        !error &&
+                        season &&
+                        season.coverage !== 'unavailable' && (
+                            <p className='m-0 text-sm'>
+                                {target ? (
+                                    <>
+                                        <strong>Target {target.label}</strong> · {ordinal(target.rank)} of{' '}
+                                        {target.comparableTeams} in season results
+                                    </>
+                                ) : (
+                                    'No ranked categories in your build are in the bottom half.'
+                                )}
+                            </p>
+                        )
+                    }
+                >
+                    {beforeTable}
+                </ResultsBuildPanel>
                 <Table
                     aria-busy={loading}
                     containerLabel='Your season category ranks'
@@ -523,6 +605,7 @@ export function LeagueMatchup({
     matchup,
     league,
     profile,
+    hasSavedBuild,
     loading,
     error,
     beforeTable
@@ -530,6 +613,7 @@ export function LeagueMatchup({
     matchup?: YahooMatchup;
     league: YahooLeague;
     profile: DraftProfile;
+    hasSavedBuild: boolean;
     loading: boolean;
     error?: ReactNode;
     beforeTable?: ReactNode;
@@ -608,18 +692,17 @@ export function LeagueMatchup({
                 {loading && <StatPlaceholder className='self-center w-32' />}
             </header>
             <LeagueStatus>{notice}</LeagueStatus>
-            {hasScore && !unavailable && (
-                <section aria-labelledby='weekly-decisions' className='mb-3 border-t border-border pt-3'>
-                    <h4 id='weekly-decisions' className='panel-title'>
-                        Weekly decisions
-                    </h4>
-                    <p className='mt-1 mb-0 text-sm text-muted-foreground'>
-                        Guidance from current Yahoo credited results and your saved priorities.
-                    </p>
-                    {guidance.length ? (
-                        <ul className='m-0 mt-2 list-none divide-y divide-border border-b border-border p-0 text-sm'>
+            <ResultsBuildPanel
+                profile={hasSavedBuild ? profile : null}
+                guidance={
+                    hasScore &&
+                    !unavailable &&
+                    !loading &&
+                    !error &&
+                    (guidance.length ? (
+                        <ul className='m-0 list-none divide-y divide-border p-0 text-sm'>
                             {guidance.map(({ category, margin, guidance, rangeShare, explicitPunt }) => (
-                                <li key={category.id} className='py-2'>
+                                <li key={category.id} className='py-2 first:pt-0 last:pb-0'>
                                     <strong>
                                         {guidance === 'swing' ? 'Try to swing' : 'Consider conceding'} {category.label}
                                     </strong>
@@ -633,11 +716,12 @@ export function LeagueMatchup({
                             ))}
                         </ul>
                     ) : (
-                        <p className='mt-2 mb-0 text-sm'>No swing or concede callouts from the available results.</p>
-                    )}
-                </section>
-            )}
-            {beforeTable}
+                        <p className='m-0 text-sm'>No swing or concede callouts from the available results.</p>
+                    ))
+                }
+            >
+                {beforeTable}
+            </ResultsBuildPanel>
             <Table
                 aria-busy={loading}
                 containerLabel='Yahoo current matchup results'

@@ -2,6 +2,8 @@ import { applyArchetype, profileToQuizDraft, quizDraftToProfile } from '@/lib/qu
 import {
     isNamedBuildVisible,
     NAMED_BUILD_IDS,
+    NAMED_BUILDS,
+    ordinal,
     scoreYahooRosterFit,
     yahooBuildWeight,
     type CatStance,
@@ -92,7 +94,7 @@ export function closestRosterPresets(categories: YahooCategory[], profile: Draft
     const comparison = categories.filter(({ key }) => key !== null && profile.enabledCats.includes(key));
     const enabled = comparison.flatMap(({ key }) => (key ? [key] : []));
     const draft = profileToQuizDraft(profile);
-    const eligible = NAMED_BUILD_IDS.filter((id) => isNamedBuildVisible(id, enabled));
+    const eligible = enabled.length ? NAMED_BUILD_IDS.filter((id) => isNamedBuildVisible(id, enabled)) : [];
     const evidence = comparison.map(({ id, label }) => ({
         label,
         percentile: actual?.strengths[id] ?? null,
@@ -100,21 +102,64 @@ export function closestRosterPresets(categories: YahooCategory[], profile: Draft
     }));
 
     const scores = new Map<NamedBuildId, number>();
+    const qualifying = new Set<NamedBuildId>();
     if (
+        !actual ||
         !evidence.length ||
         evidence.some(({ percentile, comparableTeams }) => percentile === null || comparableTeams < 2)
     ) {
-        return { winners: [] as NamedBuildId[], scores, evidence };
+        return {
+            winners: [] as NamedBuildId[],
+            alternatives: [] as NamedBuildId[],
+            ranked: eligible,
+            scores,
+            evidence
+        };
     }
 
     for (const id of eligible) {
         const fit = scoreYahooRosterFit(comparison, actual, quizDraftToProfile(applyArchetype(draft, id)));
-        if (fit.score !== null) scores.set(id, Math.round(fit.score));
-    }
-    const best = Math.max(...scores.values());
-    const winners = eligible.filter((id) => scores.get(id) === best);
+        if (fit.score === null) continue;
 
-    return { winners, scores, evidence };
+        scores.set(id, Math.round(fit.score));
+        if (fit.verdict !== 'Poor fit') qualifying.add(id);
+    }
+    const ranked = eligible.sort((left, right) => (scores.get(right) ?? -1) - (scores.get(left) ?? -1));
+    const [top] = ranked;
+    const best = top === undefined ? undefined : scores.get(top);
+    const winners = ranked.filter((id) => scores.has(id) && scores.get(id) === best);
+    const alternatives = ranked.filter((id) => scores.get(id) !== best && qualifying.has(id)).slice(0, 2);
+
+    return { winners, alternatives, ranked, scores, evidence };
 }
 
 export type RosterPresetFit = ReturnType<typeof closestRosterPresets>;
+
+/** Describe the leading preset using category ranks actually measured for this roster. */
+export function rosterPresetRationale(
+    id: NamedBuildId,
+    categories: YahooCategory[],
+    profile: DraftProfile,
+    userTeamKey: string,
+    roster: YahooRosterBuild
+) {
+    const { need, punt } = NAMED_BUILDS[id];
+    if (!need.length && !punt.length) return 'Gives every enabled category equal weight.';
+
+    const measured = categories.flatMap(({ id: categoryId, key, label }) => {
+        if (!key || !profile.enabledCats.includes(key)) return [];
+
+        const ranks = roster.ranks.filter((row) => row.categoryId === categoryId);
+        const rank = ranks.find((row) => row.teamKey === userTeamKey)?.rank;
+        const percentile = roster.strengths[categoryId];
+        if (rank === undefined || percentile == null || ranks.length < 2) return [];
+
+        return [{ key, label, percentile, detail: `${label} (${ordinal(rank)} of ${ranks.length})` }];
+    });
+    const focus = measured.filter(({ key }) => need.includes(key)).sort((a, b) => b.percentile - a.percentile)[0];
+    const punted = measured.find(({ key }) => punt.includes(key));
+
+    if (focus && punted) return `Emphasizes ${focus.detail} and punts ${punted.detail}.`;
+    if (focus) return `Emphasizes ${focus.detail}.`;
+    if (punted) return `Punts ${punted.detail}.`;
+}

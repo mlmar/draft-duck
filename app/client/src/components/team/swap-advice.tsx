@@ -61,10 +61,10 @@ export function SwapAdvice({
     const coverageReasons = result?.coverageReasons ?? [];
 
     return (
-        <section aria-labelledby='advice-title' className='my-3 min-w-0 md:panel-surface md:panel-inset md:py-4'>
-            <h3 id='advice-title' className='panel-title mb-2'>
+        <section aria-labelledby='advice-title' className='min-w-0 border-t border-border pt-3'>
+            <h5 id='advice-title' className='m-0 mb-2 font-semibold'>
                 Add/drop advice
-            </h3>
+            </h5>
             {!error && !loading && (
                 <Button type='button' variant='outline' onClick={onRequest}>
                     {result ? 'Refresh advice' : 'Find add/drop options'}
