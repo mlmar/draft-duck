@@ -49,7 +49,9 @@ const app = await buildApp({
             singleCurrentLeague: bearer === 'Bearer stub:single' || bearer === 'Bearer stub:unsupported',
             format: bearer === 'Bearer stub:unsupported' && url.pathname.includes('/461.l.1200/') ? 'point' : undefined,
             currentGameKey: bearer === 'Bearer stub:previous' ? '469' : undefined,
-            additionalPair: 'same-week'
+            additionalPair: 'same-week',
+            populatePeerRosters: true,
+            missingRosterSample: bearer === 'Bearer stub:partial'
         });
     }
 });
@@ -72,6 +74,7 @@ app.get<{ Querystring: { state?: string } }>('/__stub/yahoo/consent', async (req
         <a href="${returnUrl({ code: `unsupported.${state}` })}">Allow with an unsupported current league</a>
         <a href="${returnUrl({ code: `previous.${state}` })}">Allow with previous leagues only</a>
         <a href="${returnUrl({ code: `empty.${state}` })}">Allow without leagues</a>
+        <a href="${returnUrl({ code: `partial.${state}` })}">Allow with missing roster stats</a>
         <a href="${returnUrl({ error: 'access_denied' })}">Deny</a></html>`);
 });
 

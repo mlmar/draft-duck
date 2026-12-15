@@ -21,6 +21,7 @@ import {
 } from '@/lib/api';
 import { DEFAULT_QUIZ_DRAFT, quizDraftToProfile, setCustomCats } from '@/lib/quiz';
 import {
+    compareYahooRosterOpportunities,
     isYahooReserveSlot,
     type DraftProfile,
     type YahooLabPlayerSample,
@@ -32,7 +33,7 @@ import {
 import { isYahooSessionExpired, YAHOO_QUERIES, yahooQueryLifetime } from '@/lib/yahoo-query';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 const VIEWS = [
     { key: 'roster', label: 'Roster' },
@@ -128,6 +129,13 @@ export function LeagueWorkspace({
     const [swapRequested, setSwapRequested] = useState(false);
     const [compareOpen, setCompareOpen] = useState(false);
     const [refreshingRoster, setRefreshingRoster] = useState(false);
+    const focusOpportunities = useRef(false);
+    const opportunityHeadingRef = useCallback((heading: HTMLHeadingElement | null) => {
+        if (!heading || !focusOpportunities.current) return;
+
+        focusOpportunities.current = false;
+        heading.focus();
+    }, []);
     const { leagueKey } = selectedLeague;
     const showingRosters = selection === 'roster';
     const leagueQueries = [...YAHOO_QUERIES, leagueKey];
@@ -170,6 +178,12 @@ export function LeagueWorkspace({
     const comparable = !refreshingRoster && league.isSuccess && snapshot.isSuccess && !snapshot.isFetching;
     const matchingSnapshot = comparable && details?.leagueKey === leagueKey && matchesRoster(details, snapshot.data);
     const acceptedSnapshot = matchingSnapshot ? snapshot.data : undefined;
+    const opportunities = useMemo(() => {
+        if (!acceptedSnapshot) return undefined;
+
+        const { actual, categories, userTeamKey } = acceptedSnapshot;
+        return compareYahooRosterOpportunities(actual, categories, userTeamKey);
+    }, [acceptedSnapshot]);
     const presetFit = useMemo(
         () =>
             closestRosterPresets(
@@ -273,6 +287,11 @@ export function LeagueWorkspace({
     function startSwap() {
         setSwapRequested(true);
         onSelectionChange('roster');
+    }
+
+    function showRosterOpportunities() {
+        focusOpportunities.current = true;
+        selectView('roster');
     }
 
     let rosterError: ReactNode;
@@ -453,11 +472,13 @@ export function LeagueWorkspace({
                                         className='h-auto min-h-11 whitespace-normal px-2'
                                         onClick={() => selectView('season')}
                                     >
-                                        Improve this season
+                                        View season results
                                     </Button>
                                 </div>
                             }
                             snapshot={acceptedSnapshot}
+                            opportunities={opportunities}
+                            opportunityHeadingRef={opportunityHeadingRef}
                             cachedSamples={cachedSamples}
                             loading={loadingRosterStats}
                             refreshing={refreshing}
@@ -468,7 +489,7 @@ export function LeagueWorkspace({
                         />
                         <LeagueRosterHeatmap
                             league={details}
-                            profile={effectiveProfile}
+                            profile={profile}
                             build={acceptedSnapshot?.actual}
                             loading={loadingRosterStats}
                         />
@@ -485,6 +506,7 @@ export function LeagueWorkspace({
                                 loading={loadingResults}
                                 error={resultsError}
                                 beforeTable={resultsActions}
+                                onViewRosterOpportunities={showRosterOpportunities}
                             />
                         ) : (
                             <>
@@ -500,7 +522,7 @@ export function LeagueWorkspace({
                                 <LeagueWeek
                                     matchup={matchup.data}
                                     league={details}
-                                    profile={effectiveProfile}
+                                    profile={profile}
                                     loading={loadingResults}
                                 />
                             </>

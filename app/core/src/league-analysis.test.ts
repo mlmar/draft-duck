@@ -5,6 +5,7 @@ import {
     categoryRankPercentiles,
     compareMatchupCategories,
     compareYahooMatchupGaps,
+    compareYahooRosterOpportunities,
     rankSeasonCategories,
     recommendYahooSwaps,
     scoreYahooRosterFit
@@ -557,6 +558,114 @@ describe('weekly matchup gaps', () => {
         expect(after?.margin).toBe(-5);
         expect(before?.rangeShare).toBeCloseTo(5 / 30);
         expect(after?.rangeShare).toBeCloseTo(5 / 70);
+    });
+});
+
+describe('current roster opportunities', () => {
+    const blocks: YahooCategory = { id: '18', label: 'BLK', key: 'blk', direction: 'higher' };
+
+    function buildFrom(categories: YahooCategory[], rates: YahooValues[]) {
+        return analyzeYahooRosterBuild(
+            categories,
+            rates.map((values, index) => ({
+                teamKey: index === 0 ? 'you' : `peer-${index}`,
+                name: `Team ${index}`,
+                players: [{ values, shooting: {} }],
+                partial: false
+            })),
+            'you'
+        );
+    }
+
+    it('orders shortfalls by relative peer spread rather than by rank or raw units', () => {
+        const categories = [blocks, assists];
+        const astPeers = [3, 4, 4.2, 4.5, 4.6, 5, 5.4, 5.6, 5.7, 5.8, 6];
+        const build = buildFrom(categories, [
+            { '15': 4.7, '18': 0.4 },
+            ...astPeers.map((ast, index) => ({ '15': ast, '18': (7 + index) / 10 }))
+        ]);
+
+        const [ast, blk] = compareYahooRosterOpportunities(build, categories, 'you');
+
+        expect(build.ranks).toEqual(
+            expect.arrayContaining([
+                { categoryId: assists.id, teamKey: 'you', rank: 7 },
+                { categoryId: blocks.id, teamKey: 'you', rank: 12 }
+            ])
+        );
+        expect(ast).toMatchObject({ category: assists, ownRate: 4.7, peerMedian: 5, peerCount: 11, totalPeers: 11 });
+        expect(ast?.relativeShortfall).toBeCloseTo(0.1);
+        expect(blk?.relativeShortfall).toBeCloseTo(0.8);
+    });
+
+    it('uses an even peer median and measures the turnover reduction required', () => {
+        const categories = [points, turnovers];
+        const build = buildFrom(categories, [
+            { '12': 4, '19': 4 },
+            { '12': 0, '19': 0 },
+            { '12': 2, '19': 2 },
+            { '12': 6, '19': 3 },
+            { '12': 7, '19': 5 }
+        ]);
+
+        const [pts, tov] = compareYahooRosterOpportunities(build, categories, 'you');
+
+        expect(pts).toMatchObject({ peerMedian: 4, shortfall: 0, relativeShortfall: 0 });
+        expect(tov).toMatchObject({ peerMedian: 2.5, shortfall: 1.5, relativeShortfall: 0.3 });
+    });
+
+    it('reports raw shortfalls on flat peers and withholds benchmarks on insufficient or partial evidence', () => {
+        const categories = [assists, turnovers];
+        const build = buildFrom(categories, [
+            { '15': 0, '19': 8 },
+            { '15': 2, '19': 2 },
+            { '15': 2, '19': null },
+            { '15': 2, '19': 5 },
+            { '15': 50, '19': 0 }
+        ]);
+        build.teams[4]!.partial = true;
+        const [ast, tov] = compareYahooRosterOpportunities(build, categories, 'you');
+
+        expect(ast).toMatchObject({
+            peerCount: 3,
+            totalPeers: 4,
+            peerMedian: 2,
+            shortfall: 2,
+            relativeShortfall: null
+        });
+        expect(tov).toMatchObject({ peerCount: 2, totalPeers: 4, peerMedian: null, shortfall: null });
+
+        build.teams[0]!.partial = true;
+        expect(compareYahooRosterOpportunities(build, categories, 'you')[0]?.shortfall).toBeNull();
+    });
+
+    it('uses the shooting ratio already measured with makes and attempts', () => {
+        const build = analyzeYahooRosterBuild(
+            [fieldGoals],
+            [
+                {
+                    teamKey: 'you',
+                    name: 'You',
+                    partial: false,
+                    players: [
+                        { values: {}, shooting: { fgPct: { made: 1, attempted: 1 } } },
+                        { values: {}, shooting: { fgPct: { made: 3, attempted: 9 } } }
+                    ]
+                },
+                ...[3, 5, 6].map((made) => ({
+                    teamKey: `peer-${made}`,
+                    name: 'Peer',
+                    partial: false,
+                    players: [{ values: {}, shooting: { fgPct: { made, attempted: 10 } } }]
+                }))
+            ],
+            'you'
+        );
+
+        const [fg] = compareYahooRosterOpportunities(build, [fieldGoals], 'you');
+
+        expect(fg).toMatchObject({ ownRate: 0.4, peerMedian: 0.5 });
+        expect(fg?.shortfall).toBeCloseTo(0.1);
     });
 });
 

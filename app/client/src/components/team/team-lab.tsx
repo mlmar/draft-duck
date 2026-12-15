@@ -2,6 +2,7 @@ import { measureBuildImpact } from '@/components/team/build-impact';
 import { PlayerSearchDrawer } from '@/components/team/player-search-drawer';
 import { RosterBuildChart, RosterBuildComparison } from '@/components/team/roster-build-chart';
 import { RosterBuildSettings, RosterBuildWeights } from '@/components/team/roster-build-settings';
+import { RosterOpportunities } from '@/components/team/roster-opportunities';
 import {
     comparableRosterFits,
     fitLabel,
@@ -31,11 +32,12 @@ import {
     type YahooLabSearchPlayer,
     type YahooLeague,
     type YahooRosterBuild,
+    type YahooRosterOpportunity,
     type YahooTeamLabSnapshot
 } from '@draft-duck/core';
 import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 
 type Replacement = { player: YahooLabSearchPlayer; sample: YahooLabPlayerSample };
 
@@ -47,6 +49,8 @@ type TeamLabProps = {
     presetFit: RosterPresetFit;
     improvementActions: ReactNode;
     snapshot?: YahooTeamLabSnapshot;
+    opportunities?: YahooRosterOpportunity[];
+    opportunityHeadingRef: Ref<HTMLHeadingElement>;
     cachedSamples: Map<string, YahooLabPlayerSample>;
     loading: boolean;
     refreshing: boolean;
@@ -98,7 +102,7 @@ function RosterFitSummary({
                     <dl className='m-0 grid grid-cols-2 gap-x-3 gap-y-2 lg:max-w-lg'>
                         {gap && (
                             <div>
-                                <dt className='text-sm font-medium text-muted-foreground'>Category to improve</dt>
+                                <dt className='text-sm font-medium text-muted-foreground'>Priority weakness</dt>
                                 <dd className='m-0 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums'>
                                     <strong className='text-base'>{gap.label}</strong>
                                     <span>
@@ -140,6 +144,8 @@ export function TeamLab({
     presetFit,
     improvementActions,
     snapshot,
+    opportunities,
+    opportunityHeadingRef,
     cachedSamples,
     loading,
     refreshing,
@@ -279,6 +285,12 @@ export function TeamLab({
             ) : (
                 error
             )}
+            <RosterOpportunities
+                rows={opportunities}
+                season={league.season}
+                loading={loading}
+                headingRef={opportunityHeadingRef}
+            />
 
             <div className='grid min-w-0 gap-3 md:gap-4'>
                 {open && (

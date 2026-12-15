@@ -1,5 +1,6 @@
 import { LeagueStatus, StatPlaceholder } from '@/components/team/league-loading';
 import { priorityLabels } from '@/components/team/roster-insights';
+import { Button } from '@/components/ui/button';
 import { matchupMargin, shortDate, statValue } from '@/lib/format-stats';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -178,7 +179,8 @@ export function LeagueSeason({
     hasSavedBuild,
     loading,
     error,
-    beforeTable
+    beforeTable,
+    onViewRosterOpportunities
 }: {
     season?: YahooSeason;
     league: YahooLeague;
@@ -187,6 +189,7 @@ export function LeagueSeason({
     loading: boolean;
     error?: ReactNode;
     beforeTable?: ReactNode;
+    onViewRosterOpportunities: () => void;
 }) {
     const { userTeamKey } = league;
     const ranked = withLeagueTeams(league, season?.coverage === 'unavailable' ? undefined : season);
@@ -195,7 +198,7 @@ export function LeagueSeason({
         ranked.ranks.filter(({ teamKey }) => teamKey === userTeamKey).map(({ categoryId, rank }) => [categoryId, rank])
     );
     const percentiles = categoryRankPercentiles(ranked.ranks);
-    // Match the advice engine's bottom-half cutoff using all teams returned by Yahoo.
+    // Use the returned league size for the historical bottom-half cutoff.
     const midpoint = Math.ceil((season?.teams.length ?? 0) / 2);
     const [target] = ranked.categories
         .flatMap(({ id, key, label }) => {
@@ -259,8 +262,8 @@ export function LeagueSeason({
                             <p className='m-0 text-sm'>
                                 {target ? (
                                     <>
-                                        <strong>Target {target.label}</strong> · {ordinal(target.rank)} of{' '}
-                                        {target.comparableTeams} in season results
+                                        <strong>Weakest ranked category in your build</strong> · {target.label} ·{' '}
+                                        {ordinal(target.rank)} of {target.comparableTeams} in season results
                                     </>
                                 ) : (
                                     'No ranked categories in your build are in the bottom half.'
@@ -269,6 +272,11 @@ export function LeagueSeason({
                         )
                     }
                 >
+                    <div>
+                        <Button type='button' variant='secondary' onClick={onViewRosterOpportunities}>
+                            View roster opportunities
+                        </Button>
+                    </div>
                     {beforeTable}
                 </ResultsBuildPanel>
                 <Table
@@ -301,9 +309,11 @@ export function LeagueSeason({
                                 <TableRow key={category.id}>
                                     <TableHead scope='row' className={cn('text-sm', wrappingHeading)}>
                                         {category.label}
-                                        <span className='block font-normal text-muted-foreground'>
-                                            {savedPriority(category, profile)}
-                                        </span>
+                                        {hasSavedBuild && (
+                                            <span className='block font-normal text-muted-foreground'>
+                                                {savedPriority(category, profile)}
+                                            </span>
+                                        )}
                                     </TableHead>
                                     <TableCell className={statCell}>
                                         {loading ? (
@@ -327,7 +337,7 @@ export function LeagueSeason({
 
             <LeagueRankHeatmap
                 ranked={ranked}
-                profile={profile}
+                profile={hasSavedBuild ? profile : null}
                 userTeamKey={userTeamKey}
                 title='All teams’ Yahoo totals and ranks'
                 label='All teams’ season category totals'
@@ -382,7 +392,7 @@ export function LeagueRankHeatmap({
     basis = 'credited'
 }: {
     ranked: Pick<YahooSeason, 'categories' | 'ranks'> & { teams: (YahooTeamStats & { partial?: boolean })[] };
-    profile: DraftProfile;
+    profile: DraftProfile | null;
     userTeamKey: string;
     title: string;
     label: string;
@@ -415,13 +425,13 @@ export function LeagueRankHeatmap({
                 <p className='mt-0 max-w-prose text-sm text-muted-foreground'>
                     Current roster rates use Yahoo season samples. Counting stats are averaged per player, shooting
                     percentages use combined makes and attempts, and fewer turnovers rank higher. Ranks count teams with
-                    available stats. Category headers show your saved priorities.
+                    available stats.{profile && ' Category headers show your saved priorities.'}
                 </p>
             )}
             {!isRoster && (
                 <p className='mt-0 mb-2 text-sm text-muted-foreground'>
                     {basis === 'weekly' ? 'Yahoo credited results for this week.' : 'Yahoo credited season results.'}{' '}
-                    Ranks count teams with available totals. Category headers show your saved priorities.
+                    Ranks count teams with available totals.{profile && ' Category headers show your saved priorities.'}
                 </p>
             )}
             {basis === 'weekly' && (
@@ -448,9 +458,11 @@ export function LeagueRankHeatmap({
                         {ranked.categories.map((category) => (
                             <TableHead key={category.id} scope='col' className={cn(categoryCell, wrappingHeading)}>
                                 {category.label}
-                                <span className='block font-normal text-muted-foreground'>
-                                    {savedPriority(category, profile)}
-                                </span>
+                                {profile && (
+                                    <span className='block font-normal text-muted-foreground'>
+                                        {savedPriority(category, profile)}
+                                    </span>
+                                )}
                             </TableHead>
                         ))}
                     </TableRow>
@@ -520,7 +532,7 @@ export function LeagueRosterHeatmap({
     loading
 }: {
     league: Pick<YahooLeague, 'categories' | 'teams' | 'userTeamKey'>;
-    profile: DraftProfile;
+    profile: DraftProfile | null;
     build?: YahooRosterBuild;
     loading: boolean;
 }) {
@@ -565,7 +577,7 @@ export function LeagueWeek({
     loading
 }: {
     matchup?: YahooMatchup;
-    profile: DraftProfile;
+    profile: DraftProfile | null;
     league: YahooLeague;
     loading: boolean;
 }) {

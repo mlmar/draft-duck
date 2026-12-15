@@ -118,6 +118,7 @@ export type YahooFixtureOptions = {
     reportedSeason?: string;
     malformedMatchup?: 'wrong-team' | 'duplicate-team' | 'wrong-week';
     additionalPair?: 'same-week' | 'wrong-week' | 'wrong-stat-week' | 'duplicate-team' | 'stale-duplicate';
+    populatePeerRosters?: boolean;
     staleOwnedPair?: 'dated' | 'undated';
     malformedUnrelatedPair?: boolean;
     omitAdditionalPairWeek?: boolean;
@@ -195,6 +196,12 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
             { position: 'C', selected: 'C' }
         )
     ];
+    const thirdRoster = options.populatePeerRosters
+        ? [player(21, 'Fixture Third Guard', stats(220, 30, '.500', '50/100', 10))]
+        : [];
+    const fourthRoster = options.populatePeerRosters
+        ? [player(22, 'Fixture Fourth Wing', stats(300, 15, '.400', '40/100', 10))]
+        : [];
     if (options.extraRosterPlayers) {
         // Share a key across teams and add enough unique keys to require three stats batches.
         opponentPlayers.push(ownPlayers[0]!);
@@ -263,8 +270,8 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
             team(opponentKey, opponent, { roster: roster(opponentPlayers) }),
             ...(options.additionalPair
                 ? [
-                      team(thirdTeamKey, 'Fixture Third Team', { roster: roster([]) }),
-                      team(fourthTeamKey, 'Fixture Fourth Team', { roster: roster([]) })
+                      team(thirdTeamKey, 'Fixture Third Team', { roster: roster(thirdRoster) }),
+                      team(fourthTeamKey, 'Fixture Fourth Team', { roster: roster(fourthRoster) })
                   ]
                 : [])
         ]);
@@ -363,7 +370,7 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
     } else if (path.includes('players;player_keys=') && path.includes('/stats')) {
         const keys = new Set(path.split('players;player_keys=')[1]?.split('/')[0]?.split(','));
         const averageRequest = path.endsWith(';type=average_season');
-        const matches = [...rosterPlayers, ...opponentPlayers, ...labPlayers].flatMap(
+        const matches = [...rosterPlayers, ...opponentPlayers, ...thirdRoster, ...fourthRoster, ...labPlayers].flatMap(
             ([metadata, , { player_stats: source }]) => {
                 const [{ player_key: key }] = metadata;
                 if (!keys.delete(key)) return [];

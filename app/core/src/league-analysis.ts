@@ -146,6 +146,74 @@ export function analyzeYahooRosterBuild(
     return rankRosterBuild(mapped, teams, userTeamKey);
 }
 
+export type YahooRosterOpportunity = {
+    category: YahooCategory;
+    ownRate: number | null;
+    peerMedian: number | null;
+    peerCount: number;
+    totalPeers: number;
+    shortfall: number | null;
+    relativeShortfall: number | null;
+};
+
+/** Measure today's roster against other rosters on the same Yahoo season basis. */
+export function compareYahooRosterOpportunities(
+    build: YahooRosterBuild,
+    categories: YahooCategory[],
+    userTeamKey: string
+): YahooRosterOpportunity[] {
+    const teams = uniqueTeamRows(build.teams);
+    const ownTeam = teams.find(({ teamKey }) => teamKey === userTeamKey);
+    const peers = teams.filter(({ teamKey, partial }) => teamKey !== userTeamKey && !partial);
+    const totalPeers = new Set(build.teams.map(({ teamKey }) => teamKey).filter((key) => key !== userTeamKey)).size;
+
+    const rows = categories.flatMap((category) => {
+        if (!category.key) return [];
+
+        const ownRate = valueFor(ownTeam?.values ?? {}, category.id);
+        const rates = peers
+            .flatMap(({ values }) => {
+                const rate = valueFor(values, category.id);
+                return rate === null ? [] : [rate];
+            })
+            .sort((left, right) => left - right);
+        const row: YahooRosterOpportunity = {
+            category,
+            ownRate,
+            peerCount: rates.length,
+            totalPeers,
+            peerMedian: null,
+            shortfall: null,
+            relativeShortfall: null
+        };
+
+        if (!ownTeam || ownTeam.partial || ownRate === null || rates.length < 3) return [row];
+
+        const middle = Math.floor(rates.length / 2);
+        const peerMedian = rates.length % 2 ? rates[middle]! : rates[middle - 1]! / 2 + rates[middle]! / 2;
+        const gap = directionalDelta(category, peerMedian - ownRate);
+        if (!Number.isFinite(gap)) return [row];
+
+        const shortfall = Math.max(0, gap);
+        const spread = rates[rates.length - 1]! - rates[0]!;
+        const relativeShortfall = Number.isFinite(spread) && spread > 0 ? shortfall / spread : null;
+        return [
+            {
+                ...row,
+                peerMedian,
+                shortfall,
+                relativeShortfall: Number.isFinite(relativeShortfall) ? relativeShortfall : null
+            }
+        ];
+    });
+
+    return rows.sort((left, right) => {
+        if (left.relativeShortfall === null) return right.relativeShortfall === null ? 0 : 1;
+        if (right.relativeShortfall === null) return -1;
+        return left.relativeShortfall - right.relativeShortfall;
+    });
+}
+
 /** Weight the manager’s league percentiles by the saved priorities. */
 export function scoreYahooRosterFit(
     categories: YahooCategory[],
