@@ -46,26 +46,13 @@ function useSaveBuild() {
     };
 }
 
-export function CompareBuildsButton({
-    alternatives = 0,
-    variant = 'outline'
-}: {
-    alternatives?: number;
-    variant?: 'outline' | 'default';
-}) {
+export function CompareBuildsButton() {
     return (
-        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-            <DrawerTrigger asChild>
-                <Button type='button' variant={variant}>
-                    Compare builds
-                </Button>
-            </DrawerTrigger>
-            {alternatives > 0 && (
-                <span className='text-sm text-muted-foreground'>
-                    {alternatives} {alternatives === 1 ? 'alternative' : 'alternatives'}
-                </span>
-            )}
-        </div>
+        <DrawerTrigger asChild>
+            <Button type='button' variant='outline'>
+                Compare builds
+            </Button>
+        </DrawerTrigger>
     );
 }
 
@@ -141,8 +128,13 @@ export function RosterBuildSettings({
                         {loading ? 'Comparing presets…' : 'Preset fit unavailable.'}
                     </p>
                 )}
-                <div className='mt-auto'>
-                    <CompareBuildsButton alternatives={alternatives.length} variant='default' />
+                <div className='mt-auto flex flex-wrap items-center gap-x-3 gap-y-1'>
+                    <CompareBuildsButton />
+                    {alternatives.length > 0 && (
+                        <span className='text-sm text-muted-foreground'>
+                            {alternatives.length} {alternatives.length === 1 ? 'alternative' : 'alternatives'}
+                        </span>
+                    )}
                 </div>
             </section>
         </div>
@@ -281,9 +273,10 @@ export function CompareBuildsDrawer({
                                         categories={categories}
                                         actual={actual}
                                         opportunities={opportunities}
-                                        preferred={saved ? profile : null}
+                                        saved={saved ? profile : null}
                                         preset={staged}
-                                        presetTitle={`Preview · ${NAMED_BUILDS[buildId].label}`}
+                                        presetName={NAMED_BUILDS[buildId].label}
+                                        presetLabel='Preview'
                                     />
                                 </div>
                             )}

@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { isPercent } from '@/lib/format-stats';
 import type { YahooRosterOpportunity } from '@draft-duck/core';
 import type { Ref } from 'react';
@@ -6,41 +7,68 @@ const gapFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 const percentRateFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
 
 function rateLabel(category: YahooRosterOpportunity['category'], rate: number | null) {
-    if (rate === null) return 'unavailable';
+    if (rate === null) return 'Unavailable';
     return isPercent(category) ? percentRateFormat.format(rate) : gapFormat.format(rate);
 }
 
-function gapLabel({ category, shortfall, relativeShortfall }: YahooRosterOpportunity) {
+export function rosterOpportunityGap({ category, shortfall }: YahooRosterOpportunity) {
     if (shortfall === null) return 'Benchmark unavailable';
-    if (shortfall === 0) return 'Meets peer benchmark';
+    if (shortfall === 0) return 'Meets benchmark';
 
     const percent = isPercent(category);
     const amount = shortfall * (percent ? 100 : 1);
     const value = amount < 0.01 ? '<0.01' : gapFormat.format(amount);
     const direction = category.direction === 'lower' ? 'fewer' : 'more';
-    const gap = percent ? `${value} pp ${direction}` : `${value} ${direction} per sampled player-game`;
-
-    return relativeShortfall === null ? `${gap} · Flat peer spread` : gap;
+    if (percent) return `${value} percentage ${value === gapFormat.format(1) ? 'point' : 'points'}`;
+    return `${value} ${direction}`;
 }
 
-function OpportunityRows({ rows }: { rows: YahooRosterOpportunity[] }) {
+function OpportunityRows({ rows, label }: { rows: YahooRosterOpportunity[]; label: string }) {
     return (
-        <dl className='m-0 divide-y divide-border text-sm'>
-            {rows.map((row) => (
-                <div key={row.category.id} className='grid grid-cols-[minmax(3rem,auto)_1fr] gap-x-3 py-2'>
-                    <dt className='font-semibold'>{row.category.label}</dt>
-                    <dd className='m-0 min-w-0'>
-                        <span className='block font-medium tabular-nums'>{gapLabel(row)}</span>
-                        <span className='block text-muted-foreground tabular-nums'>
-                            Your rate {rateLabel(row.category, row.ownRate)}
-                            {' · '}Peer median {rateLabel(row.category, row.peerMedian)}
-                            {' · '}
-                            {row.peerCount} of {row.totalPeers} peer rosters
-                        </span>
-                    </dd>
-                </div>
-            ))}
-        </dl>
+        <Table aria-label={label} className='text-sm tabular-nums'>
+            <TableHeader className='bg-muted'>
+                <TableRow>
+                    <TableHead scope='col' className='px-1.5 sm:px-2'>
+                        Stat
+                    </TableHead>
+                    <TableHead scope='col' className='w-2/5 px-1.5 whitespace-normal sm:px-2'>
+                        Gap to median
+                    </TableHead>
+                    <TableHead scope='col' className='px-1.5 text-right whitespace-normal sm:px-2'>
+                        Your rate
+                    </TableHead>
+                    <TableHead scope='col' className='px-1.5 text-right whitespace-normal sm:px-2'>
+                        Median
+                    </TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {rows.map((row) => (
+                    <TableRow key={row.category.id}>
+                        <TableHead scope='row' className='px-1.5 font-semibold whitespace-normal wrap-anywhere sm:px-2'>
+                            {row.category.label}
+                        </TableHead>
+                        <TableCell className='px-1.5 font-medium whitespace-normal sm:px-2'>
+                            {rosterOpportunityGap(row)}
+                            {row.shortfall !== null && row.shortfall > 0 && row.relativeShortfall === null && (
+                                <span className='block font-normal text-muted-foreground'>Unranked gap</span>
+                            )}
+                            {row.peerCount < row.totalPeers && (
+                                <span className='block font-normal text-muted-foreground'>
+                                    {row.peerCount} of {row.totalPeers} other teams had usable stats
+                                </span>
+                            )}
+                        </TableCell>
+                        <TableCell className='px-1.5 text-right whitespace-normal wrap-anywhere sm:px-2'>
+                            {rateLabel(row.category, row.ownRate)}
+                        </TableCell>
+                        <TableCell className='px-1.5 text-right whitespace-normal wrap-anywhere sm:px-2'>
+                            {rateLabel(row.category, row.peerMedian)}
+                        </TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
     );
 }
 
@@ -62,43 +90,46 @@ export function RosterOpportunities({
     let notice: string | undefined;
     if (loading) notice = 'Comparing Yahoo roster rates…';
     else if (!gaps.length && !competitive.length) notice = 'Roster benchmarks are unavailable.';
-    else if (!gaps.length) notice = 'Your roster meets the peer median in every comparable category.';
+    else if (!gaps.length) notice = 'Your roster meets the benchmark in every comparable category.';
 
     return (
         <section aria-labelledby='roster-opportunities-title' className='panel-surface panel-inset min-w-0 py-3'>
             <h3 ref={headingRef} tabIndex={-1} id='roster-opportunities-title' className='panel-title'>
-                Current roster opportunities
+                Roster opportunities
             </h3>
             <p className='mt-1 mb-2 text-sm text-muted-foreground'>
-                {season ? `Yahoo ${season} season rates for the selected roster` : 'Yahoo roster season rates'}
-                {' · '}Compared with the median of other rosters.
+                We compare your current players’ {season ? `${season} ` : ''}season stats with the middle rate among the
+                other teams. Counting stats average each player’s per-game numbers. The smallest gaps relative to how
+                much teams vary come first.
             </p>
             {notice && (
                 <p role='status' className='my-2 text-sm'>
                     {notice}
                 </p>
             )}
-            {gaps.length > 0 && <OpportunityRows rows={gaps} />}
+            {gaps.length > 0 && <OpportunityRows rows={gaps} label='Gaps to the league median' />}
             {competitive.length > 0 && (
                 <details className='border-t border-border'>
-                    <summary className='cursor-pointer py-3 text-sm font-medium'>
-                        Categories meeting the benchmark
+                    <summary className='min-h-11 cursor-pointer py-3 text-sm font-medium'>
+                        Meeting the benchmark
                     </summary>
-                    <OpportunityRows rows={competitive} />
+                    <OpportunityRows rows={competitive} label='Categories meeting the benchmark' />
                 </details>
             )}
             {unavailable.length > 0 && (
                 <details className='border-t border-border'>
-                    <summary className='cursor-pointer py-3 text-sm font-medium'>Unavailable comparisons</summary>
-                    <OpportunityRows rows={unavailable} />
+                    <summary className='min-h-11 cursor-pointer py-3 text-sm font-medium'>
+                        Unavailable comparisons
+                    </summary>
+                    <OpportunityRows rows={unavailable} label='Unavailable comparisons' />
                 </details>
             )}
             <details className='border-t border-border text-sm'>
-                <summary className='cursor-pointer py-3 font-medium'>How roster gaps are compared</summary>
+                <summary className='min-h-11 cursor-pointer py-3 font-medium'>How we compare teams</summary>
                 <p className='mt-0 mb-2 text-muted-foreground'>
-                    Each category needs a measured rate for your roster and at least three other rosters with complete
-                    samples. Positive gaps are ordered by their size relative to the spread of those peer rates. A flat
-                    spread allows a raw gap only. Shooting rates combine makes and attempts.
+                    Each category needs usable stats for your roster and at least three other teams with complete
+                    samples. If the other teams all have the same rate, we can show the gap without ranking it. Shooting
+                    percentages use total makes and attempts.
                 </p>
             </details>
         </section>

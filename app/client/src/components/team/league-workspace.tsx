@@ -361,6 +361,11 @@ export function LeagueWorkspace({
     const resultsActions = (
         <>
             <div className='flex flex-wrap items-center gap-2'>
+                {selection === 'season' && (
+                    <Button type='button' variant='secondary' onClick={showRosterOpportunities}>
+                        View roster opportunities
+                    </Button>
+                )}
                 <CompareBuildsButton />
                 {offerSwapPreview &&
                     hasSeason &&
@@ -469,26 +474,6 @@ export function LeagueWorkspace({
                             profile={effectiveProfile}
                             hasSavedBuild={profile !== null}
                             presetFit={presetFit}
-                            improvementActions={
-                                <div className='grid grid-cols-2 gap-2 md:max-w-md'>
-                                    <Button
-                                        type='button'
-                                        variant='secondary'
-                                        className='h-auto min-h-11 whitespace-normal px-2'
-                                        onClick={() => selectView('matchup')}
-                                    >
-                                        Improve this week
-                                    </Button>
-                                    <Button
-                                        type='button'
-                                        variant='secondary'
-                                        className='h-auto min-h-11 whitespace-normal px-2'
-                                        onClick={() => selectView('season')}
-                                    >
-                                        View season results
-                                    </Button>
-                                </div>
-                            }
                             snapshot={acceptedSnapshot}
                             opportunities={opportunities}
                             opportunityHeadingRef={opportunityHeadingRef}
@@ -519,7 +504,6 @@ export function LeagueWorkspace({
                                 loading={loadingResults}
                                 error={resultsError}
                                 beforeTable={resultsActions}
-                                onViewRosterOpportunities={showRosterOpportunities}
                             />
                         ) : (
                             <>

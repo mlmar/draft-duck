@@ -1,8 +1,15 @@
-import { rosterPresetProfile, rosterStrategyRows, type RosterPresetFit } from '@/components/team/roster-insights';
+import {
+    rosterPresetProfile,
+    rosterStrategyRows,
+    strengthLabel,
+    type RosterPresetFit
+} from '@/components/team/roster-insights';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 import {
     NAMED_BUILDS,
+    archetypeLabel,
     formatTuner,
-    ordinal,
     type DraftProfile,
     type NamedBuildId,
     type YahooCategory,
@@ -17,67 +24,120 @@ type StrategyEvidence = {
     opportunities?: YahooRosterOpportunity[];
 };
 
-function BuildStrategy({
-    title,
-    profile,
-    categories,
-    actual,
-    opportunities
-}: StrategyEvidence & { title: string; profile: DraftProfile | null }) {
-    const rows = profile ? rosterStrategyRows(categories, profile, actual, opportunities) : [];
+function StrategyPriority({ row }: { row: ReturnType<typeof rosterStrategyRows>[number] }) {
+    const { action, priority } = row;
+    const showWeight = priority.stance === 'custom' || (priority.weight > 0 && priority.weight !== 1);
 
     return (
-        <div className='min-w-0 rounded-lg border border-border bg-card px-3'>
-            <p className='my-2 text-sm font-semibold'>{title}</p>
-            {rows.length > 0 && (
-                <dl className='m-0 divide-y divide-border border-t border-border text-sm'>
-                    {rows.map(({ category, priority, percentile, strength, action }) => (
-                        <div key={category.id} className='grid grid-cols-[minmax(2.75rem,auto)_1fr] gap-x-2 py-2'>
-                            <dt className='font-semibold'>{category.label}</dt>
-                            <dd className='m-0 min-w-0'>
-                                <span className='block'>
-                                    {priority.label}
-                                    {(priority.weight > 0 || priority.stance === 'custom') && (
-                                        <span className='text-muted-foreground'>
-                                            {' '}
-                                            · {formatTuner(priority.weight)} weight
-                                        </span>
-                                    )}
-                                    {action && <span> · {action}</span>}
-                                </span>
-                                {percentile !== null && (
-                                    <span className='block text-muted-foreground'>
-                                        {ordinal(Math.round(percentile))} percentile · {strength}
-                                    </span>
-                                )}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
+        <>
+            {action && action !== 'Roster strength unavailable' && (
+                <span
+                    className={cn(
+                        'inline-block rounded-sm px-1.5 py-0.5 font-semibold whitespace-normal',
+                        action === 'Improve' && 'bg-[var(--heat-bad)]',
+                        action === 'Maintain' && 'bg-[var(--heat-good)]',
+                        action !== 'Improve' && action !== 'Maintain' && 'bg-muted'
+                    )}
+                >
+                    {action}
+                </span>
             )}
-        </div>
+            <span className='block text-muted-foreground'>
+                {priority.label}
+                {showWeight && ` · ${formatTuner(priority.weight)}×`}
+            </span>
+        </>
     );
 }
 
 export function RosterStrategyComparison({
-    preferred,
+    saved,
     preset,
-    presetTitle,
-    ...evidence
+    presetName,
+    presetLabel,
+    categories,
+    actual,
+    opportunities
 }: StrategyEvidence & {
-    preferred: DraftProfile | null;
+    saved: DraftProfile | null;
     preset: DraftProfile | null;
-    presetTitle: string;
+    presetName: string;
+    presetLabel: 'Closest preset' | 'Preview';
 }) {
+    const builds = [
+        { title: 'Saved build', name: saved && (archetypeLabel(saved.archetypeId) ?? 'Custom build'), profile: saved },
+        { title: presetLabel, name: presetName, profile: preset }
+    ].flatMap(({ title, name, profile }) => {
+        if (!profile) return [];
+
+        const rows = rosterStrategyRows(categories, profile, actual, opportunities);
+        return [
+            {
+                title,
+                name,
+                firstImprovement: rows.find(({ action }) => action === 'Improve')?.category.label,
+                byCategory: new Map(rows.map((row) => [row.category.id, row]))
+            }
+        ];
+    });
+
+    if (!builds.length || !categories.length) return null;
+
     return (
-        <div className='grid min-w-0 gap-2 sm:grid-cols-2'>
-            <BuildStrategy
-                title={preferred ? 'Preferred build' : 'No preferred build'}
-                profile={preferred}
-                {...evidence}
-            />
-            <BuildStrategy title={presetTitle} profile={preset} {...evidence} />
-        </div>
+        <Table aria-label='Category strategy by build' className='table-fixed text-sm'>
+            <TableHeader className='bg-muted'>
+                <TableRow>
+                    <TableHead scope='col' className='w-[27%] px-1.5 whitespace-normal sm:px-2'>
+                        Category
+                    </TableHead>
+                    {builds.map(({ title, name, firstImprovement }) => (
+                        <TableHead
+                            key={title}
+                            scope='col'
+                            className='px-1.5 py-2 align-top whitespace-normal wrap-anywhere sm:px-2'
+                        >
+                            <span className='block text-muted-foreground'>{title}</span>
+                            <strong className='block'>{name}</strong>
+                            {firstImprovement && (
+                                <span className='mt-0.5 block text-muted-foreground'>
+                                    Improve first · {firstImprovement}
+                                </span>
+                            )}
+                        </TableHead>
+                    ))}
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {categories.map((category) => {
+                    const percentile = actual?.strengths[category.id] ?? null;
+
+                    return (
+                        <TableRow key={category.id}>
+                            <TableHead
+                                scope='row'
+                                className='px-1.5 py-2 align-top whitespace-normal wrap-anywhere sm:px-2'
+                            >
+                                <strong className='block'>{category.label}</strong>
+                                <span className='block font-normal text-muted-foreground'>
+                                    {strengthLabel(percentile)}
+                                </span>
+                            </TableHead>
+                            {builds.map(({ title, byCategory }) => {
+                                const row = byCategory.get(category.id);
+                                return (
+                                    <TableCell
+                                        key={title}
+                                        className='px-1.5 align-top whitespace-normal wrap-anywhere sm:px-2'
+                                    >
+                                        {row && <StrategyPriority row={row} />}
+                                    </TableCell>
+                                );
+                            })}
+                        </TableRow>
+                    );
+                })}
+            </TableBody>
+        </Table>
     );
 }
 
@@ -85,8 +145,9 @@ export function RosterStrategy({
     profile,
     hasSavedBuild,
     presetFit,
+    loading,
     ...evidence
-}: StrategyEvidence & { profile: DraftProfile; hasSavedBuild: boolean; presetFit: RosterPresetFit }) {
+}: StrategyEvidence & { profile: DraftProfile; hasSavedBuild: boolean; presetFit: RosterPresetFit; loading: boolean }) {
     const [selected, setSelected] = useState<NamedBuildId | null>(null);
     const selectId = useId();
     const { winners } = presetFit;
@@ -101,40 +162,45 @@ export function RosterStrategy({
     }, [selected, tied, validSelection]);
 
     const preset = presetId ? rosterPresetProfile(profile, presetId) : null;
-    let presetTitle = tied ? 'Select a closest preset to compare' : 'Closest preset unavailable';
-    if (presetId) presetTitle = `Closest preset · ${NAMED_BUILDS[presetId].label}`;
+    const presetName = presetId ? NAMED_BUILDS[presetId].label : '';
 
     return (
-        <details className='panel-surface panel-inset min-w-0'>
-            <summary className='cursor-pointer py-3 font-semibold'>Category strategy</summary>
-            <div className='grid gap-3 pb-3'>
-                {tied && (
-                    <div className='grid gap-1'>
-                        <label htmlFor={selectId} className='text-sm font-medium'>
-                            Choose a tied closest preset
-                        </label>
-                        <select
-                            id={selectId}
-                            className='min-h-11 w-fit max-w-full rounded-lg border border-input bg-card px-3 text-base'
-                            value={validSelection ? (selected ?? '') : ''}
-                            onChange={(event) => setSelected(winners.find((id) => id === event.target.value) ?? null)}
-                        >
-                            <option value=''>Select a preset</option>
-                            {winners.map((id) => (
-                                <option key={id} value={id}>
-                                    {NAMED_BUILDS[id].label}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                )}
-                <RosterStrategyComparison
-                    {...evidence}
-                    preferred={hasSavedBuild ? profile : null}
-                    preset={preset}
-                    presetTitle={presetTitle}
-                />
-            </div>
-        </details>
+        <section aria-labelledby='roster-strategy-title' className='panel-surface panel-inset grid min-w-0 gap-2 py-3'>
+            <h3 id='roster-strategy-title' className='panel-title'>
+                Category strategy
+            </h3>
+            {tied && (
+                <div className='grid gap-1'>
+                    <label htmlFor={selectId} className='text-sm font-medium'>
+                        Choose a tied closest preset
+                    </label>
+                    <select
+                        id={selectId}
+                        className='min-h-11 w-fit max-w-full rounded-lg border border-input bg-card py-2 pr-10 pl-3 text-base'
+                        value={validSelection ? (selected ?? '') : ''}
+                        onChange={(event) => setSelected(winners.find((id) => id === event.target.value) ?? null)}
+                    >
+                        <option value=''>Select a preset</option>
+                        {winners.map((id) => (
+                            <option key={id} value={id}>
+                                {NAMED_BUILDS[id].label}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            )}
+            {!tied && !preset && (
+                <p role='status' className='m-0 text-sm text-muted-foreground'>
+                    {loading ? 'Comparing presets…' : 'Closest preset unavailable.'}
+                </p>
+            )}
+            <RosterStrategyComparison
+                {...evidence}
+                saved={hasSavedBuild ? profile : null}
+                preset={preset}
+                presetName={presetName}
+                presetLabel='Closest preset'
+            />
+        </section>
     );
 }

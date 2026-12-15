@@ -59,6 +59,10 @@ The old Yahoo roadmap retired a manual editor. The current checkout has a connec
 
 ## Release verification
 
+The presentation follow-up stays in PR #39. **Roster at a glance** leads with saved-build ranks and the smallest comparable roster gap. **Roster opportunities** explains the median and player rates above the numbers. **Category strategy** and **Compare builds** use the same category rows. **This week** surfaces close deficits and narrow leads above the scoreboard. **Season** groups its shortcuts in one action row.
+
+Verify the readouts, keyboard focus, contrasting labels, and preview versus save using the Yahoo stub at 320, 390, 768, and 1440 pixels. Check that the same roster can show a different category for **Priority weakness** and **Smallest gap**. Reuse the existing analysis and query contracts.
+
 Run `npm ci`, `npm run check`, and `npm test` with Node 22. Use the synthetic Yahoo consent server with complete and partial roster fixtures. Load the Playwright CLI skill and use bundled WebKit with a separate profile for desktop and phone flows. Check keyboard focus, storage, request counts, consent, expiry, refresh, switching, and cold `/draft-duck/team` entry. Run Verify deploy for the Pages fallback and credential-free API image smoke.
 
 One writer implements and integrates A–C. Review the diff against each acceptance ID. Open a new `ux-alignment` → `main` PR titled **Refine Team category opportunities and build strategy** with the documentation and code. An authorized live check separately reconciles one active league’s weekly and season totals, roster coverage, and at least one shooting denominator. Record only aggregate verification outcomes. [Contributor instructions](../../AGENTS.md) · [Verify deploy](../../.github/workflows/verify-deploy.yml) · [Yahoo rollout](2026-11-26-yahoo-roster-analysis-04-release.md)

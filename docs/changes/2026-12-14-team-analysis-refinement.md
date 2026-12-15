@@ -11,3 +11,9 @@
 - Local Playwright WebKit against the synthetic Yahoo stub verified desktop and phone layouts, a cold Team entry, no saved build, close deficits with a saved punt, the Season-to-Roster shortcut and heading focus, preset preview and persistence, partial samples, roster mismatch and refresh recovery, manual swap and reset, league switching, and session expiry. The desktop analysis flows made no recommendation or per-player requests.
 
 Live Yahoo reconciliation and release approval remain separate. The existing add/drop advice gate still applies. [Team analysis plan](../plans/2026-12-14-team-analysis-refinement.md) · [Yahoo release verification](../plans/2026-11-26-yahoo-roster-analysis-04-release.md)
+
+## Team presentation follow-up
+
+- **Roster at a glance** shows the saved-build category ranks and the smallest comparable gap as short readouts. The gap links to the benchmark and player-rate explanation. **Category strategy** is visible on Roster and uses the same aligned categories in **Compare builds**.
+- **This week** places close deficits and narrow leads above the scoreboard. **Season** groups its actions and shows the lowest qualifying season rank as a compact readout.
+- Node 22.24.0 clean install, contributor checks, 235 tests, and the production Pages build with a matching SPA 404 passed. Bundled WebKit verified the synthetic Team flows at 320, 390, 768, and 1440 pixels, including Public Sans, keyboard focus, partial coverage, tied presets, build preview and save, and swap undo. Independent diff review found no blocking issues.

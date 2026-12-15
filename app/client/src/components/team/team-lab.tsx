@@ -2,7 +2,7 @@ import { measureBuildImpact } from '@/components/team/build-impact';
 import { PlayerSearchDrawer } from '@/components/team/player-search-drawer';
 import { RosterBuildChart, RosterBuildComparison } from '@/components/team/roster-build-chart';
 import { RosterBuildSettings, RosterBuildWeights } from '@/components/team/roster-build-settings';
-import { RosterOpportunities } from '@/components/team/roster-opportunities';
+import { RosterOpportunities, rosterOpportunityGap } from '@/components/team/roster-opportunities';
 import { RosterStrategy } from '@/components/team/roster-strategy';
 import {
     comparableRosterFits,
@@ -48,7 +48,6 @@ type TeamLabProps = {
     profile: DraftProfile;
     hasSavedBuild: boolean;
     presetFit: RosterPresetFit;
-    improvementActions: ReactNode;
     snapshot?: YahooTeamLabSnapshot;
     opportunities?: YahooRosterOpportunity[];
     opportunityHeadingRef: Ref<HTMLHeadingElement>;
@@ -61,77 +60,113 @@ type TeamLabProps = {
     onExpired: () => void;
 };
 
-/** Show the category ranks behind the saved build's fit. */
+/** Lead with two saved-build findings and the closest measured roster gap. */
 function RosterFitSummary({
     profile,
     categories,
     userTeamKey,
     actual,
     fit,
+    opportunities,
     loading,
-    error
+    error,
+    action
 }: {
-    profile: DraftProfile;
+    profile: DraftProfile | null;
     categories: YahooCategory[];
     userTeamKey: string;
     actual?: YahooRosterBuild;
     fit: RosterFit;
+    opportunities?: YahooRosterOpportunity[];
     loading: boolean;
     error?: ReactNode;
+    action: ReactNode;
 }) {
-    const { strongest, gap, hasWeightedCategories, hasMeasurements } = summarizeRosterFit(
-        categories,
-        profile,
-        userTeamKey,
-        actual
+    const saved = profile ? summarizeRosterFit(categories, profile, userTeamKey, actual) : null;
+    const weakness = saved?.gap;
+    const strongest = saved?.strongest;
+    const hasRanks = !!(weakness || strongest);
+    const smallestGap = opportunities?.find(
+        ({ shortfall, relativeShortfall }) => shortfall !== null && shortfall > 0 && relativeShortfall !== null
     );
 
     let status = '';
     if (loading) status = 'Comparing your roster with your league…';
-    else if (!actual || actual.coverage === 'unavailable') status = 'Roster comparison coverage unavailable.';
-    else if (!hasWeightedCategories) status = 'Your build gives no weight to the categories Yahoo returned.';
-    else if (fit.score === null) status = 'A league percentile is missing for one or more weighted categories.';
-    else if (fit.coverage === 'partial') status = 'Partial coverage. Ranks use the teams with available stats.';
+    else if (!actual || actual.coverage === 'unavailable') status = 'Roster comparisons are unavailable.';
+    else if (saved && !saved.hasWeightedCategories)
+        status = 'Your build gives no weight to the categories Yahoo returned.';
+    else if (saved && fit.score === null) status = 'Some categories in your build are missing league ranks.';
+    else if (actual.coverage === 'partial') status = 'Partial coverage. Comparisons use teams with available stats.';
 
     return (
-        <section aria-labelledby='roster-insights-title' className='grid min-w-0 gap-3 lg:grid-cols-2 lg:gap-6'>
-            <h2 id='roster-insights-title' className='panel-title'>
-                Roster insights
-            </h2>
-            <div className='grid content-center gap-2 lg:border-l lg:border-border lg:pl-6'>
-                {(gap || strongest) && (
-                    <dl className='m-0 grid grid-cols-2 gap-x-3 gap-y-2 lg:max-w-lg'>
-                        {gap && (
-                            <div>
-                                <dt className='text-sm font-medium text-muted-foreground'>Priority weakness</dt>
-                                <dd className='m-0 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums'>
-                                    <strong className='text-base'>{gap.label}</strong>
-                                    <span>
-                                        {ordinal(gap.rank)} of {gap.comparableTeams}
-                                    </span>
-                                </dd>
-                            </div>
-                        )}
-                        {strongest && (
-                            <div>
-                                <dt className='text-sm font-medium text-muted-foreground'>Strongest category</dt>
-                                <dd className='m-0 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums'>
-                                    <strong className='text-base'>{strongest.label}</strong>
-                                    <span>
-                                        {ordinal(strongest.rank)} of {strongest.comparableTeams}
-                                    </span>
-                                </dd>
-                            </div>
-                        )}
-                    </dl>
-                )}
-                {status && (!error || hasMeasurements) && (
-                    <p role='status' className='m-0 text-sm text-muted-foreground'>
-                        {status}
-                    </p>
-                )}
-                {error}
-            </div>
+        <section aria-labelledby='roster-insights-title' className='panel-surface panel-inset grid min-w-0 gap-3 py-3'>
+            <header className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
+                <h2 id='roster-insights-title' className='panel-title'>
+                    Roster at a glance
+                </h2>
+                {action}
+            </header>
+            {(hasRanks || smallestGap) && (
+                <dl className='m-0 grid grid-cols-2 gap-x-2 gap-y-2 border-t border-border pt-3 sm:flex sm:gap-3'>
+                    {weakness && (
+                        <div
+                            className={cn(
+                                'min-w-0 rounded-md bg-[var(--heat-bad)] px-3 py-2 sm:flex-1',
+                                !strongest && 'col-span-2'
+                            )}
+                            aria-describedby='roster-insights-basis'
+                        >
+                            <dt className='text-sm font-medium'>Priority weakness</dt>
+                            <dd className='m-0 text-sm tabular-nums'>
+                                <strong className='block text-lg wrap-anywhere'>{weakness.label}</strong>
+                                {ordinal(weakness.rank)}
+                            </dd>
+                        </div>
+                    )}
+                    {strongest && (
+                        <div
+                            className={cn(
+                                'min-w-0 rounded-md bg-[var(--heat-good)] px-3 py-2 sm:flex-1',
+                                !weakness && 'col-span-2'
+                            )}
+                            aria-describedby='roster-insights-basis'
+                        >
+                            <dt className='text-sm font-medium'>Strongest category</dt>
+                            <dd className='m-0 text-sm tabular-nums'>
+                                <strong className='block text-lg wrap-anywhere'>{strongest.label}</strong>
+                                {ordinal(strongest.rank)}
+                            </dd>
+                        </div>
+                    )}
+                    {smallestGap && (
+                        <div className='relative col-span-2 min-w-0 rounded-md bg-muted px-3 py-2 sm:flex-1'>
+                            <dt className='text-sm font-medium'>
+                                <a
+                                    href='#roster-opportunities-title'
+                                    className='text-primary underline underline-offset-4 after:absolute after:inset-0'
+                                >
+                                    Smallest gap
+                                </a>
+                            </dt>
+                            <dd className='m-0 text-sm tabular-nums'>
+                                <strong className='block text-lg wrap-anywhere'>{smallestGap.category.label}</strong>
+                                {rosterOpportunityGap(smallestGap)}
+                            </dd>
+                        </div>
+                    )}
+                </dl>
+            )}
+            {hasRanks && (
+                <p id='roster-insights-basis' className='m-0 text-sm text-muted-foreground'>
+                    Category ranks for your saved build
+                </p>
+            )}
+            {status && (!error || saved?.hasMeasurements) && (
+                <p role='status' className='m-0 text-sm text-muted-foreground'>
+                    {status}
+                </p>
+            )}
+            {error}
         </section>
     );
 }
@@ -143,7 +178,6 @@ export function TeamLab({
     profile,
     hasSavedBuild,
     presetFit,
-    improvementActions,
     snapshot,
     opportunities,
     opportunityHeadingRef,
@@ -162,6 +196,7 @@ export function TeamLab({
     const buildFitTriggerRef = useRef<HTMLButtonElement | null>(null);
     const buildFitCloseRef = useRef<HTMLButtonElement | null>(null);
     const rosterHeadingRef = useRef<HTMLHeadingElement | null>(null);
+    const swapTriggerRef = useRef<HTMLButtonElement | null>(null);
     const headingId = useId();
     const isDesktop = useMediaQuery('(min-width: 768px)');
     const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -210,13 +245,11 @@ export function TeamLab({
         });
     }
 
-    function toggleScenario() {
-        if (open) {
-            setReplacements(new Map());
-            setTarget(null);
-        }
-
-        onOpenChange(!open);
+    function closeScenario() {
+        setReplacements(new Map());
+        setTarget(null);
+        onOpenChange(false);
+        swapTriggerRef.current?.focus();
     }
 
     const categories = snapshot?.categories ?? league.categories;
@@ -264,6 +297,30 @@ export function TeamLab({
 
     return (
         <div className='grid min-w-0 gap-4'>
+            <RosterFitSummary
+                profile={hasSavedBuild ? profile : null}
+                categories={categories}
+                userTeamKey={league.userTeamKey}
+                actual={actual}
+                fit={actualFit}
+                opportunities={opportunities}
+                loading={loading}
+                error={error}
+                action={
+                    <Button
+                        ref={swapTriggerRef}
+                        type='button'
+                        variant='outline'
+                        disabled={!open && !canTryScenario}
+                        onClick={() => {
+                            if (open) rosterHeadingRef.current?.focus();
+                            else onOpenChange(true);
+                        }}
+                    >
+                        Test a swap
+                    </Button>
+                }
+            />
             <RosterBuildSettings
                 profile={hasSavedBuild ? profile : null}
                 savedFit={loading ? undefined : fitLabel(actualFit)}
@@ -272,34 +329,23 @@ export function TeamLab({
                 loading={loading}
                 partial={actual?.coverage === 'partial'}
             />
-            {improvementActions}
-            {hasSavedBuild ? (
-                <RosterFitSummary
-                    profile={profile}
+            <div className='grid min-w-0 items-start gap-4 lg:grid-cols-2'>
+                <RosterStrategy
                     categories={categories}
-                    userTeamKey={league.userTeamKey}
                     actual={actual}
-                    fit={actualFit}
+                    opportunities={opportunities}
+                    profile={profile}
+                    hasSavedBuild={hasSavedBuild}
+                    presetFit={presetFit}
                     loading={loading}
-                    error={error}
                 />
-            ) : (
-                error
-            )}
-            <RosterOpportunities
-                rows={opportunities}
-                season={league.season}
-                loading={loading}
-                headingRef={opportunityHeadingRef}
-            />
-            <RosterStrategy
-                categories={categories}
-                actual={actual}
-                opportunities={opportunities}
-                profile={profile}
-                hasSavedBuild={hasSavedBuild}
-                presetFit={presetFit}
-            />
+                <RosterOpportunities
+                    rows={opportunities}
+                    season={league.season}
+                    loading={loading}
+                    headingRef={opportunityHeadingRef}
+                />
+            </div>
 
             <div className='grid min-w-0 gap-3 md:gap-4'>
                 {open && (
@@ -406,8 +452,8 @@ export function TeamLab({
                             <h3 ref={rosterHeadingRef} id='your-roster-title' tabIndex={-1} className='panel-title'>
                                 {replacements.size > 0 ? 'Scenario roster' : 'Your roster'}
                             </h3>
-                            <div className='ml-auto flex flex-wrap items-center justify-end gap-1'>
-                                {open && (
+                            {open && (
+                                <div className='ml-auto flex flex-wrap items-center justify-end gap-1'>
                                     <Button
                                         type='button'
                                         variant='ghost'
@@ -417,18 +463,16 @@ export function TeamLab({
                                     >
                                         Reset scenario
                                     </Button>
-                                )}
-                                <Button
-                                    type='button'
-                                    variant={open ? 'ghost' : 'default'}
-                                    className={open ? 'px-2 font-medium text-muted-foreground' : 'px-3'}
-                                    aria-pressed={open}
-                                    disabled={!open && !canTryScenario}
-                                    onClick={toggleScenario}
-                                >
-                                    {open ? 'Close scenario' : 'Test a swap'}
-                                </Button>
-                            </div>
+                                    <Button
+                                        type='button'
+                                        variant='ghost'
+                                        className='px-2 font-medium text-muted-foreground'
+                                        onClick={closeScenario}
+                                    >
+                                        Close scenario
+                                    </Button>
+                                </div>
+                            )}
                         </header>
                         {roster.length > 0 ? (
                             <ul className='panel-surface m-0 list-none divide-y divide-border px-3 sm:px-4'>
