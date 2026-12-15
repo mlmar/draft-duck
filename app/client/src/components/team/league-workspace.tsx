@@ -130,12 +130,15 @@ export function LeagueWorkspace({
     const [swapRequested, setSwapRequested] = useState(false);
     const [compareOpen, setCompareOpen] = useState(false);
     const [refreshingRoster, setRefreshingRoster] = useState(false);
+    const toolbarRef = useRef<HTMLDivElement | null>(null);
+    const viewContentRef = useRef<HTMLDivElement | null>(null);
     const focusOpportunities = useRef(false);
     const opportunityHeadingRef = useCallback((heading: HTMLHeadingElement | null) => {
         if (!heading || !focusOpportunities.current) return;
 
         focusOpportunities.current = false;
-        heading.focus();
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView();
     }, []);
     const { leagueKey } = selectedLeague;
     const showingRosters = selection === 'roster';
@@ -285,6 +288,18 @@ export function LeagueWorkspace({
         onSelectionChange(view);
     }
 
+    function selectToolbarView(view: WorkspaceSelection) {
+        if (view === selection) return;
+
+        const toolbar = toolbarRef.current;
+        const content = viewContentRef.current;
+        if (toolbar && content && content.getBoundingClientRect().top < toolbar.getBoundingClientRect().bottom) {
+            content.scrollIntoView();
+        }
+
+        selectView(view);
+    }
+
     function startSwap() {
         setSwapRequested(true);
         onSelectionChange('roster');
@@ -393,7 +408,11 @@ export function LeagueWorkspace({
             open={compareOpen}
             onOpenChange={setCompareOpen}
         >
-            <section aria-labelledby='league-name' className='grid min-w-0 grid-cols-1 gap-4'>
+            {/* Focus targets and the swap controls account for the toolbar’s button height and border. */}
+            <section
+                aria-labelledby='league-name'
+                className='min-w-0 [--league-toolbar-bottom:calc(env(safe-area-inset-top,0px)_+_2.75rem_+_1px)]'
+            >
                 <header className='min-w-0'>
                     <div className='flex items-start justify-between gap-2 pt-2 pb-1 md:gap-4 md:pt-3'>
                         <div className='min-w-0'>
@@ -418,115 +437,119 @@ export function LeagueWorkspace({
                         </div>
                         <div className='flex shrink-0 items-center gap-1 md:gap-2'>{headerControls}</div>
                     </div>
-                    <div className='flex items-center justify-between gap-1 border-b border-border'>
-                        <nav aria-label='League views' className='grid min-w-0 flex-1 grid-cols-3 md:max-w-md'>
-                            {VIEWS.map(({ key, label }) => (
-                                <Button
-                                    key={key}
-                                    type='button'
-                                    variant='ghost'
-                                    className='relative min-w-0 rounded-none px-1 text-sm font-medium text-muted-foreground transition-none focus-visible:z-10 aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-current aria-pressed:hover:text-primary'
-                                    aria-pressed={selection === key}
-                                    onClick={() => selectView(key)}
-                                >
-                                    {label}
-                                </Button>
-                            ))}
-                        </nav>
-                        <Button
-                            type='button'
-                            variant='ghost'
-                            className='w-11 px-0 md:w-auto md:px-3'
-                            aria-label={refreshLabel}
-                            aria-busy={refreshing}
-                            title={refreshLabel}
-                            onClick={refresh}
-                            disabled={refreshDisabled}
-                        >
-                            <RefreshCw
-                                aria-hidden='true'
-                                className={refreshing ? 'motion-safe:animate-spin' : undefined}
-                            />
-                            <span className='hidden md:inline'>Refresh</span>
-                        </Button>
-                    </div>
+                </header>
+                <div
+                    ref={toolbarRef}
+                    className='sticky top-0 z-30 flex items-center justify-between gap-1 border-b border-border bg-background pt-[env(safe-area-inset-top,0px)]'
+                >
+                    <nav aria-label='League views' className='grid min-w-0 flex-1 grid-cols-3 md:max-w-md'>
+                        {VIEWS.map(({ key, label }) => (
+                            <Button
+                                key={key}
+                                type='button'
+                                variant='ghost'
+                                className='relative min-w-0 rounded-none px-1 text-sm font-medium text-muted-foreground transition-none focus-visible:z-10 aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-current aria-pressed:hover:text-primary'
+                                aria-pressed={selection === key}
+                                onClick={() => selectToolbarView(key)}
+                            >
+                                {label}
+                            </Button>
+                        ))}
+                    </nav>
+                    <Button
+                        type='button'
+                        variant='ghost'
+                        className='w-11 px-0 md:w-auto md:px-3'
+                        aria-label={refreshLabel}
+                        aria-busy={refreshing}
+                        title={refreshLabel}
+                        onClick={refresh}
+                        disabled={refreshDisabled}
+                    >
+                        <RefreshCw aria-hidden='true' className={refreshing ? 'motion-safe:animate-spin' : undefined} />
+                        <span className='hidden md:inline'>Refresh</span>
+                    </Button>
+                </div>
+                <div
+                    ref={viewContentRef}
+                    className='grid min-w-0 scroll-mt-(--league-toolbar-bottom) grid-cols-1 gap-4 pt-4'
+                >
                     {notice && (
                         <p className='m-0 py-3 text-sm' role='status'>
                             {notice}
                         </p>
                     )}
-                </header>
-
-                {league.isPending && <LeagueDetailsPlaceholder />}
-                {league.isError && !details && (
-                    <YahooReadError
-                        error={league.error}
-                        message='Couldn’t load league details.'
-                        onRetry={() => void league.refetch()}
-                        retrying={league.isFetching}
-                    />
-                )}
-                {details && showingRosters && (
-                    <LeagueRosters league={details}>
-                        <TeamLab
-                            league={details}
-                            bearer={bearer}
-                            profile={effectiveProfile}
-                            hasSavedBuild={profile !== null}
-                            presetFit={presetFit}
-                            snapshot={acceptedSnapshot}
-                            opportunities={opportunities}
-                            opportunityHeadingRef={opportunityHeadingRef}
-                            cachedSamples={cachedSamples}
-                            loading={loadingRosterStats}
-                            refreshing={refreshing}
-                            error={rosterError}
-                            open={labOpen}
-                            onOpenChange={setLabOpen}
-                            onExpired={onExpired}
+                    {league.isPending && <LeagueDetailsPlaceholder />}
+                    {league.isError && !details && (
+                        <YahooReadError
+                            error={league.error}
+                            message='Couldn’t load league details.'
+                            onRetry={() => void league.refetch()}
+                            retrying={league.isFetching}
                         />
-                        <LeagueRosterHeatmap
-                            league={details}
-                            profile={profile}
-                            build={acceptedSnapshot?.actual}
-                            loading={loadingRosterStats}
-                        />
-                    </LeagueRosters>
-                )}
-                {details && !showingRosters && (
-                    <>
-                        {selection === 'season' ? (
-                            <LeagueSeason
-                                season={season.data}
+                    )}
+                    {details && showingRosters && (
+                        <LeagueRosters league={details}>
+                            <TeamLab
+                                league={details}
+                                bearer={bearer}
                                 profile={effectiveProfile}
                                 hasSavedBuild={profile !== null}
-                                league={details}
-                                loading={loadingResults}
-                                error={resultsError}
-                                beforeTable={resultsActions}
+                                presetFit={presetFit}
+                                snapshot={acceptedSnapshot}
+                                opportunities={opportunities}
+                                opportunityHeadingRef={opportunityHeadingRef}
+                                cachedSamples={cachedSamples}
+                                loading={loadingRosterStats}
+                                refreshing={refreshing}
+                                error={rosterError}
+                                open={labOpen}
+                                onOpenChange={setLabOpen}
+                                onExpired={onExpired}
                             />
-                        ) : (
-                            <>
-                                <LeagueMatchup
-                                    matchup={matchup.data}
+                            <LeagueRosterHeatmap
+                                league={details}
+                                profile={profile}
+                                build={acceptedSnapshot?.actual}
+                                loading={loadingRosterStats}
+                            />
+                        </LeagueRosters>
+                    )}
+                    {details && !showingRosters && (
+                        <>
+                            {selection === 'season' ? (
+                                <LeagueSeason
+                                    season={season.data}
                                     profile={effectiveProfile}
                                     hasSavedBuild={profile !== null}
-                                    closestPreset={closestPreset}
                                     league={details}
                                     loading={loadingResults}
                                     error={resultsError}
                                     beforeTable={resultsActions}
                                 />
-                                <LeagueWeek
-                                    matchup={matchup.data}
-                                    league={details}
-                                    profile={profile}
-                                    loading={loadingResults}
-                                />
-                            </>
-                        )}
-                    </>
-                )}
+                            ) : (
+                                <>
+                                    <LeagueMatchup
+                                        matchup={matchup.data}
+                                        profile={effectiveProfile}
+                                        hasSavedBuild={profile !== null}
+                                        closestPreset={closestPreset}
+                                        league={details}
+                                        loading={loadingResults}
+                                        error={resultsError}
+                                        beforeTable={resultsActions}
+                                    />
+                                    <LeagueWeek
+                                        matchup={matchup.data}
+                                        league={details}
+                                        profile={profile}
+                                        loading={loadingResults}
+                                    />
+                                </>
+                            )}
+                        </>
+                    )}
+                </div>
             </section>
         </CompareBuildsDrawer>
     );

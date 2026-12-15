@@ -1,9 +1,9 @@
 import { measureBuildImpact } from '@/components/team/build-impact';
 import { PlayerSearchDrawer } from '@/components/team/player-search-drawer';
-import { RosterBuildChart, RosterBuildComparison } from '@/components/team/roster-build-chart';
-import { RosterBuildSettings, RosterBuildWeights } from '@/components/team/roster-build-settings';
+import { RosterBuildSettings } from '@/components/team/roster-build-settings';
 import { RosterOpportunities, rosterOpportunityGap } from '@/components/team/roster-opportunities';
 import { RosterStrategy } from '@/components/team/roster-strategy';
+import { RosterSwapComparison } from '@/components/team/roster-swap-comparison';
 import {
     comparableRosterFits,
     fitLabel,
@@ -28,6 +28,7 @@ import {
     ordinal,
     scoreYahooRosterFit,
     type DraftProfile,
+    type NamedBuildId,
     type YahooCategory,
     type YahooLabPlayerSample,
     type YahooLabSearchPlayer,
@@ -191,26 +192,40 @@ export function TeamLab({
 }: TeamLabProps) {
     const [replacements, setReplacements] = useState(() => new Map<string, Replacement>());
     const [target, setTarget] = useState<{ playerKey: string; name: string } | null>(null);
-    const [buildFitOpen, setBuildFitOpen] = useState(false);
+    const [swapComparisonOpen, setSwapComparisonOpen] = useState(false);
+    const [selectedPreset, setSelectedPreset] = useState<NamedBuildId | null>(null);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
-    const buildFitTriggerRef = useRef<HTMLButtonElement | null>(null);
-    const buildFitCloseRef = useRef<HTMLButtonElement | null>(null);
+    const swapComparisonTriggerRef = useRef<HTMLButtonElement | null>(null);
+    const swapComparisonCloseRef = useRef<HTMLButtonElement | null>(null);
+    const swapComparisonHeadingRef = useRef<HTMLHeadingElement | null>(null);
     const rosterHeadingRef = useRef<HTMLHeadingElement | null>(null);
     const swapTriggerRef = useRef<HTMLButtonElement | null>(null);
-    const headingId = useId();
+    const swapComparisonId = useId();
     const isDesktop = useMediaQuery('(min-width: 768px)');
     const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
     const mobileScenario = open && !isDesktop;
     const yourTeam = league.teams.find(({ teamKey }) => teamKey === league.userTeamKey);
     const roster = yourTeam?.players ?? [];
+    const closestPresets = presetFit.winners;
 
     useEffect(() => {
-        if (!mobileScenario) setBuildFitOpen(false);
+        if (!mobileScenario) setSwapComparisonOpen(false);
     }, [mobileScenario]);
 
     useEffect(() => {
-        if (open) rosterHeadingRef.current?.focus();
+        if (!open) return;
+
+        const heading = rosterHeadingRef.current;
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView();
     }, [open]);
+
+    useEffect(() => {
+        // Keep the choice through swap mode and while a replacement snapshot is loading.
+        if (snapshot && selectedPreset && (closestPresets.length < 2 || !closestPresets.includes(selectedPreset))) {
+            setSelectedPreset(null);
+        }
+    }, [closestPresets, selectedPreset, snapshot]);
 
     // A player can replace only one slot. Leave this slot's current replacement selectable.
     const excluded = new Set(roster.map(({ playerKey }) => playerKey));
@@ -254,16 +269,15 @@ export function TeamLab({
 
     const categories = snapshot?.categories ?? league.categories;
     const actual = snapshot?.actual;
+    const hasReplacements = open && replacements.size > 0;
 
     // Use the snapshot's peer teams for both the actual and hypothetical calculations.
     const scenario =
-        open && snapshot
+        hasReplacements && snapshot
             ? analyzeYahooRosterScenario(snapshot, new Map([...replacements].map(([key, { sample }]) => [key, sample])))
             : undefined;
     const impact =
-        actual && scenario && replacements.size > 0
-            ? measureBuildImpact(categories, profile, league.userTeamKey, actual, scenario)
-            : undefined;
+        actual && scenario ? measureBuildImpact(categories, profile, league.userTeamKey, actual, scenario) : undefined;
 
     let status = 'Choose Replace next to a player.';
     if (impact) {
@@ -275,9 +289,9 @@ export function TeamLab({
     const actualFit = scoreYahooRosterFit(categories, actual, profile);
     const scenarioFit = scenario ? scoreYahooRosterFit(categories, scenario, profile) : undefined;
     const fitComparable = scenarioFit !== undefined && comparableRosterFits(actualFit, scenarioFit);
-    const [topPreset] = presetFit.winners;
+    const [topPreset] = closestPresets;
     const rationale =
-        actual && topPreset && presetFit.winners.length === 1
+        actual && topPreset && closestPresets.length === 1
             ? rosterPresetRationale(topPreset, categories, profile, league.userTeamKey, actual)
             : undefined;
 
@@ -285,9 +299,11 @@ export function TeamLab({
     const comparison = {
         categories,
         profile,
+        hasSavedBuild,
         userTeamKey: league.userTeamKey,
         actual,
         scenario,
+        hasReplacements,
         actualFit,
         scenarioFit,
         fitComparable,
@@ -322,23 +338,30 @@ export function TeamLab({
                 }
             />
             <RosterBuildSettings
-                profile={hasSavedBuild ? profile : null}
+                profile={profile}
+                hasSavedBuild={hasSavedBuild}
+                categories={categories}
                 savedFit={loading ? undefined : fitLabel(actualFit)}
                 presetFit={presetFit}
                 rationale={rationale}
                 loading={loading}
                 partial={actual?.coverage === 'partial'}
             />
-            <div className='grid min-w-0 items-start gap-4 lg:grid-cols-2'>
-                <RosterStrategy
-                    categories={categories}
-                    actual={actual}
-                    opportunities={opportunities}
-                    profile={profile}
-                    hasSavedBuild={hasSavedBuild}
-                    presetFit={presetFit}
-                    loading={loading}
-                />
+            <div className={cn('grid min-w-0 items-start gap-4', !open && 'lg:grid-cols-2')}>
+                {!open && (
+                    <RosterStrategy
+                        categories={categories}
+                        actual={actual}
+                        opportunities={opportunities}
+                        profile={profile}
+                        hasSavedBuild={hasSavedBuild}
+                        presetFit={presetFit}
+                        userTeamKey={league.userTeamKey}
+                        loading={loading}
+                        selected={selectedPreset}
+                        onSelect={setSelectedPreset}
+                    />
+                )}
                 <RosterOpportunities
                     rows={opportunities}
                     season={league.season}
@@ -349,7 +372,7 @@ export function TeamLab({
 
             <div className='grid min-w-0 gap-3 md:gap-4'>
                 {open && (
-                    <div className='sticky top-[env(safe-area-inset-top,0px)] z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-background py-2 md:top-0 md:flex md:justify-between md:gap-3 lg:hidden'>
+                    <div className='sticky top-(--league-toolbar-bottom) z-20 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-2 lg:hidden'>
                         <div role='status' className='min-w-0'>
                             <span className='block text-sm font-medium'>Weighted build impact</span>
                             <span className='block text-sm text-muted-foreground'>
@@ -371,15 +394,19 @@ export function TeamLab({
                                 )}
                             </span>
                         </div>
-                        <Drawer open={mobileScenario && buildFitOpen} onOpenChange={setBuildFitOpen} direction='bottom'>
+                        <Drawer
+                            open={mobileScenario && swapComparisonOpen}
+                            onOpenChange={setSwapComparisonOpen}
+                            direction='bottom'
+                        >
                             <DrawerTrigger asChild>
                                 <Button
-                                    ref={buildFitTriggerRef}
+                                    ref={swapComparisonTriggerRef}
                                     type='button'
                                     variant='secondary'
                                     className='justify-self-start rounded-full px-3 md:hidden'
                                 >
-                                    View build fit
+                                    View swap comparison
                                 </Button>
                             </DrawerTrigger>
                             <DrawerContent
@@ -387,28 +414,28 @@ export function TeamLab({
                                 disableAnimation={prefersReducedMotion}
                                 onOpenAutoFocus={(event) => {
                                     event.preventDefault();
-                                    buildFitCloseRef.current?.focus({ preventScroll: true });
+                                    swapComparisonCloseRef.current?.focus({ preventScroll: true });
                                 }}
                                 onCloseAutoFocus={(event) => {
                                     event.preventDefault();
                                     // A resize can hide the trigger while the sheet is open.
-                                    const trigger = buildFitTriggerRef.current;
+                                    const trigger = swapComparisonTriggerRef.current;
                                     const focusTarget = trigger?.getClientRects().length
                                         ? trigger
-                                        : rosterHeadingRef.current;
+                                        : (swapComparisonHeadingRef.current ?? rosterHeadingRef.current);
                                     focusTarget?.focus({ preventScroll: true });
                                 }}
                             >
                                 <header className='panel-inset flex shrink-0 items-start justify-between gap-2 border-b border-border py-3'>
                                     <div className='min-w-0'>
-                                        <DrawerTitle>Build fit</DrawerTitle>
+                                        <DrawerTitle>Swap comparison</DrawerTitle>
                                         <DrawerDescription className='m-0'>
                                             Compare your actual roster with this scenario.
                                         </DrawerDescription>
                                     </div>
                                     <DrawerClose asChild>
                                         <Button
-                                            ref={buildFitCloseRef}
+                                            ref={swapComparisonCloseRef}
                                             type='button'
                                             variant='ghost'
                                             size='icon'
@@ -425,15 +452,15 @@ export function TeamLab({
                                     data-vaul-no-drag
                                     className='panel-inset min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]'
                                 >
-                                    <RosterBuildComparison {...comparison} />
+                                    <RosterSwapComparison {...comparison} />
                                 </div>
                             </DrawerContent>
                         </Drawer>
                         <a
                             className='hidden min-h-11 items-center text-sm font-medium whitespace-nowrap text-primary underline underline-offset-4 md:flex'
-                            href={`#${headingId}`}
+                            href={`#${swapComparisonId}`}
                             onClick={(event) => {
-                                const heading = document.getElementById(headingId);
+                                const heading = swapComparisonHeadingRef.current;
                                 if (!heading) return;
 
                                 event.preventDefault();
@@ -441,15 +468,24 @@ export function TeamLab({
                                 heading.scrollIntoView();
                             }}
                         >
-                            View build fit
+                            View swap comparison
                         </a>
                     </div>
                 )}
 
-                <div className='grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start'>
+                <div className={cn('grid min-w-0 gap-4', open ? 'lg:grid-cols-2 lg:items-start' : 'lg:max-w-2xl')}>
                     <section className='min-w-0' aria-labelledby='your-roster-title'>
                         <header className='flex flex-wrap items-center justify-between gap-x-2 pb-2'>
-                            <h3 ref={rosterHeadingRef} id='your-roster-title' tabIndex={-1} className='panel-title'>
+                            <h3
+                                ref={rosterHeadingRef}
+                                id='your-roster-title'
+                                tabIndex={-1}
+                                className={cn(
+                                    'panel-title',
+                                    open &&
+                                        'scroll-mt-[calc(var(--league-toolbar-bottom)_+_7rem)] lg:scroll-mt-[calc(var(--league-toolbar-bottom)_+_1rem)]'
+                                )}
+                            >
                                 {replacements.size > 0 ? 'Scenario roster' : 'Your roster'}
                             </h3>
                             {open && (
@@ -547,10 +583,22 @@ export function TeamLab({
                         )}
                     </section>
 
-                    <div className='min-w-0 border-t border-border pt-2 lg:sticky lg:top-4 lg:border-t-0 lg:pt-0'>
-                        <RosterBuildWeights profile={profile} saved={hasSavedBuild} />
-                        {!mobileScenario && <RosterBuildChart headingId={headingId} {...comparison} />}
-                    </div>
+                    {open && !mobileScenario && (
+                        <section
+                            className='min-w-0 border-t border-border pt-2 lg:sticky lg:top-[calc(var(--league-toolbar-bottom)_+_1rem)] lg:border-t-0 lg:pt-0'
+                            aria-labelledby={swapComparisonId}
+                        >
+                            <h3
+                                ref={swapComparisonHeadingRef}
+                                id={swapComparisonId}
+                                tabIndex={-1}
+                                className='panel-title scroll-mt-[calc(var(--league-toolbar-bottom)_+_7rem)] lg:scroll-mt-[calc(var(--league-toolbar-bottom)_+_1rem)]'
+                            >
+                                Swap comparison
+                            </h3>
+                            <RosterSwapComparison {...comparison} />
+                        </section>
+                    )}
                 </div>
             </div>
 

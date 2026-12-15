@@ -1,3 +1,4 @@
+import { StatPlaceholder } from '@/components/team/league-loading';
 import {
     rosterPresetProfile,
     rosterStrategyRows,
@@ -10,19 +11,46 @@ import {
     NAMED_BUILDS,
     archetypeLabel,
     formatTuner,
+    ordinal,
     type DraftProfile,
     type NamedBuildId,
     type YahooCategory,
     type YahooRosterBuild,
     type YahooRosterOpportunity
 } from '@draft-duck/core';
-import { useEffect, useId, useState } from 'react';
+import { useId } from 'react';
 
 type StrategyEvidence = {
     categories: YahooCategory[];
     actual?: YahooRosterBuild;
     opportunities?: YahooRosterOpportunity[];
 };
+
+export function RosterStrength({
+    build,
+    categoryId,
+    userTeamKey,
+    loading
+}: {
+    build?: YahooRosterBuild;
+    categoryId: string;
+    userTeamKey?: string;
+    loading?: boolean;
+}) {
+    if (loading) return <StatPlaceholder />;
+
+    const percentile = build?.strengths[categoryId] ?? null;
+    if (percentile === null) return <span className='text-muted-foreground'>Unavailable</span>;
+
+    const rank = build?.ranks.find((row) => row.categoryId === categoryId && row.teamKey === userTeamKey)?.rank;
+
+    return (
+        <>
+            {strengthLabel(percentile)}
+            {rank !== undefined && <span className='text-muted-foreground tabular-nums'> · {ordinal(rank)}</span>}
+        </>
+    );
+}
 
 function StrategyPriority({ row }: { row: ReturnType<typeof rosterStrategyRows>[number] }) {
     const { action, priority } = row;
@@ -57,13 +85,18 @@ export function RosterStrategyComparison({
     presetLabel,
     categories,
     actual,
-    opportunities
+    opportunities,
+    userTeamKey,
+    loading
 }: StrategyEvidence & {
     saved: DraftProfile | null;
     preset: DraftProfile | null;
     presetName: string;
     presetLabel: 'Closest preset' | 'Preview';
+    userTeamKey?: string;
+    loading?: boolean;
 }) {
+    const showRosterColumn = presetLabel === 'Closest preset';
     const builds = [
         { title: 'Saved build', name: saved && (archetypeLabel(saved.archetypeId) ?? 'Custom build'), profile: saved },
         { title: presetLabel, name: presetName, profile: preset }
@@ -81,15 +114,23 @@ export function RosterStrategyComparison({
         ];
     });
 
-    if (!builds.length || !categories.length) return null;
+    if (!categories.length || (!showRosterColumn && !builds.length)) return null;
 
     return (
-        <Table aria-label='Category strategy by build' className='table-fixed text-sm'>
+        <Table aria-label='Category strategy by build' aria-busy={loading} className='table-fixed text-sm'>
             <TableHeader className='bg-muted'>
                 <TableRow>
-                    <TableHead scope='col' className='w-[27%] px-1.5 whitespace-normal sm:px-2'>
+                    <TableHead
+                        scope='col'
+                        className={cn('w-[27%] px-1.5 whitespace-normal sm:px-2', showRosterColumn && 'md:w-auto')}
+                    >
                         Category
                     </TableHead>
+                    {showRosterColumn && (
+                        <TableHead scope='col' className='hidden w-[23%] px-2 whitespace-normal md:table-cell'>
+                            Your roster
+                        </TableHead>
+                    )}
                     {builds.map(({ title, name, firstImprovement }) => (
                         <TableHead
                             key={title}
@@ -109,7 +150,14 @@ export function RosterStrategyComparison({
             </TableHeader>
             <TableBody>
                 {categories.map((category) => {
-                    const percentile = actual?.strengths[category.id] ?? null;
+                    const strength = (
+                        <RosterStrength
+                            build={actual}
+                            categoryId={category.id}
+                            userTeamKey={userTeamKey}
+                            loading={loading}
+                        />
+                    );
 
                     return (
                         <TableRow key={category.id}>
@@ -118,10 +166,16 @@ export function RosterStrategyComparison({
                                 className='px-1.5 py-2 align-top whitespace-normal wrap-anywhere sm:px-2'
                             >
                                 <strong className='block'>{category.label}</strong>
-                                <span className='block font-normal text-muted-foreground'>
-                                    {strengthLabel(percentile)}
+                                <span className={cn('block font-normal', showRosterColumn && 'md:hidden')}>
+                                    {showRosterColumn && <span className='sr-only'>Your roster </span>}
+                                    {strength}
                                 </span>
                             </TableHead>
+                            {showRosterColumn && (
+                                <TableCell className='hidden px-2 align-top whitespace-normal wrap-anywhere md:table-cell'>
+                                    {strength}
+                                </TableCell>
+                            )}
                             {builds.map(({ title, byCategory }) => {
                                 const row = byCategory.get(category.id);
                                 return (
@@ -145,10 +199,19 @@ export function RosterStrategy({
     profile,
     hasSavedBuild,
     presetFit,
+    selected,
+    onSelect,
     loading,
     ...evidence
-}: StrategyEvidence & { profile: DraftProfile; hasSavedBuild: boolean; presetFit: RosterPresetFit; loading: boolean }) {
-    const [selected, setSelected] = useState<NamedBuildId | null>(null);
+}: StrategyEvidence & {
+    profile: DraftProfile;
+    hasSavedBuild: boolean;
+    presetFit: RosterPresetFit;
+    selected: NamedBuildId | null;
+    onSelect: (id: NamedBuildId | null) => void;
+    userTeamKey: string;
+    loading: boolean;
+}) {
     const selectId = useId();
     const { winners } = presetFit;
     const [first] = winners;
@@ -156,10 +219,6 @@ export function RosterStrategy({
     const validSelection = selected !== null && winners.includes(selected);
     let presetId = first ?? null;
     if (tied) presetId = validSelection ? selected : null;
-
-    useEffect(() => {
-        if (selected && (!validSelection || !tied)) setSelected(null);
-    }, [selected, tied, validSelection]);
 
     const preset = presetId ? rosterPresetProfile(profile, presetId) : null;
     const presetName = presetId ? NAMED_BUILDS[presetId].label : '';
@@ -169,6 +228,9 @@ export function RosterStrategy({
             <h3 id='roster-strategy-title' className='panel-title'>
                 Category strategy
             </h3>
+            <p className='m-0 text-sm text-muted-foreground'>
+                Strong and Weak mark the top and bottom third of the league.
+            </p>
             {tied && (
                 <div className='grid gap-1'>
                     <label htmlFor={selectId} className='text-sm font-medium'>
@@ -178,7 +240,7 @@ export function RosterStrategy({
                         id={selectId}
                         className='min-h-11 w-fit max-w-full rounded-lg border border-input bg-card py-2 pr-10 pl-3 text-base'
                         value={validSelection ? (selected ?? '') : ''}
-                        onChange={(event) => setSelected(winners.find((id) => id === event.target.value) ?? null)}
+                        onChange={(event) => onSelect(winners.find((id) => id === event.target.value) ?? null)}
                     >
                         <option value=''>Select a preset</option>
                         {winners.map((id) => (
@@ -194,8 +256,12 @@ export function RosterStrategy({
                     {loading ? 'Comparing presets…' : 'Closest preset unavailable.'}
                 </p>
             )}
+            {evidence.actual?.coverage === 'partial' && (
+                <p className='m-0 text-sm text-muted-foreground'>Ranks use teams with available Yahoo stats.</p>
+            )}
             <RosterStrategyComparison
                 {...evidence}
+                loading={loading}
                 saved={hasSavedBuild ? profile : null}
                 preset={preset}
                 presetName={presetName}

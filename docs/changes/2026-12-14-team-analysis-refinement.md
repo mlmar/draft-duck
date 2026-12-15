@@ -17,3 +17,9 @@ Live Yahoo reconciliation and release approval remain separate. The existing add
 - **Roster at a glance** shows the saved-build category ranks and the smallest comparable gap as short readouts. The gap links to the benchmark and player-rate explanation. **Category strategy** is visible on Roster and uses the same aligned categories in **Compare builds**.
 - **This week** places close deficits and narrow leads above the scoreboard. **Season** groups its actions and shows the lowest qualifying season rank as a compact readout.
 - Node 22.24.0 clean install, contributor checks, 235 tests, and the production Pages build with a matching SPA 404 passed. Bundled WebKit verified the synthetic Team flows at 320, 390, 768, and 1440 pixels, including Public Sans, keyboard focus, partial coverage, tied presets, build preview and save, and swap undo. Independent diff review found no blocking issues.
+
+## Combined roster comparison
+
+- **Category strategy** shows current ranks beside each build’s priorities. **Test a swap** switches to current and hypothetical ranks, with production changes visible even when the rank stays the same.
+- The Team tabs and Refresh stay visible while scrolling. The weights chart fills the saved-build card. Category charts on Team and Draft follow their table order. The roster benchmark is labeled **Median**.
+- Node 22.24.0 contributor checks, 235 tests, and the Pages build and fallback passed. Bundled WebKit verified four viewport widths, pinned navigation, nine-category charts, a tied preset through swap mode, a shooting change with the same rank, turnover direction, missing data, keyboard focus, drawer resize, and Draft chart order.

@@ -3,7 +3,7 @@ import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } fr
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { formatCatStat } from '@/lib/format-stats';
 import { contributionSummary, formatSignedValue, strengthDatum } from '@/lib/player-strength-chart';
-import { CAT_KEYS, CAT_LABELS, type CatKey, type DraftProfile, type RankedPlayer, whyCopy } from '@draft-duck/core';
+import { CAT_LABELS, type CatKey, type DraftProfile, type RankedPlayer, whyCopy } from '@draft-duck/core';
 import { X } from 'lucide-react';
 
 type PlayerDetailDrawerProps = {
@@ -71,8 +71,7 @@ export function PlayerDetailDrawer({ open, player, profile, onOpenChange, onAnim
 }
 
 // Keep a shared ±3 scale and exact text while giving each category a readable horizontal row.
-function SignedStrengthChart({ player, enabledCats }: { player: RankedPlayer; enabledCats: CatKey[] }) {
-    const cats = CAT_KEYS.filter((cat) => enabledCats.includes(cat));
+function SignedStrengthChart({ player, enabledCats: cats }: { player: RankedPlayer; enabledCats: CatKey[] }) {
     const description = cats.map((cat) => chartDescription(player, cat)).join('. ');
     return (
         <figure className='mb-8 grid gap-4'>
@@ -138,7 +137,7 @@ function SignedStrengthChart({ player, enabledCats }: { player: RankedPlayer; en
 
 // Keep the fit summary short and expose category stats beside their authoritative server contributions.
 function PlayerFitExplanation({ player, profile }: { player: RankedPlayer; profile: DraftProfile }) {
-    const cats = CAT_KEYS.filter((cat) => profile.enabledCats.includes(cat));
+    const cats = profile.enabledCats;
     const summary = contributionSummary(player, cats);
 
     return (
