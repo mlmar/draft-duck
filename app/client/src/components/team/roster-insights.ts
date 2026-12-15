@@ -48,7 +48,7 @@ function rosterStrategyAction(
     if (priority.weight === 0) return null;
     if (strength === 'Strong') return 'Maintain';
     if (strength === 'Weak') return 'Improve';
-    return 'Assess the gap';
+    return 'Consider improving';
 }
 
 /** Interpret the same measured roster against one build's actual category priorities. */

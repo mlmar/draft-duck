@@ -32,13 +32,13 @@ function OpportunityRows({ rows, label }: { rows: YahooRosterOpportunity[]; labe
                         Stat
                     </TableHead>
                     <TableHead scope='col' className='w-2/5 px-1.5 whitespace-normal sm:px-2'>
-                        Gap to median
+                        Gap
                     </TableHead>
                     <TableHead scope='col' className='px-1.5 text-right whitespace-normal sm:px-2'>
                         Your rate
                     </TableHead>
                     <TableHead scope='col' className='px-1.5 text-right whitespace-normal sm:px-2'>
-                        Median
+                        Typical rate
                     </TableHead>
                 </TableRow>
             </TableHeader>
@@ -98,16 +98,16 @@ export function RosterOpportunities({
                 Roster opportunities
             </h3>
             <p className='mt-1 mb-2 text-sm text-muted-foreground'>
-                We compare your current players’ {season ? `${season} ` : ''}season stats with the middle rate among the
-                other teams. Counting stats average each player’s per-game numbers. The smallest gaps relative to how
-                much teams vary come first.
+                We compare your current roster’s {season ? `${season} ` : ''}season stats with what’s typical for the
+                other teams in your league. Counting stats average each player’s per-game numbers. Smaller gaps come
+                first, relative to how much teams differ in each stat.
             </p>
             {notice && (
                 <p role='status' className='my-2 text-sm'>
                     {notice}
                 </p>
             )}
-            {gaps.length > 0 && <OpportunityRows rows={gaps} label='Gaps to the league median' />}
+            {gaps.length > 0 && <OpportunityRows rows={gaps} label='Gaps to the typical rate' />}
             {competitive.length > 0 && (
                 <details className='border-t border-border'>
                     <summary className='min-h-11 cursor-pointer py-3 text-sm font-medium'>
@@ -126,6 +126,10 @@ export function RosterOpportunities({
             )}
             <details className='border-t border-border text-sm'>
                 <summary className='min-h-11 cursor-pointer py-3 font-medium'>How we compare teams</summary>
+                <p className='mt-0 mb-2 text-muted-foreground'>
+                    To find the typical rate, we sort the other teams’ rates and use the value in the middle. With an
+                    even number of teams, we average the two values in the middle.
+                </p>
                 <p className='mt-0 mb-2 text-muted-foreground'>
                     Each category needs usable stats for your roster and at least three other teams with complete
                     samples. If the other teams all have the same rate, we can show the gap without ranking it. Shooting
