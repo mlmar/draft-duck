@@ -49,9 +49,7 @@ function useSaveBuild() {
 export function CompareBuildsButton() {
     return (
         <DrawerTrigger asChild>
-            <Button type='button' variant='outline'>
-                Compare builds
-            </Button>
+            <Button type='button'>Compare builds</Button>
         </DrawerTrigger>
     );
 }
