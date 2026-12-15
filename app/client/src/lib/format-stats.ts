@@ -55,11 +55,13 @@ export function matchupMargin(category: YahooCategory, margin: number | null) {
     if (margin === null) return 'Gap unavailable';
     if (margin === 0) return 'Tied';
 
-    const amount = Math.abs(margin) * (isPercent(category) ? 100 : 1);
+    const percent = isPercent(category);
+    const amount = Math.abs(margin) * (percent ? 100 : 1);
     const value = amount < 0.1 ? '<0.1' : gapFormat.format(amount);
+    const quantity = percent ? `${value} pp` : value;
     if (category.direction === 'lower') {
-        return `${value} ${margin > 0 ? 'fewer' : 'more'}`;
+        return `${quantity} ${margin > 0 ? 'fewer · Ahead' : 'more · Behind'}`;
     }
 
-    return `${margin > 0 ? 'Ahead' : 'Behind'} by ${value}${isPercent(category) ? ' pp' : ''}`;
+    return `${margin > 0 ? 'Ahead' : 'Behind'} by ${quantity}`;
 }

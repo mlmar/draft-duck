@@ -462,7 +462,7 @@ describe('Yahoo swap recommendations', () => {
     });
 });
 
-describe('weekly matchup decisions', () => {
+describe('weekly matchup gaps', () => {
     const categories = [points, assists, fieldGoals, turnovers];
     const teams = [
         team('you', { '12': 4, '15': 0, '5': 0.45, '19': 4 }),
@@ -471,30 +471,92 @@ describe('weekly matchup decisions', () => {
         team('peer-2', { '12': 2, '15': 4, '5': 0.5, '19': 2 })
     ];
 
-    it('uses threshold-inclusive gaps, respects stat direction, and leaves ties without guidance', () => {
+    it('uses inclusive bands, respects stat direction, and leaves credited ties unclassified', () => {
         const result = matchup(categories, teams.slice(0, 2));
         result.weeklyRanks = season(categories, teams);
 
-        const [pts, ast, fg, tov] = compareYahooMatchupGaps(result, 'you', profile);
+        const [pts, ast, fg, tov] = compareYahooMatchupGaps(result, 'you');
 
-        expect(pts).toMatchObject({ margin: -1, rangeShare: 0.25, guidance: 'swing' });
-        expect(ast).toMatchObject({ margin: 0, guidance: null });
+        expect(pts).toMatchObject({ outcome: 'behind', margin: -1, rangeShare: 0.25, band: 'close-deficit' });
+        expect(ast).toMatchObject({ outcome: 'tied', margin: 0, band: null });
         expect(fg?.margin).toBeCloseTo(-0.05);
-        expect(fg?.guidance).toBe('concede');
-        expect(tov).toMatchObject({ margin: -2, guidance: 'concede' });
+        expect(fg?.band).toBe('large-deficit');
+        expect(tov).toMatchObject({ outcome: 'behind', margin: -2, band: 'large-deficit' });
     });
 
-    it('keeps observed margins with sparse peer coverage and allows trailing explicit punts', () => {
+    it('keeps observed margins with sparse coverage without inventing a range', () => {
         const result = matchup(categories, [teams[0]!, team('opponent', { '12': 5, '15': null, '19': 8 })]);
         result.weeklyRanks = season(categories, teams.slice(0, 3));
 
-        const [pts, ast, fg, tov] = compareYahooMatchupGaps(result, 'you', { ...profile, stances: { pts: 'punt' } });
+        const [pts, ast, fg, tov] = compareYahooMatchupGaps(result, 'you');
 
-        expect(pts).toMatchObject({ margin: -1, rangeShare: null, guidance: 'concede', explicitPunt: true });
-        expect(ast).toMatchObject({ margin: null, guidance: null });
-        expect(fg).toMatchObject({ margin: null, guidance: null });
-        expect(tov).toMatchObject({ margin: 4, rangeShare: null, guidance: null });
-        expect(compareYahooMatchupGaps(result, 'you', profile)[0]?.guidance).toBeNull();
+        expect(pts).toMatchObject({ margin: -1, measuredTeams: 3, rangeShare: null, band: null });
+        expect(ast).toMatchObject({ margin: null, band: null });
+        expect(fg).toMatchObject({ margin: null, band: null });
+        expect(tov).toMatchObject({ outcome: 'ahead', margin: 4, rangeShare: null, band: null });
+    });
+
+    it('labels narrow and wide leads using the available distinct team rows', () => {
+        const result = matchup(categories, teams.slice(0, 2).reverse());
+        result.results = compareMatchupCategories(categories, result.teams, 'opponent');
+        result.weeklyRanks = { ...season(categories, teams), coverage: 'partial' };
+
+        const [pts, , fg] = compareYahooMatchupGaps(result, 'opponent');
+
+        expect(pts).toMatchObject({ outcome: 'ahead', margin: 1, measuredTeams: 4, band: 'narrow-lead' });
+        expect(fg?.band).toBe('wide-lead');
+    });
+
+    it('requires the credited pair in the comparison and excludes duplicate keys before reading values', () => {
+        const result = matchup(categories, teams.slice(0, 2));
+        const duplicate = team('peer-1', { '12': null });
+        result.weeklyRanks = season(categories, [...teams, duplicate]);
+
+        expect(compareYahooMatchupGaps(result, 'you')[0]).toMatchObject({ measuredTeams: 3, rangeShare: null });
+
+        result.weeklyRanks = season(categories, [team('you', { '12': 8 }), ...teams.slice(1)]);
+
+        expect(compareYahooMatchupGaps(result, 'you')[0]).toMatchObject({ margin: -1, rangeShare: null });
+    });
+
+    it('omits flat and unknown-week scales and preserves the raw gap in an unmapped category', () => {
+        const other: YahooCategory = { id: '99', label: 'DD', key: null, direction: 'higher' };
+        const values = [0, 0, 0, 0].map((pts, index) => ({ '12': pts, '99': index }));
+        const weeklyTeams = teams.map(({ teamKey }, index) => team(teamKey, values[index]!));
+        const result = matchup([points, other], weeklyTeams.slice(0, 2));
+        result.weeklyRanks = season(result.categories, weeklyTeams);
+
+        const [flat, unmapped] = compareYahooMatchupGaps(result, 'you');
+        expect(flat).toMatchObject({ outcome: 'tied', margin: 0, measuredTeams: 4, rangeShare: null });
+        expect(unmapped).toMatchObject({ margin: -1, rangeShare: null, band: null });
+
+        result.week = null;
+        expect(compareYahooMatchupGaps(result, 'you')[0]?.measuredTeams).toBe(0);
+        expect(compareYahooMatchupGaps(matchup([points], []), 'you')[0]).toMatchObject({ margin: null });
+    });
+
+    it('documents how a league outlier changes the descriptive scale for the same raw deficit', () => {
+        const rates = [45, 50, 30, 40, 42, 53, 55, 60];
+        const result = matchup(
+            [assists],
+            rates.slice(0, 2).map((rate, index) => team(teams[index]!.teamKey, { '15': rate }))
+        );
+        const setSpread = (values: number[]) => {
+            result.weeklyRanks = season(
+                [assists],
+                values.map((rate, index) => team(teams[index]?.teamKey ?? `peer-${index}`, { '15': rate }))
+            );
+        };
+
+        setSpread(rates);
+        const [before] = compareYahooMatchupGaps(result, 'you');
+        setSpread([...rates.slice(0, -1), 100]);
+        const [after] = compareYahooMatchupGaps(result, 'you');
+
+        expect(before?.margin).toBe(-5);
+        expect(after?.margin).toBe(-5);
+        expect(before?.rangeShare).toBeCloseTo(5 / 30);
+        expect(after?.rangeShare).toBeCloseTo(5 / 70);
     });
 });
 

@@ -164,11 +164,7 @@ function ResultsBuildPanel({
                     {profile ? (archetypeLabel(profile.archetypeId) ?? 'Custom build') : 'No saved build'}
                 </p>
             </div>
-            {profile ? (
-                guidance
-            ) : (
-                <p className='m-0 text-sm text-muted-foreground'>Save a build to see which categories to target.</p>
-            )}
+            {profile && guidance}
             {children}
         </section>
     );
@@ -600,6 +596,61 @@ export function LeagueWeek({
 
 const leadingCell = `${statCell} bg-[var(--heat-good)] font-semibold`;
 
+type MatchupGap = ReturnType<typeof compareYahooMatchupGaps>[number];
+
+const gapLabels = {
+    'close-deficit': 'Close deficit',
+    'large-deficit': 'Large deficit',
+    'narrow-lead': 'Narrow lead',
+    'wide-lead': 'Wide lead'
+};
+
+function WeeklyGapsDisclosure({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize: number }) {
+    const measured = gaps
+        .flatMap((gap) => (gap.rangeShare === null ? [] : [{ ...gap, rangeShare: gap.rangeShare }]))
+        .sort((left, right) => left.rangeShare - right.rangeShare);
+    const deficits = measured.filter(({ outcome }) => outcome === 'behind');
+    const leads = measured.filter(({ band }) => band === 'narrow-lead');
+    const groups = [
+        { title: 'Deficits by relative gap', rows: deficits },
+        { title: 'Narrow leads by relative gap', rows: leads }
+    ];
+
+    return (
+        <details className='panel-surface my-3 px-4 text-sm'>
+            <summary className='min-h-11 cursor-pointer py-3 font-medium'>How gaps are compared</summary>
+            <div className='grid gap-3 pb-3'>
+                <p className='m-0 text-muted-foreground'>
+                    Each gap is compared with the spread from the lowest to the highest credited value this week. The
+                    comparison needs at least four teams, including both teams in your matchup. Up to a quarter of the
+                    spread counts as close or narrow. Half or more counts as large or wide. These labels describe the
+                    score so far.
+                </p>
+                {groups.map(
+                    ({ title, rows }) =>
+                        rows.length > 0 && (
+                            <div key={title}>
+                                <p className='m-0 font-semibold'>{title}</p>
+                                <ol className='my-1 space-y-1 pl-5'>
+                                    {rows.map(({ category, margin, rangeShare, measuredTeams }) => (
+                                        <li key={category.id}>
+                                            {category.label} · {matchupMargin(category, margin)} ·{' '}
+                                            {Math.round(rangeShare * 100)}% of spread · {measuredTeams} of {leagueSize}{' '}
+                                            teams
+                                        </li>
+                                    ))}
+                                </ol>
+                            </div>
+                        )
+                )}
+                {!deficits.length && !leads.length && (
+                    <p className='m-0'>No comparable deficits or narrow leads in the available results.</p>
+                )}
+            </div>
+        </details>
+    );
+}
+
 /** Display the Yahoo scoreboard from the manager’s side of the current pairing. */
 export function LeagueMatchup({
     matchup,
@@ -631,9 +682,8 @@ export function LeagueMatchup({
     const categories = matchup?.categories ?? league.categories;
     const outcomes = new Map(matchup?.results.map(({ categoryId, outcome }) => [categoryId, outcome]));
     const score = countCategoryOutcomes(categories.map(({ id }) => outcomes.get(id) ?? 'unavailable'));
-    const gaps = matchup ? compareYahooMatchupGaps(matchup, userTeamKey, profile) : [];
-    const margins = new Map(gaps.map(({ category, margin }) => [category.id, margin]));
-    const guidance = gaps.filter(({ guidance }) => guidance !== null);
+    const gaps = matchup ? compareYahooMatchupGaps(matchup, userTeamKey) : [];
+    const gapsByCategory = new Map(gaps.map((gap) => [gap.category.id, gap]));
     const hasScore = score.ahead + score.behind + score.tied > 0;
     let notice = error;
 
@@ -692,36 +742,7 @@ export function LeagueMatchup({
                 {loading && <StatPlaceholder className='self-center w-32' />}
             </header>
             <LeagueStatus>{notice}</LeagueStatus>
-            <ResultsBuildPanel
-                profile={hasSavedBuild ? profile : null}
-                guidance={
-                    hasScore &&
-                    !unavailable &&
-                    !loading &&
-                    !error &&
-                    (guidance.length ? (
-                        <ul className='m-0 list-none divide-y divide-border p-0 text-sm'>
-                            {guidance.map(({ category, margin, guidance, rangeShare, explicitPunt }) => (
-                                <li key={category.id} className='py-2 first:pt-0 last:pb-0'>
-                                    <strong>
-                                        {guidance === 'swing' ? 'Try to swing' : 'Consider conceding'} {category.label}
-                                    </strong>
-                                    {' · '}
-                                    {matchupMargin(category, margin)}
-                                    {' · '}
-                                    {explicitPunt
-                                        ? 'Saved punt'
-                                        : `${Math.round((rangeShare ?? 0) * 100)}% of this week’s league range`}
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className='m-0 text-sm'>No swing or concede callouts from the available results.</p>
-                    ))
-                }
-            >
-                {beforeTable}
-            </ResultsBuildPanel>
+            <ResultsBuildPanel profile={hasSavedBuild ? profile : null}>{beforeTable}</ResultsBuildPanel>
             <Table
                 aria-busy={loading}
                 containerLabel='Yahoo current matchup results'
@@ -742,14 +763,33 @@ export function LeagueMatchup({
                 <TableBody>
                     {categories.map((category) => {
                         const outcome = outcomes.get(category.id);
+                        const gap = gapsByCategory.get(category.id);
                         return (
                             <TableRow key={category.id}>
                                 <TableHead scope='row' className={cn('text-sm', wrappingHeading)}>
                                     {category.label}
                                     {!loading && (
-                                        <span className='block font-normal text-muted-foreground'>
-                                            {matchupMargin(category, margins.get(category.id) ?? null)}
-                                        </span>
+                                        <>
+                                            <span className='block font-normal text-muted-foreground'>
+                                                {matchupMargin(category, gap?.margin ?? null)}
+                                            </span>
+                                            {gap?.band && (
+                                                <span className='block font-semibold'>{gapLabels[gap.band]}</span>
+                                            )}
+                                            {gap?.rangeShare === null &&
+                                                gap.margin !== null &&
+                                                gap.margin !== 0 &&
+                                                category.key && (
+                                                    <span className='block font-normal text-muted-foreground'>
+                                                        Relative gap unavailable
+                                                    </span>
+                                                )}
+                                            {hasSavedBuild && category.key && (
+                                                <span className='block font-normal text-muted-foreground'>
+                                                    Preferred build · {savedPriority(category, profile)}
+                                                </span>
+                                            )}
+                                        </>
                                     )}
                                 </TableHead>
                                 <TableCell className={outcome === 'ahead' ? leadingCell : statCell}>
@@ -765,6 +805,9 @@ export function LeagueMatchup({
                     })}
                 </TableBody>
             </Table>
+            {hasScore && !unavailable && !loading && !error && (
+                <WeeklyGapsDisclosure gaps={gaps} leagueSize={league.teams.length} />
+            )}
         </section>
     );
 }
