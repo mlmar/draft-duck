@@ -3,6 +3,7 @@ import { PlayerSearchDrawer } from '@/components/team/player-search-drawer';
 import { RosterBuildChart, RosterBuildComparison } from '@/components/team/roster-build-chart';
 import { RosterBuildSettings, RosterBuildWeights } from '@/components/team/roster-build-settings';
 import { RosterOpportunities } from '@/components/team/roster-opportunities';
+import { RosterStrategy } from '@/components/team/roster-strategy';
 import {
     comparableRosterFits,
     fitLabel,
@@ -290,6 +291,14 @@ export function TeamLab({
                 season={league.season}
                 loading={loading}
                 headingRef={opportunityHeadingRef}
+            />
+            <RosterStrategy
+                categories={categories}
+                actual={actual}
+                opportunities={opportunities}
+                profile={profile}
+                hasSavedBuild={hasSavedBuild}
+                presetFit={presetFit}
             />
 
             <div className='grid min-w-0 gap-3 md:gap-4'>

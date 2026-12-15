@@ -1,5 +1,5 @@
 import { LeagueStatus, StatPlaceholder } from '@/components/team/league-loading';
-import { priorityLabels } from '@/components/team/roster-insights';
+import { categoryBuildPriority, priorityLabels } from '@/components/team/roster-insights';
 import { Button } from '@/components/ui/button';
 import { matchupMargin, shortDate, statValue } from '@/lib/format-stats';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -669,6 +669,7 @@ export function LeagueMatchup({
     league,
     profile,
     hasSavedBuild,
+    closestPreset,
     loading,
     error,
     beforeTable
@@ -677,6 +678,7 @@ export function LeagueMatchup({
     league: YahooLeague;
     profile: DraftProfile;
     hasSavedBuild: boolean;
+    closestPreset?: { label: string; profile: DraftProfile };
     loading: boolean;
     error?: ReactNode;
     beforeTable?: ReactNode;
@@ -798,7 +800,13 @@ export function LeagueMatchup({
                                                 )}
                                             {hasSavedBuild && category.key && (
                                                 <span className='block font-normal text-muted-foreground'>
-                                                    Preferred build · {savedPriority(category, profile)}
+                                                    Preferred build · {categoryBuildPriority(category, profile).label}
+                                                </span>
+                                            )}
+                                            {closestPreset && category.key && (
+                                                <span className='block font-normal text-muted-foreground'>
+                                                    {closestPreset.label} preset ·{' '}
+                                                    {categoryBuildPriority(category, closestPreset.profile).label}
                                                 </span>
                                             )}
                                         </>

@@ -7,7 +7,7 @@ import {
     LeagueWeek
 } from '@/components/team/league-results';
 import { CompareBuildsButton, CompareBuildsDrawer } from '@/components/team/roster-build-settings';
-import { closestRosterPresets } from '@/components/team/roster-insights';
+import { closestRosterPresets, rosterPresetProfile } from '@/components/team/roster-insights';
 import { SwapAdvice } from '@/components/team/swap-advice';
 import { TeamLab } from '@/components/team/team-lab';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ import { DEFAULT_QUIZ_DRAFT, quizDraftToProfile, setCustomCats } from '@/lib/qui
 import {
     compareYahooRosterOpportunities,
     isYahooReserveSlot,
+    NAMED_BUILDS,
     type DraftProfile,
     type YahooLabPlayerSample,
     type YahooLeague,
@@ -346,6 +347,15 @@ export function LeagueWorkspace({
         />
     ) : undefined;
 
+    const [closestPresetId] = presetFit.winners;
+    const closestPreset =
+        closestPresetId && presetFit.winners.length === 1
+            ? {
+                  label: NAMED_BUILDS[closestPresetId].label,
+                  profile: rosterPresetProfile(effectiveProfile, closestPresetId)
+              }
+            : undefined;
+
     const rosterSlots = details?.teams.find(({ teamKey }) => teamKey === details.userTeamKey)?.players;
     const offerSwapPreview = !canOfferAdvice || advice.isError || advice.data?.coverage === 'unavailable';
     const resultsActions = (
@@ -369,6 +379,9 @@ export function LeagueWorkspace({
             profile={effectiveProfile}
             saved={profile !== null}
             presetFit={presetFit}
+            categories={acceptedSnapshot?.categories ?? details?.categories ?? []}
+            actual={acceptedSnapshot?.actual}
+            opportunities={opportunities}
             loading={loadingRosterStats}
             partial={acceptedSnapshot?.actual.coverage === 'partial'}
             error={rosterError}
@@ -514,6 +527,7 @@ export function LeagueWorkspace({
                                     matchup={matchup.data}
                                     profile={effectiveProfile}
                                     hasSavedBuild={profile !== null}
+                                    closestPreset={closestPreset}
                                     league={details}
                                     loading={loadingResults}
                                     error={resultsError}
