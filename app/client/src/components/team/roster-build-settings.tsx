@@ -1,7 +1,8 @@
 import { BuildCardFace, namedBuildCardClassName } from '@/components/onboard/build-card-face';
 import { WeightChart } from '@/components/onboard/weight-chart';
 import { WeightsDrawer } from '@/components/onboard/weights-drawer';
-import type { RosterPresetFit } from '@/components/team/roster-insights';
+import { rosterPresetProfile, type RosterPresetFit } from '@/components/team/roster-insights';
+import { RosterStrategyComparison } from '@/components/team/roster-strategy';
 import { Button } from '@/components/ui/button';
 import {
     Drawer,
@@ -12,19 +13,36 @@ import {
     DrawerTrigger
 } from '@/components/ui/drawer';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { applyArchetype, profileToQuizDraft, quizDraftToProfile, type QuizDraft } from '@/lib/quiz';
+import { profileToQuizDraft, quizDraftToProfile } from '@/lib/quiz';
 import { useDraftProfileStore } from '@/stores/draft-profile';
-import { archetypeLabel, draftProfileSchema, ordinal, type DraftProfile, type NamedBuildId } from '@draft-duck/core';
+import {
+    NAMED_BUILDS,
+    archetypeLabel,
+    draftProfileSchema,
+    ordinal,
+    type CatKey,
+    type DraftProfile,
+    type NamedBuildId,
+    type YahooCategory,
+    type YahooRosterBuild,
+    type YahooRosterOpportunity
+} from '@draft-duck/core';
 import { ChevronDown } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 
 const SAVE_ERROR = 'Couldn’t save your build. Try again.';
 
+/** Use the same league order as the category rows without changing the profile’s weights. */
+function chartCategories(categories: YahooCategory[], enabledCats: readonly CatKey[]) {
+    const remaining = new Set(enabledCats);
+    return categories.flatMap(({ key }) => (key && remaining.delete(key) ? [key] : []));
+}
+
 function useSaveBuild() {
     const setProfile = useDraftProfileStore((state) => state.setProfile);
 
-    return (next: QuizDraft) => {
-        const parsed = draftProfileSchema.safeParse(quizDraftToProfile(next));
+    return (next: DraftProfile) => {
+        const parsed = draftProfileSchema.safeParse(next);
         if (!parsed.success) return SAVE_ERROR;
 
         try {
@@ -35,39 +53,28 @@ function useSaveBuild() {
     };
 }
 
-export function CompareBuildsButton({
-    alternatives = 0,
-    variant = 'outline'
-}: {
-    alternatives?: number;
-    variant?: 'outline' | 'default';
-}) {
+export function CompareBuildsButton() {
     return (
-        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-            <DrawerTrigger asChild>
-                <Button type='button' variant={variant}>
-                    Compare builds
-                </Button>
-            </DrawerTrigger>
-            {alternatives > 0 && (
-                <span className='text-sm text-muted-foreground'>
-                    {alternatives} {alternatives === 1 ? 'alternative' : 'alternatives'}
-                </span>
-            )}
-        </div>
+        <DrawerTrigger asChild>
+            <Button type='button'>Compare builds</Button>
+        </DrawerTrigger>
     );
 }
 
 /** Keep the manager's saved strategy and the roster recommendation visible together. */
 export function RosterBuildSettings({
     profile,
+    hasSavedBuild,
+    categories,
     savedFit,
     presetFit,
     rationale,
     loading,
     partial
 }: {
-    profile: DraftProfile | null;
+    profile: DraftProfile;
+    hasSavedBuild: boolean;
+    categories: YahooCategory[];
     savedFit?: string;
     presetFit: RosterPresetFit;
     rationale?: string;
@@ -81,36 +88,38 @@ export function RosterBuildSettings({
 
     return (
         <div className='panel-surface grid min-w-0 divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0'>
-            <section
-                aria-labelledby='saved-build-title'
-                className='flex min-w-0 flex-wrap items-center justify-between gap-3 px-4 py-3 md:items-start'
-            >
-                <div className='min-w-0'>
-                    <h2 id='saved-build-title' className='m-0 text-sm font-semibold text-muted-foreground'>
-                        Your saved build
-                    </h2>
-                    <p className='panel-title mt-1'>
-                        {profile ? (archetypeLabel(profile.archetypeId) ?? 'Custom build') : 'No saved build'}
-                    </p>
-                    {profile && savedFit && <p className='m-0 mt-1 text-sm text-muted-foreground'>{savedFit}</p>}
+            <section aria-labelledby='saved-build-title' className='grid min-w-0 content-start gap-2 px-4 py-3'>
+                <div className='flex min-w-0 flex-wrap items-start justify-between gap-3'>
+                    <div className='min-w-0'>
+                        <h2 id='saved-build-title' className='m-0 text-sm font-semibold text-muted-foreground'>
+                            Your saved build
+                        </h2>
+                        <p className='panel-title mt-1'>
+                            {hasSavedBuild ? (archetypeLabel(profile.archetypeId) ?? 'Custom build') : 'No saved build'}
+                        </p>
+                        {hasSavedBuild && savedFit && (
+                            <p className='m-0 mt-1 text-sm text-muted-foreground'>{savedFit}</p>
+                        )}
+                    </div>
+                    {hasSavedBuild && (
+                        <WeightsDrawer
+                            open={weightsOpen}
+                            onOpenChange={setWeightsOpen}
+                            value={profileToQuizDraft(profile)}
+                            onApply={(draft) => saveBuild(quizDraftToProfile(draft))}
+                            trigger={
+                                <Button type='button' variant='outline'>
+                                    Edit weights
+                                </Button>
+                            }
+                        />
+                    )}
                 </div>
-                {profile && (
-                    <WeightsDrawer
-                        open={weightsOpen}
-                        onOpenChange={setWeightsOpen}
-                        value={profileToQuizDraft(profile)}
-                        onApply={saveBuild}
-                        trigger={
-                            <Button type='button' variant='outline'>
-                                Edit weights
-                            </Button>
-                        }
-                    />
-                )}
+                <RosterBuildWeights profile={profile} saved={hasSavedBuild} categories={categories} />
             </section>
             <section aria-labelledby='top-preset-title' className='flex min-w-0 flex-col items-start gap-2 px-4 py-3'>
                 <h2 id='top-preset-title' className='m-0 text-sm font-semibold text-muted-foreground'>
-                    Top preset for your roster
+                    Closest preset for your roster
                 </h2>
                 {top ? (
                     <>
@@ -130,23 +139,38 @@ export function RosterBuildSettings({
                         {loading ? 'Comparing presets…' : 'Preset fit unavailable.'}
                     </p>
                 )}
-                <div className='mt-auto'>
-                    <CompareBuildsButton alternatives={alternatives.length} variant='default' />
+                <div className='mt-auto flex flex-wrap items-center gap-x-3 gap-y-1'>
+                    <CompareBuildsButton />
+                    {alternatives.length > 0 && (
+                        <span className='text-sm text-muted-foreground'>
+                            {alternatives.length} {alternatives.length === 1 ? 'alternative' : 'alternatives'}
+                        </span>
+                    )}
                 </div>
             </section>
         </div>
     );
 }
 
-export function RosterBuildWeights({ profile, saved }: { profile: DraftProfile; saved: boolean }) {
+function RosterBuildWeights({
+    profile,
+    saved,
+    categories
+}: {
+    profile: DraftProfile;
+    saved: boolean;
+    categories: YahooCategory[];
+}) {
     const { enabledCats, stances, intensity } = profileToQuizDraft(profile);
+    const cats = chartCategories(categories, enabledCats);
+    if (!cats.length) return null;
 
     return (
-        <div role='group' aria-labelledby='build-weights-label' className='min-w-0 border-b border-border pb-2'>
+        <div role='group' aria-labelledby='build-weights-label' className='w-full min-w-0'>
             <p id='build-weights-label' className='m-0 text-sm font-medium text-muted-foreground'>
                 {saved ? 'Build weights' : 'Neutral preview'}
             </p>
-            <WeightChart enabledCats={enabledCats} stances={stances} tuners={intensity} variant='mini' compact />
+            <WeightChart enabledCats={cats} stances={stances} tuners={intensity} variant='mini' compact />
         </div>
     );
 }
@@ -156,6 +180,9 @@ export function CompareBuildsDrawer({
     profile,
     saved,
     presetFit,
+    categories,
+    actual,
+    opportunities,
     loading,
     partial,
     error,
@@ -166,6 +193,9 @@ export function CompareBuildsDrawer({
     profile: DraftProfile;
     saved: boolean;
     presetFit: RosterPresetFit;
+    categories: YahooCategory[];
+    actual?: YahooRosterBuild;
+    opportunities?: YahooRosterOpportunity[];
     loading: boolean;
     partial: boolean;
     error?: ReactNode;
@@ -182,7 +212,9 @@ export function CompareBuildsDrawer({
     const { winners, alternatives, ranked, scores, evidence } = presetFit;
     const featured = [...winners, ...alternatives];
     const remaining = ranked.filter((buildId) => !featured.includes(buildId));
-    const canSave = selected !== null && ranked.includes(selected) && !loading && !error;
+    const staged = selected && ranked.includes(selected) ? rosterPresetProfile(profile, selected) : null;
+    const chartCats = chartCategories(categories, profile.enabledCats);
+    const canSave = staged !== null && !loading && !error;
 
     function changeOpen(next: boolean) {
         if (!next) {
@@ -194,9 +226,9 @@ export function CompareBuildsDrawer({
     }
 
     function apply() {
-        if (!selected || !canSave) return;
+        if (!staged || !canSave) return;
 
-        const failure = saveBuild(applyArchetype(profileToQuizDraft(profile), selected));
+        const failure = saveBuild(staged);
         if (failure) {
             setSaveError(failure);
             return;
@@ -218,7 +250,7 @@ export function CompareBuildsDrawer({
                     const isSaved = saved && profile.archetypeId === buildId;
                     const details = [
                         isSaved && 'Saved build',
-                        winner && (winners.length > 1 ? 'Tied for top' : 'Top preset'),
+                        winner && (winners.length > 1 ? 'Tied for closest' : 'Closest preset'),
                         score !== undefined && `${score}/100 fit`
                     ]
                         .filter(Boolean)
@@ -242,6 +274,7 @@ export function CompareBuildsDrawer({
                                 <BuildCardFace
                                     id={buildId}
                                     enabledCats={profile.enabledCats}
+                                    chartCats={chartCats}
                                     titleId={titleId}
                                     helperId={helperId}
                                     weightSummaryId={weightSummaryId}
@@ -257,6 +290,19 @@ export function CompareBuildsDrawer({
                                     }
                                 />
                             </Button>
+                            {selected === buildId && staged && (
+                                <div className='px-2 pt-1 pb-3'>
+                                    <RosterStrategyComparison
+                                        categories={categories}
+                                        actual={actual}
+                                        opportunities={opportunities}
+                                        saved={saved ? profile : null}
+                                        preset={staged}
+                                        presetName={NAMED_BUILDS[buildId].label}
+                                        presetLabel='Preview'
+                                    />
+                                </div>
+                            )}
                         </li>
                     );
                 })}
@@ -295,7 +341,7 @@ export function CompareBuildsDrawer({
                                 : 'This build has no supported scoring categories in this league.'}
                         </p>
                     )}
-                    {!!featured.length && renderBuilds(featured, 'Top presets and alternatives')}
+                    {!!featured.length && renderBuilds(featured, 'Closest presets and alternatives')}
                     {!!remaining.length && (
                         <details className='group border-t border-border' open={!featured.length || undefined}>
                             <summary className='flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 font-medium [&::-webkit-details-marker]:hidden'>
@@ -313,7 +359,7 @@ export function CompareBuildsDrawer({
                             </summary>
                             <p className='mx-3 mt-0 mb-2 text-sm text-muted-foreground'>
                                 Fit is the average of your league percentiles, weighted by the preset’s category
-                                priorities.
+                                priorities. Leaving out a weak category can raise the fit score.
                                 {partial && ' Ranks use teams with available stats.'}
                             </p>
                             <dl className='m-0 divide-y divide-border px-3 pb-2 text-sm tabular-nums'>

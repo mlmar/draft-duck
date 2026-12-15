@@ -1,5 +1,4 @@
 import {
-    CAT_KEYS,
     CAT_LABELS,
     NAMED_BUILDS,
     TUNER_NEUTRAL,
@@ -21,6 +20,7 @@ export const namedBuildCardClassName =
 export function BuildCardFace({
     id,
     enabledCats,
+    chartCats = enabledCats,
     titleId,
     helperId,
     weightSummaryId,
@@ -28,16 +28,16 @@ export function BuildCardFace({
 }: {
     id: NamedBuildId;
     enabledCats: readonly CatKey[];
+    chartCats?: readonly CatKey[];
     titleId: string;
     helperId: string;
     weightSummaryId: string;
     titleDetail?: ReactNode;
 }) {
     // Reuse onboarding's resolvers so each card preview reflects the same preset tuners and punt state.
-    const cats = CAT_KEYS.filter((cat) => enabledCats.includes(cat));
-    const tuners = tunersForArchetype(id, cats);
-    const stances = stancesForArchetype(id, cats);
-    const weightSummary = cats
+    const tuners = tunersForArchetype(id, enabledCats);
+    const stances = stancesForArchetype(id, enabledCats);
+    const weightSummary = chartCats
         .map((cat) => `${CAT_LABELS[cat]} ${formatTuner(tuners[cat] ?? TUNER_NEUTRAL)}`)
         .join(', ');
 
@@ -50,14 +50,18 @@ export function BuildCardFace({
                 {titleDetail}
             </span>
             <span id={helperId} className='block w-full text-sm font-normal whitespace-normal text-muted-foreground'>
-                {namedBuildHelper(id, cats)}
+                {namedBuildHelper(id, enabledCats)}
             </span>
             {/* The control description carries exact weights so the plot can stay hidden from screen readers. */}
             <span id={weightSummaryId} className='grid w-full gap-1'>
-                <span className='sr-only'>Category weights: {weightSummary}</span>
-                <span aria-hidden='true'>
-                    <WeightChart enabledCats={cats} tuners={tuners} stances={stances} variant='mini' compact />
+                <span className='sr-only'>
+                    {weightSummary ? `Category weights: ${weightSummary}` : 'Weight chart unavailable'}
                 </span>
+                {chartCats.length > 0 && (
+                    <span aria-hidden='true'>
+                        <WeightChart enabledCats={chartCats} tuners={tuners} stances={stances} variant='mini' compact />
+                    </span>
+                )}
             </span>
         </>
     );

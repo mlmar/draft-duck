@@ -2,7 +2,7 @@ import { yahooBuildWeight, type DraftProfile, type YahooCategory, type YahooRost
 
 const deltaFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
 
-type CategoryImpact = {
+export type CategoryImpact = {
     delta: string;
     direction: 'improved' | 'declined';
 };

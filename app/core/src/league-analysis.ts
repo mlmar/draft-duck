@@ -69,6 +69,15 @@ function directionalDelta(category: YahooCategory, delta: number): number {
     return category.direction === 'lower' ? -delta : delta;
 }
 
+/** Leave an ambiguous team out of comparisons entirely, even if only one row has values. */
+function uniqueTeamRows<Team extends { teamKey: string }>(teams: Team[]) {
+    const byKey = new Map<string, Team | null>();
+    for (const team of teams) {
+        byKey.set(team.teamKey, byKey.has(team.teamKey) ? null : team);
+    }
+    return [...byKey.values()].filter((team) => team !== null);
+}
+
 function materialThreshold(category: YahooCategory): number {
     return category.key === 'fgPct' || category.key === 'ftPct' ? 0.0005 : 0.05;
 }
@@ -135,6 +144,74 @@ export function analyzeYahooRosterBuild(
     }));
 
     return rankRosterBuild(mapped, teams, userTeamKey);
+}
+
+export type YahooRosterOpportunity = {
+    category: YahooCategory;
+    ownRate: number | null;
+    peerMedian: number | null;
+    peerCount: number;
+    totalPeers: number;
+    shortfall: number | null;
+    relativeShortfall: number | null;
+};
+
+/** Measure today's roster against other rosters on the same Yahoo season basis. */
+export function compareYahooRosterOpportunities(
+    build: YahooRosterBuild,
+    categories: YahooCategory[],
+    userTeamKey: string
+): YahooRosterOpportunity[] {
+    const teams = uniqueTeamRows(build.teams);
+    const ownTeam = teams.find(({ teamKey }) => teamKey === userTeamKey);
+    const peers = teams.filter(({ teamKey, partial }) => teamKey !== userTeamKey && !partial);
+    const totalPeers = new Set(build.teams.map(({ teamKey }) => teamKey).filter((key) => key !== userTeamKey)).size;
+
+    const rows = categories.flatMap((category) => {
+        if (!category.key) return [];
+
+        const ownRate = valueFor(ownTeam?.values ?? {}, category.id);
+        const rates = peers
+            .flatMap(({ values }) => {
+                const rate = valueFor(values, category.id);
+                return rate === null ? [] : [rate];
+            })
+            .sort((left, right) => left - right);
+        const row: YahooRosterOpportunity = {
+            category,
+            ownRate,
+            peerCount: rates.length,
+            totalPeers,
+            peerMedian: null,
+            shortfall: null,
+            relativeShortfall: null
+        };
+
+        if (!ownTeam || ownTeam.partial || ownRate === null || rates.length < 3) return [row];
+
+        const middle = Math.floor(rates.length / 2);
+        const peerMedian = rates.length % 2 ? rates[middle]! : rates[middle - 1]! / 2 + rates[middle]! / 2;
+        const gap = directionalDelta(category, peerMedian - ownRate);
+        if (!Number.isFinite(gap)) return [row];
+
+        const shortfall = Math.max(0, gap);
+        const spread = rates[rates.length - 1]! - rates[0]!;
+        const relativeShortfall = Number.isFinite(spread) && spread > 0 ? shortfall / spread : null;
+        return [
+            {
+                ...row,
+                peerMedian,
+                shortfall,
+                relativeShortfall: Number.isFinite(relativeShortfall) ? relativeShortfall : null
+            }
+        ];
+    });
+
+    return rows.sort((left, right) => {
+        if (left.relativeShortfall === null) return right.relativeShortfall === null ? 0 : 1;
+        if (right.relativeShortfall === null) return -1;
+        return left.relativeShortfall - right.relativeShortfall;
+    });
 }
 
 /** Weight the manager’s league percentiles by the saved priorities. */
@@ -275,49 +352,68 @@ export function compareMatchupCategories(
     });
 }
 
-/** Measure the credited gap in the direction that improves the manager's result. */
-export function compareYahooMatchupGaps(matchup: YahooMatchup, userTeamKey: string, profile: DraftProfile) {
+type MatchupGapBand = 'close-deficit' | 'large-deficit' | 'narrow-lead' | 'wide-lead';
+
+function matchupGapBand(outcome: YahooMatchupResult['outcome'], rangeShare: number | null): MatchupGapBand | null {
+    if (rangeShare === null || (outcome !== 'ahead' && outcome !== 'behind')) return null;
+
+    // Fractional shooting rates can land a few ulps either side of a cutoff.
+    if (rangeShare <= 0.25 + RANGE_SHARE_EPSILON) return outcome === 'behind' ? 'close-deficit' : 'narrow-lead';
+    if (rangeShare >= 0.5 - RANGE_SHARE_EPSILON) return outcome === 'behind' ? 'large-deficit' : 'wide-lead';
+    return null;
+}
+
+/** Compare credited gaps with the same week's spread, independently of build priorities. */
+export function compareYahooMatchupGaps(matchup: YahooMatchup, userTeamKey: string) {
     const own = matchup.teams.find(({ teamKey }) => teamKey === userTeamKey);
     const opponent = matchup.teams.find(({ teamKey }) => teamKey !== userTeamKey);
     const outcomes = new Map(matchup.results.map(({ categoryId, outcome }) => [categoryId, outcome]));
+    const weekly = matchup.weeklyRanks;
+    const weeklyTeams =
+        matchup.week !== null &&
+        Number.isInteger(matchup.week) &&
+        matchup.week > 0 &&
+        weekly?.coverage !== 'unavailable'
+            ? uniqueTeamRows(weekly?.teams ?? [])
+            : [];
 
     return matchup.categories.map((category) => {
         const outcome = outcomes.get(category.id) ?? 'unavailable';
         const ownValue = valueFor(own?.values ?? {}, category.id);
         const rivalValue = valueFor(opponent?.values ?? {}, category.id);
-        const margin =
+        const rawMargin =
             matchup.coverage === 'unavailable' || outcome === 'unavailable' || ownValue === null || rivalValue === null
                 ? null
                 : directionalDelta(category, ownValue - rivalValue);
 
-        const weekly = matchup.weeklyRanks;
+        const margin = Number.isFinite(rawMargin) ? rawMargin : null;
         const values = new Map<string, number>();
-        if (matchup.week !== null && weekly && weekly.coverage !== 'unavailable') {
-            for (const team of weekly.teams) {
-                const value = valueFor(team.values, category.id);
-                if (value !== null) values.set(team.teamKey, value);
-            }
+        for (const { teamKey, values: weeklyValues } of weeklyTeams) {
+            const value = valueFor(weeklyValues, category.id);
+            if (value !== null) values.set(teamKey, value);
         }
-        const range = values.size >= 4 ? Math.max(...values.values()) - Math.min(...values.values()) : 0;
-        const rangeShare = margin !== null && range > 0 ? Math.abs(margin) / range : null;
-        let guidance: 'swing' | 'concede' | null = null;
 
-        if (outcome === 'behind' && margin !== null && margin < 0 && category.key) {
-            if (profile.enabledCats.includes(category.key) && profile.stances[category.key] === 'punt') {
-                guidance = 'concede';
-            } else if (yahooBuildWeight(profile, category.key) > 0 && rangeShare !== null) {
-                // Decimal shooting rates can land a few ulps either side of a cutoff.
-                if (rangeShare <= 0.25 + RANGE_SHARE_EPSILON) guidance = 'swing';
-                if (rangeShare >= 0.5 - RANGE_SHARE_EPSILON) guidance = 'concede';
-            }
+        let rangeShare: number | null = null;
+        if (
+            category.key &&
+            margin !== null &&
+            values.size >= 4 &&
+            own &&
+            opponent &&
+            values.get(own.teamKey) === ownValue &&
+            values.get(opponent.teamKey) === rivalValue
+        ) {
+            const spread = Math.max(...values.values()) - Math.min(...values.values());
+            if (spread > 0 && Number.isFinite(spread)) rangeShare = Math.abs(margin) / spread;
         }
 
         return {
             category,
+            outcome,
             margin,
-            guidance,
+            measuredTeams: values.size,
             rangeShare,
-            explicitPunt: category.key !== null && profile.stances[category.key] === 'punt'
+            band: matchupGapBand(outcome, rangeShare)
         };
     });
 }

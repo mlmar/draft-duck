@@ -10,7 +10,8 @@ import {
     type DraftProfile,
     type NamedBuildId,
     type YahooCategory,
-    type YahooRosterBuild
+    type YahooRosterBuild,
+    type YahooRosterOpportunity
 } from '@draft-duck/core';
 
 export const priorityLabels: Record<CatStance, string> = {
@@ -26,6 +27,62 @@ export function strengthLabel(percentile: number | null) {
     if (percentile >= 200 / 3) return 'Strong';
     if (percentile <= 100 / 3) return 'Weak';
     return 'Middle';
+}
+
+export function categoryBuildPriority(category: YahooCategory, profile: DraftProfile) {
+    const { key } = category;
+    if (!key) return { stance: 'unsupported' as const, label: 'Unsupported', weight: 0 };
+    if (!profile.enabledCats.includes(key)) return { stance: 'disabled' as const, label: 'Disabled', weight: 0 };
+
+    const stance = profile.stances[key] ?? 'neutral';
+    return { stance, label: priorityLabels[stance], weight: yahooBuildWeight(profile, key) };
+}
+
+function rosterStrategyAction(
+    priority: ReturnType<typeof categoryBuildPriority>,
+    strength: ReturnType<typeof strengthLabel>
+) {
+    if (priority.stance === 'disabled' || priority.stance === 'unsupported') return null;
+    if (strength === 'Unavailable') return 'Roster strength unavailable';
+    if (priority.stance === 'punt') return strength === 'Strong' ? 'Strength outside strategy' : 'Deprioritize';
+    if (priority.weight === 0) return null;
+    if (strength === 'Strong') return 'Maintain';
+    if (strength === 'Weak') return 'Improve';
+    return 'Consider improving';
+}
+
+/** Interpret the same measured roster against one build's actual category priorities. */
+export function rosterStrategyRows(
+    categories: YahooCategory[],
+    profile: DraftProfile,
+    actual?: YahooRosterBuild,
+    opportunities?: YahooRosterOpportunity[]
+) {
+    const shortfalls = new Map(
+        opportunities?.map(({ category, relativeShortfall }) => [category.id, relativeShortfall])
+    );
+    const rows = categories.map((category) => {
+        const priority = categoryBuildPriority(category, profile);
+        const percentile = actual?.strengths[category.id] ?? null;
+        const strength = strengthLabel(percentile);
+        const action = rosterStrategyAction(priority, strength);
+        return { category, priority, percentile, strength, action, shortfall: shortfalls.get(category.id) ?? null };
+    });
+
+    return rows.sort((left, right) => {
+        if (left.action !== 'Improve') return right.action === 'Improve' ? 1 : 0;
+        if (right.action !== 'Improve') return -1;
+
+        const byWeight = right.priority.weight - left.priority.weight;
+        if (byWeight !== 0) return byWeight;
+        if (left.shortfall === null) return right.shortfall === null ? 0 : 1;
+        if (right.shortfall === null) return -1;
+        return left.shortfall - right.shortfall;
+    });
+}
+
+export function rosterPresetProfile(profile: DraftProfile, preset: NamedBuildId): DraftProfile {
+    return quizDraftToProfile(applyArchetype(profileToQuizDraft(profile), preset));
 }
 
 /** Highlight the strongest weighted category and the most important category in the bottom third. */
@@ -93,7 +150,6 @@ export function comparableRosterFits(actual: RosterFit, scenario: RosterFit) {
 export function closestRosterPresets(categories: YahooCategory[], profile: DraftProfile, actual?: YahooRosterBuild) {
     const comparison = categories.filter(({ key }) => key !== null && profile.enabledCats.includes(key));
     const enabled = comparison.flatMap(({ key }) => (key ? [key] : []));
-    const draft = profileToQuizDraft(profile);
     const eligible = enabled.length ? NAMED_BUILD_IDS.filter((id) => isNamedBuildVisible(id, enabled)) : [];
     const evidence = comparison.map(({ id, label }) => ({
         label,
@@ -118,7 +174,7 @@ export function closestRosterPresets(categories: YahooCategory[], profile: Draft
     }
 
     for (const id of eligible) {
-        const fit = scoreYahooRosterFit(comparison, actual, quizDraftToProfile(applyArchetype(draft, id)));
+        const fit = scoreYahooRosterFit(comparison, actual, rosterPresetProfile(profile, id));
         if (fit.score === null) continue;
 
         scores.set(id, Math.round(fit.score));

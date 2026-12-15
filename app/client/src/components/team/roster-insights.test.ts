@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
     closestRosterPresets,
     comparableRosterFits,
+    rosterPresetProfile,
     rosterPresetRationale,
+    rosterStrategyRows,
     strengthLabel,
     summarizeRosterFit
 } from './roster-insights';
@@ -72,6 +74,66 @@ describe('roster fit summary', () => {
         expect(full).toMatchObject({ gap: undefined, complete: true, hasMeasurements: true });
         expect(partial).toMatchObject({ gap: undefined, complete: false, hasMeasurements: true });
         expect(noOverlap).toMatchObject({ hasWeightedCategories: false, hasMeasurements: false });
+    });
+});
+
+describe('category strategy', () => {
+    it('keeps preferred and closest strategies separate on the same roster evidence', () => {
+        const eligible = categories.filter(({ key }) => key === 'ast' || key === 'trb');
+        const actual = rosterBuild({ ast: 75, reb: 50 });
+        const base = { ...profile, enabledCats: ['ast', 'trb'] as DraftProfile['enabledCats'] };
+        const preferred = rosterPresetProfile(base, 'puntAst');
+        const closest = rosterPresetProfile(base, 'balanced');
+
+        expect(closestRosterPresets(eligible, preferred, actual).winners).toEqual(['balanced']);
+        expect(rosterStrategyRows(eligible, closest, actual)[0]).toMatchObject({
+            percentile: 75,
+            action: 'Maintain',
+            priority: { label: 'Neutral', weight: 1 }
+        });
+        expect(rosterStrategyRows(eligible, preferred, actual)[0]).toMatchObject({
+            percentile: 75,
+            action: 'Strength outside strategy',
+            priority: { label: 'Punt', weight: 0 }
+        });
+    });
+
+    it('distinguishes zero weight, disabled and unsupported categories, and missing strength', () => {
+        const unsupported: YahooCategory = { id: 'dd', label: 'DD', key: null, direction: 'higher' };
+        const actual = rosterBuild({ pts: 20, ast: 20, fg: 20, ft: 20, blk: null, reb: 90 });
+        const rows = rosterStrategyRows([...categories, unsupported], profile, actual);
+        const byCategory = new Map(rows.map((row) => [row.category.id, row]));
+
+        expect(byCategory.get('ast')).toMatchObject({ action: 'Improve', priority: { label: 'Custom', weight: 2 } });
+        expect(byCategory.get('fg')).toMatchObject({ action: 'Deprioritize', priority: { label: 'Punt', weight: 0 } });
+        expect(byCategory.get('ft')).toMatchObject({ action: null, priority: { label: 'Custom', weight: 0 } });
+        expect(byCategory.get('blk')).toMatchObject({
+            action: 'Roster strength unavailable',
+            priority: { label: 'Neutral' }
+        });
+        expect(byCategory.get('reb')).toMatchObject({ action: null, priority: { label: 'Disabled' } });
+        expect(byCategory.get('dd')).toMatchObject({ action: null, priority: { label: 'Unsupported' } });
+    });
+
+    it('orders improve categories by actual weight, measured shortfall, then Yahoo order', () => {
+        const actual = rosterBuild({ pts: 20, ast: 25, fg: 30, ft: 20, blk: 20 });
+        const needs: DraftProfile = { ...profile, stances: { blk: 'need' }, intensity: { blk: 1.5 } };
+        const gaps = categories
+            .filter(({ id }) => id === 'fg' || id === 'ft')
+            .map((category) => ({
+                category,
+                ownRate: 0.4,
+                peerMedian: 0.5,
+                peerCount: 3,
+                totalPeers: 3,
+                shortfall: 0.1,
+                relativeShortfall: 0.25
+            }));
+
+        const rows = rosterStrategyRows(categories, needs, actual, gaps);
+
+        expect(rows.map(({ category }) => category.id)).toEqual(['blk', 'fg', 'ft', 'pts', 'ast', 'reb']);
+        expect(rows[0]?.priority).toMatchObject({ label: 'Need', weight: 1.5 });
     });
 });
 

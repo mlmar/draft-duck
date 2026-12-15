@@ -6,6 +6,8 @@ Non-milestone plans use `YYYY-MM-DD-topic.md`, with a lowercase kebab-case topic
 
 ## Active roadmaps
 
+- [Team analysis refinement](2026-12-14-team-analysis-refinement.md) covers weekly category opportunities, current-roster benchmarks, and build strategy comparison. Automatic player diagnostics are a separate follow-up.
+
 - [Yahoo roster analysis](2026-11-26-yahoo-roster-analysis.md) tracks the replacement of Team Lab with Yahoo league rosters, category results, and add/drop advice. The remaining implementation passed local integrated verification. Live Yahoo validation and release approval are pending.
 
 - [Team lab](2026-10-06-team-lab.md): responsive roster and candidate workspace, average/total category chart, and reversible row/bulk swap previews are implemented on `main` as of `996e875`. Final user acceptance and deployment have not been verified in this review.

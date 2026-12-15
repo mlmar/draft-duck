@@ -5,6 +5,7 @@ import {
     categoryRankPercentiles,
     compareMatchupCategories,
     compareYahooMatchupGaps,
+    compareYahooRosterOpportunities,
     rankSeasonCategories,
     recommendYahooSwaps,
     scoreYahooRosterFit
@@ -462,7 +463,7 @@ describe('Yahoo swap recommendations', () => {
     });
 });
 
-describe('weekly matchup decisions', () => {
+describe('weekly matchup gaps', () => {
     const categories = [points, assists, fieldGoals, turnovers];
     const teams = [
         team('you', { '12': 4, '15': 0, '5': 0.45, '19': 4 }),
@@ -471,30 +472,200 @@ describe('weekly matchup decisions', () => {
         team('peer-2', { '12': 2, '15': 4, '5': 0.5, '19': 2 })
     ];
 
-    it('uses threshold-inclusive gaps, respects stat direction, and leaves ties without guidance', () => {
+    it('uses inclusive bands, respects stat direction, and leaves credited ties unclassified', () => {
         const result = matchup(categories, teams.slice(0, 2));
         result.weeklyRanks = season(categories, teams);
 
-        const [pts, ast, fg, tov] = compareYahooMatchupGaps(result, 'you', profile);
+        const [pts, ast, fg, tov] = compareYahooMatchupGaps(result, 'you');
 
-        expect(pts).toMatchObject({ margin: -1, rangeShare: 0.25, guidance: 'swing' });
-        expect(ast).toMatchObject({ margin: 0, guidance: null });
+        expect(pts).toMatchObject({ outcome: 'behind', margin: -1, rangeShare: 0.25, band: 'close-deficit' });
+        expect(ast).toMatchObject({ outcome: 'tied', margin: 0, band: null });
         expect(fg?.margin).toBeCloseTo(-0.05);
-        expect(fg?.guidance).toBe('concede');
-        expect(tov).toMatchObject({ margin: -2, guidance: 'concede' });
+        expect(fg?.band).toBe('large-deficit');
+        expect(tov).toMatchObject({ outcome: 'behind', margin: -2, band: 'large-deficit' });
     });
 
-    it('keeps observed margins with sparse peer coverage and allows trailing explicit punts', () => {
+    it('keeps observed margins with sparse coverage without inventing a range', () => {
         const result = matchup(categories, [teams[0]!, team('opponent', { '12': 5, '15': null, '19': 8 })]);
         result.weeklyRanks = season(categories, teams.slice(0, 3));
 
-        const [pts, ast, fg, tov] = compareYahooMatchupGaps(result, 'you', { ...profile, stances: { pts: 'punt' } });
+        const [pts, ast, fg, tov] = compareYahooMatchupGaps(result, 'you');
 
-        expect(pts).toMatchObject({ margin: -1, rangeShare: null, guidance: 'concede', explicitPunt: true });
-        expect(ast).toMatchObject({ margin: null, guidance: null });
-        expect(fg).toMatchObject({ margin: null, guidance: null });
-        expect(tov).toMatchObject({ margin: 4, rangeShare: null, guidance: null });
-        expect(compareYahooMatchupGaps(result, 'you', profile)[0]?.guidance).toBeNull();
+        expect(pts).toMatchObject({ margin: -1, measuredTeams: 3, rangeShare: null, band: null });
+        expect(ast).toMatchObject({ margin: null, band: null });
+        expect(fg).toMatchObject({ margin: null, band: null });
+        expect(tov).toMatchObject({ outcome: 'ahead', margin: 4, rangeShare: null, band: null });
+    });
+
+    it('labels narrow and wide leads using the available distinct team rows', () => {
+        const result = matchup(categories, teams.slice(0, 2).reverse());
+        result.results = compareMatchupCategories(categories, result.teams, 'opponent');
+        result.weeklyRanks = { ...season(categories, teams), coverage: 'partial' };
+
+        const [pts, , fg] = compareYahooMatchupGaps(result, 'opponent');
+
+        expect(pts).toMatchObject({ outcome: 'ahead', margin: 1, measuredTeams: 4, band: 'narrow-lead' });
+        expect(fg?.band).toBe('wide-lead');
+    });
+
+    it('requires the credited pair in the comparison and excludes duplicate keys before reading values', () => {
+        const result = matchup(categories, teams.slice(0, 2));
+        const duplicate = team('peer-1', { '12': null });
+        result.weeklyRanks = season(categories, [...teams, duplicate]);
+
+        expect(compareYahooMatchupGaps(result, 'you')[0]).toMatchObject({ measuredTeams: 3, rangeShare: null });
+
+        result.weeklyRanks = season(categories, [team('you', { '12': 8 }), ...teams.slice(1)]);
+
+        expect(compareYahooMatchupGaps(result, 'you')[0]).toMatchObject({ margin: -1, rangeShare: null });
+    });
+
+    it('omits flat and unknown-week scales and preserves the raw gap in an unmapped category', () => {
+        const other: YahooCategory = { id: '99', label: 'DD', key: null, direction: 'higher' };
+        const values = [0, 0, 0, 0].map((pts, index) => ({ '12': pts, '99': index }));
+        const weeklyTeams = teams.map(({ teamKey }, index) => team(teamKey, values[index]!));
+        const result = matchup([points, other], weeklyTeams.slice(0, 2));
+        result.weeklyRanks = season(result.categories, weeklyTeams);
+
+        const [flat, unmapped] = compareYahooMatchupGaps(result, 'you');
+        expect(flat).toMatchObject({ outcome: 'tied', margin: 0, measuredTeams: 4, rangeShare: null });
+        expect(unmapped).toMatchObject({ margin: -1, rangeShare: null, band: null });
+
+        result.week = null;
+        expect(compareYahooMatchupGaps(result, 'you')[0]?.measuredTeams).toBe(0);
+        expect(compareYahooMatchupGaps(matchup([points], []), 'you')[0]).toMatchObject({ margin: null });
+    });
+
+    it('documents how a league outlier changes the descriptive scale for the same raw deficit', () => {
+        const rates = [45, 50, 30, 40, 42, 53, 55, 60];
+        const result = matchup(
+            [assists],
+            rates.slice(0, 2).map((rate, index) => team(teams[index]!.teamKey, { '15': rate }))
+        );
+        const setSpread = (values: number[]) => {
+            result.weeklyRanks = season(
+                [assists],
+                values.map((rate, index) => team(teams[index]?.teamKey ?? `peer-${index}`, { '15': rate }))
+            );
+        };
+
+        setSpread(rates);
+        const [before] = compareYahooMatchupGaps(result, 'you');
+        setSpread([...rates.slice(0, -1), 100]);
+        const [after] = compareYahooMatchupGaps(result, 'you');
+
+        expect(before?.margin).toBe(-5);
+        expect(after?.margin).toBe(-5);
+        expect(before?.rangeShare).toBeCloseTo(5 / 30);
+        expect(after?.rangeShare).toBeCloseTo(5 / 70);
+    });
+});
+
+describe('current roster opportunities', () => {
+    const blocks: YahooCategory = { id: '18', label: 'BLK', key: 'blk', direction: 'higher' };
+
+    function buildFrom(categories: YahooCategory[], rates: YahooValues[]) {
+        return analyzeYahooRosterBuild(
+            categories,
+            rates.map((values, index) => ({
+                teamKey: index === 0 ? 'you' : `peer-${index}`,
+                name: `Team ${index}`,
+                players: [{ values, shooting: {} }],
+                partial: false
+            })),
+            'you'
+        );
+    }
+
+    it('orders shortfalls by relative peer spread rather than by rank or raw units', () => {
+        const categories = [blocks, assists];
+        const astPeers = [3, 4, 4.2, 4.5, 4.6, 5, 5.4, 5.6, 5.7, 5.8, 6];
+        const build = buildFrom(categories, [
+            { '15': 4.7, '18': 0.4 },
+            ...astPeers.map((ast, index) => ({ '15': ast, '18': (7 + index) / 10 }))
+        ]);
+
+        const [ast, blk] = compareYahooRosterOpportunities(build, categories, 'you');
+
+        expect(build.ranks).toEqual(
+            expect.arrayContaining([
+                { categoryId: assists.id, teamKey: 'you', rank: 7 },
+                { categoryId: blocks.id, teamKey: 'you', rank: 12 }
+            ])
+        );
+        expect(ast).toMatchObject({ category: assists, ownRate: 4.7, peerMedian: 5, peerCount: 11, totalPeers: 11 });
+        expect(ast?.relativeShortfall).toBeCloseTo(0.1);
+        expect(blk?.relativeShortfall).toBeCloseTo(0.8);
+    });
+
+    it('uses an even peer median and measures the turnover reduction required', () => {
+        const categories = [points, turnovers];
+        const build = buildFrom(categories, [
+            { '12': 4, '19': 4 },
+            { '12': 0, '19': 0 },
+            { '12': 2, '19': 2 },
+            { '12': 6, '19': 3 },
+            { '12': 7, '19': 5 }
+        ]);
+
+        const [pts, tov] = compareYahooRosterOpportunities(build, categories, 'you');
+
+        expect(pts).toMatchObject({ peerMedian: 4, shortfall: 0, relativeShortfall: 0 });
+        expect(tov).toMatchObject({ peerMedian: 2.5, shortfall: 1.5, relativeShortfall: 0.3 });
+    });
+
+    it('reports raw shortfalls on flat peers and withholds benchmarks on insufficient or partial evidence', () => {
+        const categories = [assists, turnovers];
+        const build = buildFrom(categories, [
+            { '15': 0, '19': 8 },
+            { '15': 2, '19': 2 },
+            { '15': 2, '19': null },
+            { '15': 2, '19': 5 },
+            { '15': 50, '19': 0 }
+        ]);
+        build.teams[4]!.partial = true;
+        const [ast, tov] = compareYahooRosterOpportunities(build, categories, 'you');
+
+        expect(ast).toMatchObject({
+            peerCount: 3,
+            totalPeers: 4,
+            peerMedian: 2,
+            shortfall: 2,
+            relativeShortfall: null
+        });
+        expect(tov).toMatchObject({ peerCount: 2, totalPeers: 4, peerMedian: null, shortfall: null });
+
+        build.teams[0]!.partial = true;
+        expect(compareYahooRosterOpportunities(build, categories, 'you')[0]?.shortfall).toBeNull();
+    });
+
+    it('uses the shooting ratio already measured with makes and attempts', () => {
+        const build = analyzeYahooRosterBuild(
+            [fieldGoals],
+            [
+                {
+                    teamKey: 'you',
+                    name: 'You',
+                    partial: false,
+                    players: [
+                        { values: {}, shooting: { fgPct: { made: 1, attempted: 1 } } },
+                        { values: {}, shooting: { fgPct: { made: 3, attempted: 9 } } }
+                    ]
+                },
+                ...[3, 5, 6].map((made) => ({
+                    teamKey: `peer-${made}`,
+                    name: 'Peer',
+                    partial: false,
+                    players: [{ values: {}, shooting: { fgPct: { made, attempted: 10 } } }]
+                }))
+            ],
+            'you'
+        );
+
+        const [fg] = compareYahooRosterOpportunities(build, [fieldGoals], 'you');
+
+        expect(fg).toMatchObject({ ownRate: 0.4, peerMedian: 0.5 });
+        expect(fg?.shortfall).toBeCloseTo(0.1);
     });
 });
 
