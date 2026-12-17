@@ -1,3 +1,4 @@
+import { orderedCats } from '@/lib/category-order';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -47,7 +48,10 @@ export function PlayerDetailDrawer({ open, player, profile, onOpenChange, onAnim
                                 {player.name}
                             </DrawerTitle>
                             <DrawerDescription id='player-details-description'>
-                                {player.team} · {player.pos} · Rank {player.rank} · {dataModeLabel(profile)}
+                                {player.team}, {player.pos}
+                                <span className='block'>
+                                    Rank {player.rank} ({dataModeLabel(profile)})
+                                </span>
                             </DrawerDescription>
                         </div>
                         <DrawerClose asChild>
@@ -61,7 +65,7 @@ export function PlayerDetailDrawer({ open, player, profile, onOpenChange, onAnim
                             <h2 className='mb-0 text-lg'>Why this player?</h2>
                             <p className='mb-0 text-muted-foreground'>{whyCopy(player, profile)}</p>
                         </div>
-                        <SignedStrengthChart player={player} enabledCats={profile.enabledCats} />
+                        <SignedStrengthChart player={player} enabledCats={orderedCats(profile.enabledCats)} />
                         <PlayerFitExplanation player={player} profile={profile} />
                     </div>
                 </DrawerContent>
@@ -137,7 +141,7 @@ function SignedStrengthChart({ player, enabledCats: cats }: { player: RankedPlay
 
 // Keep the fit summary short and expose category stats beside their authoritative server contributions.
 function PlayerFitExplanation({ player, profile }: { player: RankedPlayer; profile: DraftProfile }) {
-    const cats = profile.enabledCats;
+    const cats = orderedCats(profile.enabledCats);
     const summary = contributionSummary(player, cats);
 
     return (
@@ -182,7 +186,7 @@ function CategoryExplanation({
         <div className='flex items-baseline justify-between gap-3 border-b border-border/70 py-1.5 text-sm'>
             <span className='min-w-0 truncate'>
                 <span className='font-medium'>{CAT_LABELS[cat]}</span>
-                <span className='text-muted-foreground'> · {stat}</span>
+                <span className='ml-2 text-muted-foreground tabular-nums'>{stat}</span>
             </span>
             {showContribution && typeof contribution === 'number' && Number.isFinite(contribution) ? (
                 <span

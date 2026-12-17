@@ -55,12 +55,12 @@ function HowItWorksPage() {
 
             <Card className='gap-2'>
                 <CardHeader>
-                    <h2 className='panel-title tabular-nums'>BLK · Need · 6th of 8</h2>
+                    <h2 className='panel-title tabular-nums'>Blocks rank 6th out of 8</h2>
                 </CardHeader>
                 <CardContent>
                     <p className='m-0 text-muted-foreground'>
                         Blocks are a priority, and your current roster rates rank sixth among eight teams with data.
-                        Season rank can differ because it uses credited Yahoo totals.
+                        Season rank can differ because it uses season totals from Yahoo.
                     </p>
                 </CardContent>
             </Card>
@@ -103,9 +103,9 @@ function HowItWorksPage() {
                         <p className='m-0'>
                             <strong>Roster</strong> compares season rates across teams with available stats. Strong and
                             Weak mark the top and bottom thirds. <strong>This week</strong> and <strong>Season</strong>{' '}
-                            use credited Yahoo results. Overall roster fit is an average of league percentiles weighted
-                            by your saved priorities. Closest preset applies the same calculation to eligible presets
-                            using your actual roster.
+                            use results recorded by Yahoo. Overall roster fit is an average of league percentiles
+                            weighted by your saved priorities. Best fit shows which preset scores highest for your
+                            current roster.
                         </p>
                     </div>
                 </details>

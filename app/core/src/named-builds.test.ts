@@ -75,28 +75,29 @@ describe('isNamedBuildVisible', () => {
 
 describe('namedBuildHelper', () => {
     it('matches gallery copy for Fortress and Balanced', () => {
-        expect(namedBuildHelper('puntFt', CAT_KEYS)).toBe('Need FG%, REB, BLK, PTS · Punt FT%');
-        expect(namedBuildHelper('balanced', CAT_KEYS)).toBe('All cats Neutral');
-        expect(namedBuildHelper('guards', CAT_KEYS)).toBe('Need PTS, 3PM, FT%, AST, STL · Punt BLK');
+        expect(namedBuildHelper('puntFt', CAT_KEYS)).toBe('Need FG%, REB, BLK, PTS. Punt FT%');
+        expect(namedBuildHelper('balanced', CAT_KEYS)).toBe('All categories have equal weight');
+        expect(namedBuildHelper('guards', CAT_KEYS)).toBe('Need PTS, 3PM, FT%, AST, STL. Punt BLK');
     });
 });
 
 describe('profile chrome copy', () => {
     it('uses the one-word label and omits a guessed name on old profiles', () => {
         expect(profileHeadline(profile({ archetypeId: 'puntFt', draftSlot: 7 }))).toBe(
-            'Fortress · 12-team snake · pick 7'
+            'Fortress, 12-team snake, pick 7'
         );
         expect(profileHeadline(profile())).toBe('12-team snake');
         expect(restoreSummary(profile({ archetypeId: 'puntFt', stances: { ftPct: 'punt' } }))).toBe(
-            'Fortress · punt FT%'
+            'Fortress (punt FT%)'
         );
     });
 
     it('reads live stances so a Fortress edit still updates the summary', () => {
         expect(stanceSummary(profile({ stances: { trb: 'need', blk: 'need', ftPct: 'punt' } }))).toBe(
-            'Need REB, BLK · Punt FT%'
+            'Need REB, BLK. Punt FT%'
         );
-        expect(stanceSummary(profile())).toBe('All cats Neutral');
+        expect(stanceSummary(profile())).toBe('All categories have equal weight');
+        expect(stanceSummary(profile({ stances: { ast: 'custom' } }))).toBe('Custom weights for AST');
     });
 });
 

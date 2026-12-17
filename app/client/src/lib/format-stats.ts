@@ -1,4 +1,4 @@
-import type { CatKey, DataMode, PlayerSeason, RankedPlayer, YahooCategory } from '@draft-duck/core';
+import type { CatKey, DataMode, PlayerSeason, RankedPlayer, YahooCategory, YahooMatchupResult } from '@draft-duck/core';
 
 // Percents are stored 0-1. Null shot rates have no attempts.
 
@@ -60,8 +60,23 @@ export function matchupMargin(category: YahooCategory, margin: number | null) {
     const value = amount < 0.1 ? '<0.1' : gapFormat.format(amount);
     const quantity = percent ? `${value} pp` : value;
     if (category.direction === 'lower') {
-        return `${quantity} ${margin > 0 ? 'fewer · Ahead' : 'more · Behind'}`;
+        return margin > 0 ? `Ahead with ${quantity} fewer` : `Behind with ${quantity} more`;
     }
 
     return `${margin > 0 ? 'Ahead' : 'Behind'} by ${quantity}`;
+}
+
+/** Match the weekly summary's quarter-range and half-range thresholds. */
+export function matchupBackground(
+    outcome: YahooMatchupResult['outcome'] | undefined,
+    rangeShare: number | null | undefined
+) {
+    if (rangeShare == null || (outcome !== 'ahead' && outcome !== 'behind')) return undefined;
+    if (rangeShare <= 0.25) return 'var(--heat-close)';
+
+    const end = outcome === 'ahead' ? 'var(--heat-good)' : 'var(--heat-bad)';
+    if (rangeShare >= 0.5) return end;
+
+    const intensity = (rangeShare - 0.25) * 400;
+    return `color-mix(in oklch, var(--heat-close), ${end} ${intensity}%)`;
 }

@@ -1,3 +1,4 @@
+import { orderedLeagueCategories } from '@/lib/category-order';
 import { StatPlaceholder } from '@/components/team/league-loading';
 import {
     rosterPresetProfile,
@@ -18,7 +19,7 @@ import {
     type YahooRosterBuild,
     type YahooRosterOpportunity
 } from '@draft-duck/core';
-import { useId } from 'react';
+import { useId, type Ref } from 'react';
 
 type StrategyEvidence = {
     categories: YahooCategory[];
@@ -47,7 +48,7 @@ export function RosterStrength({
     return (
         <>
             {strengthLabel(percentile)}
-            {rank !== undefined && <span className='text-muted-foreground tabular-nums'> · {ordinal(rank)}</span>}
+            {rank !== undefined && <span className='text-muted-foreground tabular-nums'> ({ordinal(rank)})</span>}
         </>
     );
 }
@@ -72,7 +73,7 @@ function StrategyPriority({ row }: { row: ReturnType<typeof rosterStrategyRows>[
             )}
             <span className='block text-muted-foreground'>
                 {priority.label}
-                {showWeight && ` · ${formatTuner(priority.weight)}×`}
+                {showWeight && ` (${formatTuner(priority.weight)}×)`}
             </span>
         </>
     );
@@ -92,11 +93,11 @@ export function RosterStrategyComparison({
     saved: DraftProfile | null;
     preset: DraftProfile | null;
     presetName: string;
-    presetLabel: 'Closest preset' | 'Preview';
+    presetLabel: 'Best fit' | 'Preview';
     userTeamKey?: string;
     loading?: boolean;
 }) {
-    const showRosterColumn = presetLabel === 'Closest preset';
+    const showRosterColumn = presetLabel === 'Best fit';
     const builds = [
         { title: 'Saved build', name: saved && (archetypeLabel(saved.archetypeId) ?? 'Custom build'), profile: saved },
         { title: presetLabel, name: presetName, profile: preset }
@@ -141,7 +142,7 @@ export function RosterStrategyComparison({
                             <strong className='block'>{name}</strong>
                             {firstImprovement && (
                                 <span className='mt-0.5 block text-muted-foreground'>
-                                    Improve first · {firstImprovement}
+                                    Improve {firstImprovement} first
                                 </span>
                             )}
                         </TableHead>
@@ -149,7 +150,7 @@ export function RosterStrategyComparison({
                 </TableRow>
             </TableHeader>
             <TableBody>
-                {categories.map((category) => {
+                {orderedLeagueCategories(categories).map((category) => {
                     const strength = (
                         <RosterStrength
                             build={actual}
@@ -196,6 +197,7 @@ export function RosterStrategyComparison({
 }
 
 export function RosterStrategy({
+    headingRef,
     profile,
     hasSavedBuild,
     presetFit,
@@ -206,6 +208,7 @@ export function RosterStrategy({
 }: StrategyEvidence & {
     profile: DraftProfile;
     hasSavedBuild: boolean;
+    headingRef: Ref<HTMLHeadingElement>;
     presetFit: RosterPresetFit;
     selected: NamedBuildId | null;
     onSelect: (id: NamedBuildId | null) => void;
@@ -225,16 +228,22 @@ export function RosterStrategy({
 
     return (
         <section aria-labelledby='roster-strategy-title' className='panel-surface panel-inset grid min-w-0 gap-2 py-3'>
-            <h3 id='roster-strategy-title' className='panel-title'>
+            <h3
+                ref={headingRef}
+                tabIndex={-1}
+                id='roster-strategy-title'
+                className='panel-title scroll-mt-[calc(var(--league-toolbar-bottom)_+_1rem)]'
+            >
                 Category strategy
             </h3>
             <p className='m-0 text-sm text-muted-foreground'>
-                Strong and Weak mark the top and bottom third of the league.
+                Best fit is the preset that best matches your roster’s strengths. Strong and Weak mark the top and
+                bottom thirds of the league.
             </p>
             {tied && (
                 <div className='grid gap-1'>
                     <label htmlFor={selectId} className='text-sm font-medium'>
-                        Choose a tied closest preset
+                        Several presets tie for best fit. Choose one to compare.
                     </label>
                     <select
                         id={selectId}
@@ -253,7 +262,7 @@ export function RosterStrategy({
             )}
             {!tied && !preset && (
                 <p role='status' className='m-0 text-sm text-muted-foreground'>
-                    {loading ? 'Comparing presets…' : 'Closest preset unavailable.'}
+                    {loading ? 'Comparing presets…' : 'Best fit unavailable.'}
                 </p>
             )}
             {evidence.actual?.coverage === 'partial' && (
@@ -265,7 +274,7 @@ export function RosterStrategy({
                 saved={hasSavedBuild ? profile : null}
                 preset={preset}
                 presetName={presetName}
-                presetLabel='Closest preset'
+                presetLabel='Best fit'
             />
         </section>
     );

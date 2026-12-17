@@ -1,6 +1,7 @@
+import { orderedLeagueCategories } from '@/lib/category-order';
 import { LeagueStatus, StatPlaceholder } from '@/components/team/league-loading';
-import { categoryBuildPriority, priorityLabels } from '@/components/team/roster-insights';
-import { matchupMargin, shortDate, statValue } from '@/lib/format-stats';
+import { priorityLabels } from '@/components/team/roster-insights';
+import { matchupBackground, matchupMargin, shortDate, statValue } from '@/lib/format-stats';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
     archetypeLabel,
@@ -22,7 +23,8 @@ import type {
     YahooTeamStats
 } from '@draft-duck/core';
 import { cn } from 'cn';
-import { Fragment, useId } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { useId } from 'react';
 import type { ReactNode } from 'react';
 
 const statCell = 'text-right text-sm tabular-nums';
@@ -114,7 +116,9 @@ export function LeagueRosters({ league, children }: { league: YahooLeague; child
                     <div>
                         <dt className='font-medium'>Scoring categories</dt>
                         <dd className='m-0 text-muted-foreground'>
-                            {league.categories.map((category) => category.label).join(', ') || 'Unavailable'}
+                            {orderedLeagueCategories(league.categories)
+                                .map((category) => category.label)
+                                .join(', ') || 'Unavailable'}
                         </dd>
                     </div>
                     <div>
@@ -202,13 +206,13 @@ export function LeagueSeason({
     if (season?.coverage === 'unavailable') {
         notice = (
             <p role='status' className='m-0'>
-                Yahoo credited season totals are unavailable for this league.
+                Yahoo hasn’t reported season totals for this league.
             </p>
         );
     } else if (season?.coverage === 'partial' && !error) {
         notice = (
             <p role='status' className='m-0'>
-                Some Yahoo credited totals are unavailable.
+                Yahoo hasn’t reported all totals yet.
             </p>
         );
     }
@@ -220,7 +224,7 @@ export function LeagueSeason({
                     Season category ranks
                 </h3>
                 <p className='mt-0 mb-2 text-sm text-muted-foreground'>
-                    Yahoo credited season results · Ranks count teams with available totals.
+                    Season totals from Yahoo. Ranks include teams with available totals.
                 </p>
                 <LeagueStatus>{notice}</LeagueStatus>
                 <div className='my-3 grid gap-3'>
@@ -253,7 +257,7 @@ export function LeagueSeason({
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {ranked.categories.map((category) => {
+                        {orderedLeagueCategories(ranked.categories).map((category) => {
                             const rank = yourRanks.get(category.id);
                             const comparison = percentiles.get(category.id)?.get(userTeamKey);
                             const rankLabel = rank !== undefined && comparison ? ordinal(rank) : 'Unavailable';
@@ -359,6 +363,7 @@ export function LeagueRankHeatmap({
     const headingId = useId();
     const isRoster = basis === 'roster';
     const teamColumn = 'sticky left-0 z-10 w-28 bg-card text-sm sm:w-36';
+    const columns = orderedLeagueCategories(ranked.categories);
     const categoryCell = cn(statCell, 'px-2 sm:px-3');
     const yourTeam = ranked.teams.find((team) => team.teamKey === userTeamKey);
     const otherTeams = ranked.teams.filter((team) => team.teamKey !== userTeamKey);
@@ -386,8 +391,8 @@ export function LeagueRankHeatmap({
             )}
             {!isRoster && (
                 <p className='mt-0 mb-2 text-sm text-muted-foreground'>
-                    {basis === 'weekly' ? 'Yahoo credited results for this week.' : 'Yahoo credited season results.'}{' '}
-                    Ranks count teams with available totals.{profile && ' Category headers show your saved priorities.'}
+                    {basis === 'weekly' ? 'This week’s totals from Yahoo.' : 'Season totals from Yahoo.'} Ranks count
+                    teams with available totals.{profile && ' Category headers show your saved priorities.'}
                 </p>
             )}
             {basis === 'weekly' && (
@@ -411,7 +416,7 @@ export function LeagueRankHeatmap({
                         <TableHead scope='col' className={teamColumn}>
                             Team
                         </TableHead>
-                        {ranked.categories.map((category) => (
+                        {columns.map((category) => (
                             <TableHead key={category.id} scope='col' className={cn(categoryCell, wrappingHeading)}>
                                 {category.label}
                                 {profile && (
@@ -446,7 +451,7 @@ export function LeagueRankHeatmap({
                                     )}
                                 </div>
                             </TableHead>
-                            {ranked.categories.map((category) => {
+                            {columns.map((category) => {
                                 const value = team.values[category.id];
                                 const rank = ranks.get(category.id)?.get(team.teamKey);
                                 const strength = percentiles.get(category.id)?.get(team.teamKey);
@@ -545,7 +550,7 @@ export function LeagueWeek({
     if (!loading && (!weeklyRanks || weeklyRanks.coverage === 'unavailable' || week == null)) {
         notice = 'Yahoo league-wide matchup totals are unavailable for this week.';
     } else if (weeklyRanks && (weeklyRanks.coverage === 'partial' || ranked.teams.length > weeklyRanks.teams.length)) {
-        notice = 'Some Yahoo credited totals are unavailable.';
+        notice = 'Yahoo hasn’t reported all totals yet.';
     }
 
     return (
@@ -562,7 +567,7 @@ export function LeagueWeek({
     );
 }
 
-const leadingCell = `${statCell} bg-[var(--heat-good)] font-semibold`;
+const leadingCell = `${statCell} font-semibold`;
 
 type MatchupGap = ReturnType<typeof compareYahooMatchupGaps>[number];
 
@@ -580,16 +585,13 @@ function WeeklyGapSummary({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize
     const groups = [
         {
             title: 'Close deficits',
-            tone: 'bg-[var(--heat-bad)]',
             rows: measured.filter(({ band }) => band === 'close-deficit')
         },
         {
             title: 'Narrow leads',
-            tone: 'bg-[var(--heat-good)]',
             rows: measured.filter(({ band }) => band === 'narrow-lead')
         }
     ];
-    const detailRows = measured.filter(({ outcome, band }) => outcome === 'behind' || band === 'narrow-lead');
 
     return (
         <section aria-labelledby='weekly-gaps-title' className='panel-surface panel-inset grid gap-2 py-3 text-sm'>
@@ -597,11 +599,11 @@ function WeeklyGapSummary({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize
                 Weekly gaps
             </h4>
             <p className='m-0 text-sm text-muted-foreground'>
-                We compare each gap with the difference between this week’s highest and lowest team totals.
+                Yellow marks close scores. Green means a larger lead. Red means a larger deficit.
             </p>
             {measured.length > 0 && (
                 <div className='grid grid-cols-2 gap-2'>
-                    {groups.map(({ title, tone, rows }) => (
+                    {groups.map(({ title, rows }) => (
                         <div key={title} className='rounded-md bg-muted px-2 py-2 sm:px-3'>
                             <h5 className='m-0 text-sm font-semibold'>{title}</h5>
                             {rows.length > 0 ? (
@@ -609,9 +611,9 @@ function WeeklyGapSummary({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize
                                     {rows.map(({ category, margin }) => (
                                         <li
                                             key={category.id}
-                                            className={cn('rounded-sm px-1.5 py-0.5 tabular-nums', tone)}
+                                            className='rounded-sm bg-[var(--heat-close)] px-1.5 py-0.5 tabular-nums'
                                         >
-                                            <strong>{category.label}</strong> · {matchupMargin(category, margin)}
+                                            <strong>{category.label}</strong> {matchupMargin(category, margin)}
                                         </li>
                                     ))}
                                 </ul>
@@ -623,23 +625,24 @@ function WeeklyGapSummary({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize
                 </div>
             )}
             {measured.length === 0 && (
-                <p className='m-0 text-sm'>A close-gap comparison is unavailable for this week.</p>
+                <p className='m-0 text-sm'>There isn’t enough league data to tell which scores are close.</p>
             )}
             <details className='border-t border-border'>
                 <summary className='min-h-11 cursor-pointer py-3 font-medium'>How we compare weekly gaps</summary>
                 <p className='m-0 mb-2 text-sm text-muted-foreground'>
-                    Each comparison needs at least four teams, including both teams in your matchup. A gap up to a
-                    quarter of the spread is close or narrow. Half or more is large or wide. These labels describe the
-                    score so far.
+                    We compare the gap with the difference between the highest and lowest totals this week. Yellow means
+                    the gap is at most a quarter of that range. Green and red reach full strength at half the range.
+                    Ties and gaps without enough data stay unshaded. We need at least four teams, including both teams
+                    in your matchup.
                 </p>
-                {detailRows.length > 0 && (
+                {measured.length > 0 && (
                     <dl className='m-0 divide-y divide-border'>
-                        {detailRows.map(({ category, rangeShare, measuredTeams }) => (
+                        {measured.map(({ category, rangeShare, measuredTeams }) => (
                             <div key={category.id} className='flex flex-wrap justify-between gap-x-3 py-1'>
                                 <dt>{category.label}</dt>
                                 <dd className='m-0 text-muted-foreground tabular-nums'>
                                     {Math.round(rangeShare * 100)}% of spread
-                                    {measuredTeams < leagueSize && ` · ${measuredTeams} of ${leagueSize} teams`}
+                                    {measuredTeams < leagueSize && ` (${measuredTeams} of ${leagueSize} teams)`}
                                 </dd>
                             </div>
                         ))}
@@ -656,7 +659,7 @@ export function LeagueMatchup({
     league,
     profile,
     hasSavedBuild,
-    closestPreset,
+    onViewStrategy,
     loading,
     error,
     beforeTable
@@ -665,12 +668,11 @@ export function LeagueMatchup({
     league: YahooLeague;
     profile: DraftProfile;
     hasSavedBuild: boolean;
-    closestPreset?: { label: string; profile: DraftProfile };
+    onViewStrategy: () => void;
     loading: boolean;
     error?: ReactNode;
     beforeTable?: ReactNode;
 }) {
-    const categoryLabelId = useId();
     const { userTeamKey } = league;
     const yourTeam = matchup?.teams.find((team) => team.teamKey === userTeamKey);
     const opponent = matchup?.teams.find((team) => team.teamKey !== userTeamKey);
@@ -680,17 +682,13 @@ export function LeagueMatchup({
     const startsOn = shortDate(matchup?.startsOn ?? null);
     const endsOn = shortDate(matchup?.endsOn ?? null);
     const week = matchup?.week == null ? null : `Week ${matchup.week}`;
-    const period = [week, [startsOn, endsOn].filter(Boolean).join(' – ')].filter(Boolean).join(' · ');
+    const period = [week, [startsOn, endsOn].filter(Boolean).join(' – ')].filter(Boolean).join(', ');
     const categories = matchup?.categories ?? league.categories;
     const outcomes = new Map(matchup?.results.map(({ categoryId, outcome }) => [categoryId, outcome]));
     const score = countCategoryOutcomes(categories.map(({ id }) => outcomes.get(id) ?? 'unavailable'));
     const gaps = matchup ? compareYahooMatchupGaps(matchup, userTeamKey) : [];
     const gapsByCategory = new Map(gaps.map((gap) => [gap.category.id, gap]));
     const hasScore = score.ahead + score.behind + score.tied > 0;
-    const buildNames = [];
-    if (hasSavedBuild) buildNames.push(`Saved build · ${archetypeLabel(profile.archetypeId) ?? 'Custom build'}`);
-    if (closestPreset) buildNames.push(`Closest preset · ${closestPreset.label}`);
-
     let notice = error;
 
     if (loading) {
@@ -725,6 +723,7 @@ export function LeagueMatchup({
                 <div className='min-w-0'>
                     <h3 id='matchup-title' className='panel-title'>
                         Matchup
+                        {opponent && <span className='wrap-anywhere sm:hidden'> against {opponent.name}</span>}
                     </h3>
                     <p className='mt-1 mb-0 min-h-5 text-sm text-muted-foreground'>
                         {loading ? <StatPlaceholder className='w-24' /> : period}
@@ -758,105 +757,81 @@ export function LeagueMatchup({
                 aria-busy={loading}
                 containerLabel='Yahoo current matchup results'
                 containerClassName='panel-surface'
-                className='table-fixed'
+                className='text-sm [&_td]:px-1 [&_th]:px-1 min-[23rem]:[&_td]:px-2 min-[23rem]:[&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3'
             >
-                {!loading && buildNames.length > 0 && categories.some(({ key }) => key) && (
-                    <caption className='caption-top border-b border-border px-3 py-2 text-left text-sm text-muted-foreground'>
-                        <span className='flex flex-wrap gap-x-4 gap-y-1'>
-                            {buildNames.map((label) => (
-                                <span key={label}>{label}</span>
-                            ))}
-                        </span>
+                {hasSavedBuild && (
+                    <caption className='caption-top border-b border-border px-3 py-2 text-left'>
+                        <span className='text-muted-foreground'>Saved build</span>{' '}
+                        <strong>{archetypeLabel(profile.archetypeId) ?? 'Custom build'}</strong>
                     </caption>
                 )}
                 <TableHeader className='bg-muted'>
                     <TableRow>
-                        <TableHead scope='col'>Category</TableHead>
-                        <TableHead scope='col' className={statCell}>
-                            <TeamName name={yourName} isYours />
+                        <TableHead scope='col' className='sticky left-0 bg-muted'>
+                            Category
                         </TableHead>
                         <TableHead scope='col' className={statCell}>
-                            <TeamName name={opponent?.name ?? 'Opponent'} />
+                            <span className='sm:hidden'>You</span>
+                            <span className='hidden sm:inline'>
+                                <TeamName name={yourName} isYours />
+                            </span>
                         </TableHead>
+                        <TableHead scope='col' className={statCell}>
+                            <span className='sm:hidden'>Them</span>
+                            <span className='hidden sm:inline'>
+                                <TeamName name={opponent?.name ?? 'Opponent'} />
+                            </span>
+                        </TableHead>
+                        {hasSavedBuild && <TableHead scope='col'>Priority</TableHead>}
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {categories.map((category) => {
+                    {orderedLeagueCategories(categories).map((category) => {
                         const outcome = outcomes.get(category.id);
                         const gap = gapsByCategory.get(category.id);
-                        const labelId = `${categoryLabelId}-${category.id}`;
+                        const backgroundColor = loading ? undefined : matchupBackground(outcome, gap?.rangeShare);
+
                         return (
-                            <Fragment key={category.id}>
-                                <TableRow>
-                                    <TableHead scope='row' className={cn('text-sm', wrappingHeading)}>
-                                        <span id={labelId}>{category.label}</span>
-                                        {!loading && (
-                                            <>
-                                                <span className='block font-normal text-muted-foreground'>
-                                                    {matchupMargin(category, gap?.margin ?? null)}
-                                                </span>
-                                                {gap?.band && (
-                                                    <span className='block font-semibold'>{gapLabels[gap.band]}</span>
-                                                )}
-                                                {gap?.rangeShare === null &&
-                                                    gap.margin !== null &&
-                                                    gap.margin !== 0 &&
-                                                    category.key && (
-                                                        <span className='block font-normal text-muted-foreground'>
-                                                            Relative gap unavailable
-                                                        </span>
-                                                    )}
-                                            </>
-                                        )}
-                                    </TableHead>
-                                    <TableCell className={outcome === 'ahead' ? leadingCell : statCell}>
-                                        {loading ? (
-                                            <StatPlaceholder />
-                                        ) : (
-                                            statValue(category, yourTeam?.values[category.id])
-                                        )}
-                                        {outcome === 'ahead' && <span className='sr-only'> Leading</span>}
+                            <TableRow key={category.id}>
+                                <TableHead
+                                    scope='row'
+                                    className='sticky left-0 bg-card py-2'
+                                    style={{ backgroundColor }}
+                                >
+                                    <strong>{category.label}</strong>
+                                    {!loading && (
+                                        <span className='block font-normal tabular-nums'>
+                                            {matchupMargin(category, gap?.margin ?? null)}
+                                            {gap?.band && <span className='sr-only'> {gapLabels[gap.band]}</span>}
+                                        </span>
+                                    )}
+                                </TableHead>
+                                <TableCell className={outcome === 'ahead' ? leadingCell : statCell}>
+                                    {loading ? <StatPlaceholder /> : statValue(category, yourTeam?.values[category.id])}
+                                    {outcome === 'ahead' && <span className='sr-only'> Leading</span>}
+                                </TableCell>
+                                <TableCell className={outcome === 'behind' ? leadingCell : statCell}>
+                                    {loading ? <StatPlaceholder /> : statValue(category, opponent?.values[category.id])}
+                                    {outcome === 'behind' && <span className='sr-only'> Leading</span>}
+                                </TableCell>
+
+                                {hasSavedBuild && (
+                                    <TableCell className='whitespace-normal'>
+                                        {savedPriority(category, profile)}
                                     </TableCell>
-                                    <TableCell className={outcome === 'behind' ? leadingCell : statCell}>
-                                        {loading ? (
-                                            <StatPlaceholder />
-                                        ) : (
-                                            statValue(category, opponent?.values[category.id])
-                                        )}
-                                        {outcome === 'behind' && <span className='sr-only'> Leading</span>}
-                                    </TableCell>
-                                </TableRow>
-                                {!loading && category.key && buildNames.length > 0 && (
-                                    <TableRow>
-                                        <TableCell
-                                            colSpan={3}
-                                            className='bg-muted/50 py-1 text-sm whitespace-normal text-muted-foreground'
-                                        >
-                                            <div
-                                                role='group'
-                                                aria-labelledby={labelId}
-                                                className='flex flex-wrap gap-x-4 gap-y-1'
-                                            >
-                                                {hasSavedBuild && (
-                                                    <span>
-                                                        Saved · {categoryBuildPriority(category, profile).label}
-                                                    </span>
-                                                )}
-                                                {closestPreset && (
-                                                    <span>
-                                                        Closest ·{' '}
-                                                        {categoryBuildPriority(category, closestPreset.profile).label}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
                                 )}
-                            </Fragment>
+                            </TableRow>
                         );
                     })}
                 </TableBody>
             </Table>
+            <button
+                type='button'
+                className='inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:underline'
+                onClick={onViewStrategy}
+            >
+                View roster comparison <ArrowRight className='size-4' aria-hidden='true' />
+            </button>
         </section>
     );
 }

@@ -293,7 +293,7 @@ export function PlayerSearchDrawer({
                                                 <span className='font-semibold'>{player.name}</span>
                                                 {details.length > 0 && (
                                                     <span className='text-sm font-normal text-muted-foreground'>
-                                                        {details.join(' · ')}
+                                                        {details.join(', ')}
                                                     </span>
                                                 )}
                                             </Button>

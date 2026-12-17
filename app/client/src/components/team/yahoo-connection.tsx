@@ -299,7 +299,7 @@ export function YahooConnection({ profile }: { profile: DraftProfile | null }) {
             >
                 <Ellipsis aria-hidden='true' className='size-5' />
             </summary>
-            <div className='absolute top-full right-0 z-30 mt-1 rounded-lg border border-border bg-card p-1'>
+            <div className='absolute top-full right-0 z-40 mt-1 rounded-lg border border-border bg-card p-1'>
                 <Button type='button' variant='ghost' disabled={signingOut} onClick={() => void signOut()}>
                     {signingOut ? 'Signing out…' : 'Sign out'}
                 </Button>
