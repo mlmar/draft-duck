@@ -1,22 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { matchupBackground, matchupMargin } from './format-stats';
+import { matchupInsight, matchupMargin } from './format-stats';
 
-describe('weekly matchup shading', () => {
-    it('uses yellow for close scores and reaches full color at half the weekly range', () => {
-        expect(matchupBackground('ahead', 0.25)).toBe('var(--heat-close)');
-        expect(matchupBackground('behind', 0.1)).toBe('var(--heat-close)');
+describe('weekly matchup insights', () => {
+    it.each([
+        [0.25, 'Narrow lead', 'Close deficit'],
+        [0.2501, 'Moderate lead', 'Moderate deficit'],
+        [0.4999, 'Moderate lead', 'Moderate deficit'],
+        [0.5, 'Large lead', 'Large deficit'],
+        [0.7499, 'Large lead', 'Large deficit'],
+        [0.75, 'Huge lead', 'Huge deficit'],
+        [1, 'Huge lead', 'Huge deficit']
+    ] as const)('classifies gaps at %s of the weekly range', (share, lead, deficit) => {
+        expect(matchupInsight('ahead', share)?.label).toBe(lead);
+        expect(matchupInsight('behind', share)?.label).toBe(deficit);
+    });
 
-        expect(matchupBackground('ahead', 0.375)).toContain('var(--heat-good) 50%');
-        expect(matchupBackground('behind', 0.375)).toContain('var(--heat-bad) 50%');
+    it('interpolates from yellow to the appropriate heat color and deeper shade', () => {
+        expect(matchupInsight('ahead', 0.25)?.backgroundColor).toBe('var(--heat-close)');
+        expect(matchupInsight('behind', 0.1)?.backgroundColor).toBe('var(--heat-close)');
 
-        expect(matchupBackground('ahead', 0.5)).toBe('var(--heat-good)');
-        expect(matchupBackground('behind', 0.9)).toBe('var(--heat-bad)');
+        expect(matchupInsight('ahead', 0.375)?.backgroundColor).toContain('var(--heat-good) 50%');
+        expect(matchupInsight('behind', 0.375)?.backgroundColor).toContain('var(--heat-bad) 50%');
+
+        expect(matchupInsight('ahead', 0.625)?.backgroundColor).toContain('var(--gap-lead) 50%');
+        expect(matchupInsight('behind', 0.9)?.backgroundColor).toBe('var(--gap-deficit)');
     });
 
     it('leaves ties and unmeasured gaps unshaded', () => {
-        expect(matchupBackground('tied', 0)).toBeUndefined();
-        expect(matchupBackground('ahead', null)).toBeUndefined();
-        expect(matchupBackground('unavailable', undefined)).toBeUndefined();
+        expect(matchupInsight('tied', 0)).toBeNull();
+        expect(matchupInsight('ahead', null)).toBeNull();
+        expect(matchupInsight('unavailable', undefined)).toBeNull();
     });
 });
 

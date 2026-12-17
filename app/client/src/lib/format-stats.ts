@@ -66,17 +66,37 @@ export function matchupMargin(category: YahooCategory, margin: number | null) {
     return `${margin > 0 ? 'Ahead' : 'Behind'} by ${quantity}`;
 }
 
-/** Match the weekly summary's quarter-range and half-range thresholds. */
-export function matchupBackground(
+// Match the weekly analysis cutoffs even when shooting percentages introduce rounding noise.
+export function matchupInsight(
     outcome: YahooMatchupResult['outcome'] | undefined,
     rangeShare: number | null | undefined
 ) {
-    if (rangeShare == null || (outcome !== 'ahead' && outcome !== 'behind')) return undefined;
-    if (rangeShare <= 0.25) return 'var(--heat-close)';
+    if (rangeShare == null || (outcome !== 'ahead' && outcome !== 'behind')) return null;
 
-    const end = outcome === 'ahead' ? 'var(--heat-good)' : 'var(--heat-bad)';
-    if (rangeShare >= 0.5) return end;
+    const ahead = outcome === 'ahead';
+    const share = Math.round(rangeShare * 1e10) / 1e10;
+    const close = 'var(--heat-close)';
 
-    const intensity = (rangeShare - 0.25) * 400;
-    return `color-mix(in oklch, var(--heat-close), ${end} ${intensity}%)`;
+    if (share <= 0.25) {
+        return { label: ahead ? 'Narrow lead' : 'Close deficit', backgroundColor: close };
+    }
+
+    const large = ahead ? 'var(--heat-good)' : 'var(--heat-bad)';
+    const huge = ahead ? 'var(--gap-lead)' : 'var(--gap-deficit)';
+
+    if (share >= 0.75) {
+        return { label: ahead ? 'Huge lead' : 'Huge deficit', backgroundColor: huge };
+    }
+
+    // Interpolate between yellow, the usual heat color and a deeper shade.
+    const isLarge = share >= 0.5;
+    const start = isLarge ? large : close;
+    const end = isLarge ? huge : large;
+    const progress = (share - (isLarge ? 0.5 : 0.25)) / 0.25;
+    const size = isLarge ? 'Large' : 'Moderate';
+
+    return {
+        label: `${size} ${ahead ? 'lead' : 'deficit'}`,
+        backgroundColor: `color-mix(in oklch, ${start}, ${end} ${progress * 100}%)`
+    };
 }

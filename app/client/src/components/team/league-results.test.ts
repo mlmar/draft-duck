@@ -1,4 +1,4 @@
-import type { DraftProfile, YahooLeague } from '@draft-duck/core';
+import type { YahooTeamStats, YahooLeague } from '@draft-duck/core';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -17,20 +17,15 @@ const league: YahooLeague = {
     ]
 };
 
-const profile: DraftProfile = {
-    leagueSize: 12,
-    draftRounds: 13,
-    draftType: 'snake',
-    enabledCats: ['pts', 'fgPct'],
-    stances: { fgPct: 'punt' }
-};
+const teams: YahooTeamStats[] = [
+    { teamKey: 'home', name: 'Home', values: { pts: 20, fg: 0.5 } },
+    { teamKey: 'away', name: 'Away', values: { pts: 22, fg: 0.4 } }
+];
 
-function scoreboard(hasSavedBuild: boolean) {
+function scoreboard(peers: YahooTeamStats[] = []) {
     return renderToStaticMarkup(
         createElement(LeagueMatchup, {
             league,
-            profile,
-            hasSavedBuild,
             loading: false,
             onViewStrategy: () => {},
             matchup: {
@@ -39,10 +34,13 @@ function scoreboard(hasSavedBuild: boolean) {
                 endsOn: null,
                 coverage: 'complete',
                 categories: league.categories,
-                teams: [
-                    { teamKey: 'home', name: 'Home', values: { pts: 20, fg: 0.5 } },
-                    { teamKey: 'away', name: 'Away', values: { pts: 22, fg: 0.4 } }
-                ],
+                teams,
+                weeklyRanks: {
+                    categories: league.categories,
+                    teams: [...teams, ...peers],
+                    ranks: [],
+                    coverage: 'complete'
+                },
                 results: [
                     { categoryId: 'pts', outcome: 'behind' },
                     { categoryId: 'fg', outcome: 'ahead' }
@@ -53,26 +51,34 @@ function scoreboard(hasSavedBuild: boolean) {
 }
 
 describe('weekly scoreboard', () => {
-    it('shows one row per stat with saved priorities and the roster shortcut', () => {
-        const html = scoreboard(true);
+    it('pairs each insight with its margin and highlights only the leading stat', () => {
+        const html = scoreboard([
+            { teamKey: 'third', name: 'Third', values: { pts: 18, fg: 0.35 } },
+            { teamKey: 'fourth', name: 'Fourth', values: { pts: 26, fg: 0.55 } }
+        ]);
 
         expect(html.match(/<tr /g)).toHaveLength(3);
+        expect(html.match(/scope="col"/g)).toHaveLength(4);
+        expect(html).toMatch(/>Category<.*>You<.*>Them<.*>Gap</);
         expect(html.indexOf('FG%')).toBeLessThan(html.indexOf('PTS'));
-        expect(html).toContain('Ahead by 10 pp');
-        expect(html).toContain('Behind by 2');
 
-        expect(html).toContain('Priority');
-        expect(html).toContain('Punt');
-        expect(html).not.toContain('Best fit');
+        expect(html).toContain('Large lead</strong>Ahead by 10 pp');
+        expect(html).toContain('Close deficit</strong>Behind by 2');
+        expect(html.match(/bg-secondary /g)).toHaveLength(2);
+        expect(html).toMatch(/bg-secondary [^>]+>50%/);
+        expect(html).toMatch(/bg-secondary [^>]+>22</);
+
+        expect(html).not.toContain('Priority');
+        expect(html).not.toContain('Saved build');
         expect(html).toContain('View roster comparison');
     });
 
-    it('omits the build caption and priority column without a saved build', () => {
-        const html = scoreboard(false);
+    it('keeps margins and winners without inventing severity when peer data is missing', () => {
+        const html = scoreboard();
 
-        expect(html).not.toContain('Saved build');
-        expect(html).not.toContain('Priority');
-        expect(html).not.toContain('Punt');
-        expect(html).toContain('View roster comparison');
+        expect(html).toContain('Ahead by 10 pp');
+        expect(html).toContain('Behind by 2');
+        expect(html.match(/bg-secondary /g)).toHaveLength(2);
+        expect(html).not.toContain('background-color');
     });
 });

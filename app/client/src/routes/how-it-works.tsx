@@ -112,10 +112,10 @@ function HowItWorksPage() {
                 <details id='weekly-gaps' className='scroll-mt-4'>
                     <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How to read weekly gaps</summary>
                     <p className='m-0 pb-3 text-muted-foreground'>
-                        Try to swing BLK when you’re behind by 1 and that gap is within a quarter of the league’s range
-                        this week. Consider conceding a weighted category when the deficit is at least half the range,
-                        or a saved punt when you’re trailing. Fewer turnovers are better and shooting gaps use
-                        percentage points.
+                        Blue marks the leader in each category. The Gap column compares your margin with the range of
+                        league totals this week. Yellow means a close score, green a larger lead and red a larger
+                        deficit. Gaps up to 25% of the range are close, then moderate until 50%, large from 50% and huge
+                        from 75%. Fewer turnovers are better. Shooting gaps use percentage points.
                     </p>
                 </details>
                 <details id='roster-change' className='scroll-mt-4'>

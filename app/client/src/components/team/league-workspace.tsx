@@ -526,8 +526,6 @@ export function LeagueWorkspace({
                                 <>
                                     <LeagueMatchup
                                         matchup={matchup.data}
-                                        profile={effectiveProfile}
-                                        hasSavedBuild={profile !== null}
                                         onViewStrategy={showRosterStrategy}
                                         league={details}
                                         loading={loadingResults}
