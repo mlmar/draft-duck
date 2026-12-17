@@ -1,3 +1,4 @@
+import { orderedLeagueCategories } from '@/lib/category-order';
 import type { BuildImpact, CategoryImpact } from '@/components/team/build-impact';
 import { LeagueStatus } from '@/components/team/league-loading';
 import { categoryBuildPriority, fitLabel, type RosterFit } from '@/components/team/roster-insights';
@@ -36,7 +37,7 @@ function SwapChange({ change, comparable }: { change?: CategoryImpact; comparabl
                     : 'text-[color-mix(in_srgb,var(--strength-bad)_80%,var(--foreground))]'
             )}
         >
-            {change.delta} · {improved ? 'Improved' : 'Declined'}
+            {improved ? 'Improved' : 'Declined'} ({change.delta})
         </span>
     );
 }
@@ -55,7 +56,7 @@ export function RosterSwapComparison({
     impact,
     loading
 }: RosterSwapComparisonProps) {
-    const rows = categories.filter(({ key }) => key !== null);
+    const rows = orderedLeagueCategories(categories).filter(({ key }) => key !== null);
     if (rows.length === 0) {
         return (
             <p className='mt-1 mb-0 text-sm text-muted-foreground'>
@@ -86,11 +87,11 @@ export function RosterSwapComparison({
             <div className='my-2 grid gap-1 border-y border-border py-2 text-sm' aria-live='polite'>
                 <strong>{hasSavedBuild ? 'Saved build fit' : 'Neutral preview'}</strong>
                 <span>
-                    Current roster · <strong>{fitLabel(actualFit)}</strong>
+                    Current roster <strong>{fitLabel(actualFit)}</strong>
                 </span>
                 {hasReplacements && (
                     <span>
-                        After swap · <strong>{scenarioFit ? fitLabel(scenarioFit) : 'Fit unavailable'}</strong>
+                        After swap <strong>{scenarioFit ? fitLabel(scenarioFit) : 'Fit unavailable'}</strong>
                     </span>
                 )}
                 {!hasReplacements && <span>Choose a player to replace.</span>}
@@ -158,7 +159,7 @@ export function RosterSwapComparison({
                                     <strong className='block'>{label}</strong>
                                     <span className='font-normal text-muted-foreground'>
                                         {priority.label}
-                                        {priority.stance === 'custom' && ` · ${formatTuner(priority.weight)}×`}
+                                        {priority.stance === 'custom' && ` (${formatTuner(priority.weight)}×)`}
                                     </span>
                                 </TableHead>
                                 <TableCell className='px-2 py-1.5 align-top whitespace-normal wrap-anywhere'>

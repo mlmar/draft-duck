@@ -108,7 +108,7 @@ export function SwapAdvice({
                                 <li key={`${pickup.playerKey}:${drop.playerKey}`} className='grid list-none gap-1 py-3'>
                                     <p className='m-0'>
                                         <strong>Add {pickup.name}</strong>{' '}
-                                        <span className='text-sm text-muted-foreground'>· {availability}</span>
+                                        <span className='text-sm text-muted-foreground'>({availability})</span>
                                     </p>
                                     <p className='m-0'>Drop {drop.name}</p>
                                     <p className='m-0 text-sm'>

@@ -1,7 +1,8 @@
 import { ChoiceRow } from '@/components/onboard/choice-row';
 import type { QuizStepProps } from '@/components/onboard/step-types';
 import { applyPreset, setCustomCats, type CatPreset } from '@/lib/quiz';
-import { CAT_KEYS, CAT_LABELS } from '@draft-duck/core';
+import { DISPLAY_CATEGORIES } from '@/lib/category-order';
+import { CAT_LABELS } from '@draft-duck/core';
 
 // 9-cat, 8-cat (drops TOV), or custom toggles. Individual cat chips only appear on Custom.
 
@@ -26,7 +27,7 @@ export function PresetStep({ value, onChange, fullWidth = false }: QuizStepProps
                     <ChoiceRow
                         className={fullWidth ? '[&]:grid [&]:grid-cols-3 [&>button]:w-full' : undefined}
                         value={undefined}
-                        options={CAT_KEYS.map((cat) => ({ value: cat, label: CAT_LABELS[cat] }))}
+                        options={DISPLAY_CATEGORIES.map((cat) => ({ value: cat, label: CAT_LABELS[cat] }))}
                         selected={(cat) => value.enabledCats.includes(cat)}
                         onChange={(cat) => {
                             const enabled = value.enabledCats.includes(cat)

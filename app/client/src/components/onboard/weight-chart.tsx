@@ -1,3 +1,4 @@
+import { orderedCats } from '@/lib/category-order';
 import { WeightsDrawer } from '@/components/onboard/weights-drawer';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -37,7 +38,14 @@ function isPunt(stances: Partial<Record<CatKey, CatStance>> | undefined, cat: Ca
     return value === TUNER_PUNT;
 }
 
-export function WeightChart({ enabledCats, tuners, stances, variant = 'default', compact = false }: WeightChartProps) {
+export function WeightChart({
+    enabledCats: categories,
+    tuners,
+    stances,
+    variant = 'default',
+    compact = false
+}: WeightChartProps) {
+    const enabledCats = orderedCats(categories);
     const summary = enabledCats.map((cat) => `${CAT_LABELS[cat]} ${formatTuner(tunerOf(tuners, cat))}`).join(', ');
 
     if (variant === 'mini') {

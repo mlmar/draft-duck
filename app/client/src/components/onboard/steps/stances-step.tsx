@@ -1,3 +1,4 @@
+import { orderedCats } from '@/lib/category-order';
 import type { QuizStepProps } from '@/components/onboard/step-types';
 import { setCatStance } from '@/lib/quiz';
 import { CAT_LABELS, type CatStance } from '@draft-duck/core';
@@ -16,7 +17,7 @@ export function StanceBar({ value, onChange }: QuizStepProps) {
 
     return (
         <div className='divide-y divide-border'>
-            {value.enabledCats.map((cat) => {
+            {orderedCats(value.enabledCats).map((cat) => {
                 const selected = value.stances[cat] ?? 'neutral';
                 const isCustom = selected === 'custom';
                 return (

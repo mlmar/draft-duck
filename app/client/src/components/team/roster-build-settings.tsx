@@ -32,7 +32,7 @@ import { useId, useState, type ReactNode } from 'react';
 
 const SAVE_ERROR = 'Couldn’t save your build. Try again.';
 
-/** Use the same league order as the category rows without changing the profile’s weights. */
+/** Only chart enabled categories scored by this league. */
 function chartCategories(categories: YahooCategory[], enabledCats: readonly CatKey[]) {
     const remaining = new Set(enabledCats);
     return categories.flatMap(({ key }) => (key && remaining.delete(key) ? [key] : []));
@@ -119,14 +119,14 @@ export function RosterBuildSettings({
             </section>
             <section aria-labelledby='top-preset-title' className='flex min-w-0 flex-col items-start gap-2 px-4 py-3'>
                 <h2 id='top-preset-title' className='m-0 text-sm font-semibold text-muted-foreground'>
-                    Closest preset for your roster
+                    Best fit for your roster
                 </h2>
                 {top ? (
                     <>
                         <div className='flex flex-wrap items-baseline gap-x-2'>
                             <p className='panel-title'>{winners.map((id) => archetypeLabel(id)).join(', ')}</p>
                             <span className='text-sm text-muted-foreground tabular-nums'>
-                                {scores.get(top)}/100 fit{winners.length > 1 && ' · Tied'}
+                                {scores.get(top)}/100 fit{winners.length > 1 && ' (tie)'}
                             </span>
                         </div>
                         {rationale && <p className='m-0 text-sm text-muted-foreground'>{rationale}</p>}
@@ -136,7 +136,7 @@ export function RosterBuildSettings({
                     </>
                 ) : (
                     <p role='status' className='m-0 text-sm text-muted-foreground'>
-                        {loading ? 'Comparing presets…' : 'Preset fit unavailable.'}
+                        {loading ? 'Comparing presets…' : 'Best fit unavailable.'}
                     </p>
                 )}
                 <div className='mt-auto flex flex-wrap items-center gap-x-3 gap-y-1'>
@@ -250,11 +250,11 @@ export function CompareBuildsDrawer({
                     const isSaved = saved && profile.archetypeId === buildId;
                     const details = [
                         isSaved && 'Saved build',
-                        winner && (winners.length > 1 ? 'Tied for closest' : 'Closest preset'),
+                        winner && (winners.length > 1 ? 'Tied for best fit' : 'Best fit'),
                         score !== undefined && `${score}/100 fit`
                     ]
                         .filter(Boolean)
-                        .join(' · ');
+                        .join(', ');
                     const description = [helperId, weightSummaryId, details && detailId].filter(Boolean).join(' ');
 
                     return (
@@ -341,7 +341,7 @@ export function CompareBuildsDrawer({
                                 : 'This build has no supported scoring categories in this league.'}
                         </p>
                     )}
-                    {!!featured.length && renderBuilds(featured, 'Closest presets and alternatives')}
+                    {!!featured.length && renderBuilds(featured, 'Best fit and alternatives')}
                     {!!remaining.length && (
                         <details className='group border-t border-border' open={!featured.length || undefined}>
                             <summary className='flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 font-medium [&::-webkit-details-marker]:hidden'>
@@ -367,7 +367,8 @@ export function CompareBuildsDrawer({
                                     <div key={label} className='flex justify-between gap-2 py-1.5'>
                                         <dt>{label}</dt>
                                         <dd className='m-0 text-right text-muted-foreground'>
-                                            {percentile !== null && `${ordinal(Math.round(percentile))} percentile · `}
+                                            {percentile !== null &&
+                                                `${ordinal(Math.round(percentile))} percentile across `}
                                             {comparableTeams} teams
                                         </dd>
                                     </div>

@@ -51,7 +51,7 @@ type TeamLabProps = {
     presetFit: RosterPresetFit;
     snapshot?: YahooTeamLabSnapshot;
     opportunities?: YahooRosterOpportunity[];
-    opportunityHeadingRef: Ref<HTMLHeadingElement>;
+    sectionHeadingRef: Ref<HTMLHeadingElement>;
     cachedSamples: Map<string, YahooLabPlayerSample>;
     loading: boolean;
     refreshing: boolean;
@@ -97,7 +97,8 @@ function RosterFitSummary({
     else if (saved && !saved.hasWeightedCategories)
         status = 'Your build gives no weight to the categories Yahoo returned.';
     else if (saved && fit.score === null) status = 'Some categories in your build are missing league ranks.';
-    else if (actual.coverage === 'partial') status = 'Partial coverage. Comparisons use teams with available stats.';
+    else if (actual.coverage === 'partial')
+        status = 'Some teams are missing stats. We compare teams with available data.';
 
     return (
         <section aria-labelledby='roster-insights-title' className='panel-surface panel-inset grid min-w-0 gap-3 py-3'>
@@ -181,7 +182,7 @@ export function TeamLab({
     presetFit,
     snapshot,
     opportunities,
-    opportunityHeadingRef,
+    sectionHeadingRef,
     cachedSamples,
     loading,
     refreshing,
@@ -282,8 +283,8 @@ export function TeamLab({
     let status = 'Choose Replace next to a player.';
     if (impact) {
         const { improved, declined, unavailable } = impact.weighted;
-        status = `${improved} improved · ${declined} declined`;
-        if (unavailable) status += ` · ${unavailable} unavailable`;
+        status = `${improved} ${improved === 1 ? 'category' : 'categories'} improved and ${declined} declined`;
+        if (unavailable) status += `. ${unavailable} unavailable`;
     }
 
     const actualFit = scoreYahooRosterFit(categories, actual, profile);
@@ -350,6 +351,7 @@ export function TeamLab({
             <div className={cn('grid min-w-0 items-start gap-4', !open && 'lg:grid-cols-2')}>
                 {!open && (
                     <RosterStrategy
+                        headingRef={sectionHeadingRef}
                         categories={categories}
                         actual={actual}
                         opportunities={opportunities}
@@ -366,7 +368,7 @@ export function TeamLab({
                     rows={opportunities}
                     season={league.season}
                     loading={loading}
-                    headingRef={opportunityHeadingRef}
+                    headingRef={sectionHeadingRef}
                 />
             </div>
 
@@ -380,7 +382,7 @@ export function TeamLab({
                                     <>
                                         <span className='md:hidden'>
                                             {replacements.size}{' '}
-                                            {replacements.size === 1 ? 'replacement' : 'replacements'} ·{' '}
+                                            {replacements.size === 1 ? 'replacement' : 'replacements'}.{' '}
                                         </span>
                                         {status}
                                     </>
@@ -526,7 +528,7 @@ export function TeamLab({
                                         replacement && replacement.sample.status !== 'ready' && 'Stats unavailable'
                                     ]
                                         .filter(Boolean)
-                                        .join(' · ');
+                                        .join(', ');
 
                                     return (
                                         <li

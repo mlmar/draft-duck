@@ -1,3 +1,4 @@
+import { orderedCats } from '@/lib/category-order';
 import { PlayerTable, type CatValueMode } from '@/components/draft/player-table';
 import { BoardViewDrawer } from '@/components/draft/board-view-drawer';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -312,7 +313,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
             <PlayerTable
                 stickyTop={tableHeaderTop}
                 groups={capped.groups}
-                enabledCats={profile.enabledCats}
+                enabledCats={orderedCats(profile.enabledCats)}
                 emptyLabel='No players on this board.'
                 profile={profile}
                 highlight={highlight}
@@ -335,14 +336,14 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
                     <div className='col-span-2 col-start-1 row-start-1 grid min-w-0 gap-1 pr-12 md:col-span-1 md:pr-0'>
                         <h1 className='mb-0 text-2xl md:text-3xl'>{headline}</h1>
                         <p className='mb-0 text-sm text-muted-foreground'>
-                            {profile.leagueSize}-team {profile.draftType} · {profile.draftRounds} rounds
-                            {profile.draftSlot ? ` · Pick ${profile.draftSlot}` : ''}
+                            {profile.leagueSize}-team {profile.draftType} draft, {profile.draftRounds} rounds
+                            {profile.draftSlot ? `, pick ${profile.draftSlot}` : ''}
                         </p>
                         <p className='mb-0 hidden text-sm font-medium md:block'>{summary}</p>
                     </div>
                     {!isDesktop && settingsButton}
                     <p className='col-start-1 row-start-2 m-0 text-sm text-muted-foreground md:col-span-2 md:mt-1'>
-                        Ranking · {modeLabels[profile.dataMode ?? 'perGame']}
+                        Ranking method <strong>{modeLabels[profile.dataMode ?? 'perGame']}</strong>
                     </p>
                     {weightsButton}
                 </header>

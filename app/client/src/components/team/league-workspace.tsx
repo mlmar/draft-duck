@@ -7,7 +7,7 @@ import {
     LeagueWeek
 } from '@/components/team/league-results';
 import { CompareBuildsButton, CompareBuildsDrawer } from '@/components/team/roster-build-settings';
-import { closestRosterPresets, rosterPresetProfile } from '@/components/team/roster-insights';
+import { closestRosterPresets } from '@/components/team/roster-insights';
 import { SwapAdvice } from '@/components/team/swap-advice';
 import { TeamLab } from '@/components/team/team-lab';
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,6 @@ import { DEFAULT_QUIZ_DRAFT, quizDraftToProfile, setCustomCats } from '@/lib/qui
 import {
     compareYahooRosterOpportunities,
     isYahooReserveSlot,
-    NAMED_BUILDS,
     type DraftProfile,
     type YahooLabPlayerSample,
     type YahooLeague,
@@ -132,11 +131,11 @@ export function LeagueWorkspace({
     const [refreshingRoster, setRefreshingRoster] = useState(false);
     const toolbarRef = useRef<HTMLDivElement | null>(null);
     const viewContentRef = useRef<HTMLDivElement | null>(null);
-    const focusOpportunities = useRef(false);
-    const opportunityHeadingRef = useCallback((heading: HTMLHeadingElement | null) => {
-        if (!heading || !focusOpportunities.current) return;
+    const focusTarget = useRef<string | null>(null);
+    const sectionHeadingRef = useCallback((heading: HTMLHeadingElement | null) => {
+        if (!heading || heading.id !== focusTarget.current) return;
 
-        focusOpportunities.current = false;
+        focusTarget.current = null;
         heading.focus({ preventScroll: true });
         heading.scrollIntoView();
     }, []);
@@ -306,7 +305,12 @@ export function LeagueWorkspace({
     }
 
     function showRosterOpportunities() {
-        focusOpportunities.current = true;
+        focusTarget.current = 'roster-opportunities-title';
+        selectView('roster');
+    }
+
+    function showRosterStrategy() {
+        focusTarget.current = 'roster-strategy-title';
         selectView('roster');
     }
 
@@ -361,15 +365,6 @@ export function LeagueWorkspace({
             onRequest={() => void advice.refetch()}
         />
     ) : undefined;
-
-    const [closestPresetId] = presetFit.winners;
-    const closestPreset =
-        closestPresetId && presetFit.winners.length === 1
-            ? {
-                  label: NAMED_BUILDS[closestPresetId].label,
-                  profile: rosterPresetProfile(effectiveProfile, closestPresetId)
-              }
-            : undefined;
 
     const rosterSlots = details?.teams.find(({ teamKey }) => teamKey === details.userTeamKey)?.players;
     const offerSwapPreview = !canOfferAdvice || advice.isError || advice.data?.coverage === 'unavailable';
@@ -428,7 +423,7 @@ export function LeagueWorkspace({
                                     {teamName && <span>{teamName}</span>}
                                     {seasonName && (
                                         <span className='shrink-0'>
-                                            {teamName && ' · '}
+                                            {teamName && ', '}
                                             {seasonName}
                                         </span>
                                     )}
@@ -498,7 +493,7 @@ export function LeagueWorkspace({
                                 presetFit={presetFit}
                                 snapshot={acceptedSnapshot}
                                 opportunities={opportunities}
-                                opportunityHeadingRef={opportunityHeadingRef}
+                                sectionHeadingRef={sectionHeadingRef}
                                 cachedSamples={cachedSamples}
                                 loading={loadingRosterStats}
                                 refreshing={refreshing}
@@ -531,9 +526,7 @@ export function LeagueWorkspace({
                                 <>
                                     <LeagueMatchup
                                         matchup={matchup.data}
-                                        profile={effectiveProfile}
-                                        hasSavedBuild={profile !== null}
-                                        closestPreset={closestPreset}
+                                        onViewStrategy={showRosterStrategy}
                                         league={details}
                                         loading={loadingResults}
                                         error={resultsError}

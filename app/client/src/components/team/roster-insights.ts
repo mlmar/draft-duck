@@ -1,3 +1,4 @@
+import { orderedLeagueCategories } from '@/lib/category-order';
 import { applyArchetype, profileToQuizDraft, quizDraftToProfile } from '@/lib/quiz';
 import {
     isNamedBuildVisible,
@@ -131,7 +132,7 @@ export function summarizeRosterFit(
 export type RosterFit = ReturnType<typeof scoreYahooRosterFit>;
 
 export function fitLabel(fit: RosterFit) {
-    return fit.score === null ? fit.verdict : `${fit.verdict} · ${Math.round(fit.score)}/100`;
+    return fit.score === null ? fit.verdict : `${fit.verdict} (${Math.round(fit.score)}/100)`;
 }
 
 /** Only compare scenarios whose scores are based on the same measured teams and categories. */
@@ -151,7 +152,7 @@ export function closestRosterPresets(categories: YahooCategory[], profile: Draft
     const comparison = categories.filter(({ key }) => key !== null && profile.enabledCats.includes(key));
     const enabled = comparison.flatMap(({ key }) => (key ? [key] : []));
     const eligible = enabled.length ? NAMED_BUILD_IDS.filter((id) => isNamedBuildVisible(id, enabled)) : [];
-    const evidence = comparison.map(({ id, label }) => ({
+    const evidence = orderedLeagueCategories(comparison).map(({ id, label }) => ({
         label,
         percentile: actual?.strengths[id] ?? null,
         comparableTeams: actual?.ranks.filter(({ categoryId }) => categoryId === id).length ?? 0

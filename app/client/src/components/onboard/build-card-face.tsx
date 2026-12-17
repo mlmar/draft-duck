@@ -1,3 +1,4 @@
+import { orderedCats } from '@/lib/category-order';
 import {
     CAT_LABELS,
     NAMED_BUILDS,
@@ -37,7 +38,7 @@ export function BuildCardFace({
     // Reuse onboarding's resolvers so each card preview reflects the same preset tuners and punt state.
     const tuners = tunersForArchetype(id, enabledCats);
     const stances = stancesForArchetype(id, enabledCats);
-    const weightSummary = chartCats
+    const weightSummary = orderedCats(chartCats)
         .map((cat) => `${CAT_LABELS[cat]} ${formatTuner(tuners[cat] ?? TUNER_NEUTRAL)}`)
         .join(', ');
 

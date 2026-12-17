@@ -46,14 +46,14 @@ export function isNamedBuildVisible(id: NamedBuildId, enabledCats: readonly CatK
 
 export function namedBuildHelper(id: NamedBuildId, enabledCats: readonly CatKey[]): string {
     const build = NAMED_BUILDS[id];
-    if (build.need.length === 0 && build.punt.length === 0) return 'All cats Neutral';
+    if (build.need.length === 0 && build.punt.length === 0) return 'All categories have equal weight';
     const enabled = new Set(enabledCats);
     const need = build.need.filter((cat) => enabled.has(cat)).map((cat) => CAT_LABELS[cat]);
     const punt = build.punt.filter((cat) => enabled.has(cat)).map((cat) => CAT_LABELS[cat]);
     const parts: string[] = [];
     if (need.length > 0) parts.push(`Need ${need.join(', ')}`);
     if (punt.length > 0) parts.push(`Punt ${punt.join(', ')}`);
-    return parts.join(' · ');
+    return parts.join('. ');
 }
 
 // Overwrite stances for every enabled cat. Disabled keys stay out of the map.
@@ -88,23 +88,31 @@ export function profileHeadline(profile: DraftProfile): string {
     if (label) parts.push(label);
     parts.push(`${profile.leagueSize}-team ${profile.draftType}`);
     if (profile.draftSlot) parts.push(`pick ${profile.draftSlot}`);
-    return parts.join(' · ');
+    return parts.join(', ');
 }
 
 export function restoreSummary(profile: DraftProfile): string {
     const label = archetypeLabel(profile.archetypeId) ?? 'Custom';
     const punts = profile.enabledCats.filter((cat) => profile.stances[cat] === 'punt').map((cat) => CAT_LABELS[cat]);
     if (punts.length === 0) return label;
-    return `${label} · punt ${punts.join(', ')}`;
+    return `${label} (punt ${punts.join(', ')})`;
 }
 
-// Live Need / Punt line from the current map, not the named-build helper. Board summary uses this.
+// Read live priorities so the board reflects edits to a named build.
 export function stanceSummary(profile: Pick<DraftProfile, 'enabledCats' | 'stances'>): string {
-    const need = profile.enabledCats.filter((cat) => profile.stances[cat] === 'need').map((cat) => CAT_LABELS[cat]);
-    const punt = profile.enabledCats.filter((cat) => profile.stances[cat] === 'punt').map((cat) => CAT_LABELS[cat]);
+    function labelsFor(stance: CatStance) {
+        return profile.enabledCats.filter((cat) => profile.stances[cat] === stance).map((cat) => CAT_LABELS[cat]);
+    }
+
+    const need = labelsFor('need');
+    const punt = labelsFor('punt');
+    const custom = labelsFor('custom');
     const parts: string[] = [];
+
     if (need.length > 0) parts.push(`Need ${need.join(', ')}`);
     if (punt.length > 0) parts.push(`Punt ${punt.join(', ')}`);
-    if (parts.length === 0) return 'All cats Neutral';
-    return parts.join(' · ');
+    if (custom.length > 0) parts.push(`Custom weights for ${custom.join(', ')}`);
+
+    if (parts.length === 0) return 'All categories have equal weight';
+    return parts.join('. ');
 }

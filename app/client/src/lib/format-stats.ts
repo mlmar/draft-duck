@@ -1,4 +1,4 @@
-import type { CatKey, DataMode, PlayerSeason, RankedPlayer, YahooCategory } from '@draft-duck/core';
+import type { CatKey, DataMode, PlayerSeason, RankedPlayer, YahooCategory, YahooMatchupResult } from '@draft-duck/core';
 
 // Percents are stored 0-1. Null shot rates have no attempts.
 
@@ -60,8 +60,43 @@ export function matchupMargin(category: YahooCategory, margin: number | null) {
     const value = amount < 0.1 ? '<0.1' : gapFormat.format(amount);
     const quantity = percent ? `${value} pp` : value;
     if (category.direction === 'lower') {
-        return `${quantity} ${margin > 0 ? 'fewer · Ahead' : 'more · Behind'}`;
+        return margin > 0 ? `Ahead with ${quantity} fewer` : `Behind with ${quantity} more`;
     }
 
     return `${margin > 0 ? 'Ahead' : 'Behind'} by ${quantity}`;
+}
+
+// Match the weekly analysis cutoffs even when shooting percentages introduce rounding noise.
+export function matchupInsight(
+    outcome: YahooMatchupResult['outcome'] | undefined,
+    rangeShare: number | null | undefined
+) {
+    if (rangeShare == null || (outcome !== 'ahead' && outcome !== 'behind')) return null;
+
+    const ahead = outcome === 'ahead';
+    const share = Math.round(rangeShare * 1e10) / 1e10;
+    const close = 'var(--heat-close)';
+
+    if (share <= 0.25) {
+        return { label: ahead ? 'Narrow lead' : 'Close deficit', backgroundColor: close };
+    }
+
+    const large = ahead ? 'var(--heat-good)' : 'var(--heat-bad)';
+    const huge = ahead ? 'var(--gap-lead)' : 'var(--gap-deficit)';
+
+    if (share >= 0.75) {
+        return { label: ahead ? 'Huge lead' : 'Huge deficit', backgroundColor: huge };
+    }
+
+    // Interpolate between yellow, the usual heat color and a deeper shade.
+    const isLarge = share >= 0.5;
+    const start = isLarge ? large : close;
+    const end = isLarge ? huge : large;
+    const progress = (share - (isLarge ? 0.5 : 0.25)) / 0.25;
+    const size = isLarge ? 'Large' : 'Moderate';
+
+    return {
+        label: `${size} ${ahead ? 'lead' : 'deficit'}`,
+        backgroundColor: `color-mix(in oklch, ${start}, ${end} ${progress * 100}%)`
+    };
 }

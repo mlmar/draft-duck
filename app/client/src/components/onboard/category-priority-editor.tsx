@@ -1,3 +1,4 @@
+import { orderedCats } from '@/lib/category-order';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { IntensitySlider } from '@/components/onboard/intensity-slider';
@@ -15,7 +16,7 @@ export function CategoryPriorityEditor({ value, onChange }: { value: QuizDraft; 
             <p className='mb-2 text-sm text-muted-foreground'>
                 Choose a priority to set its weight, or fine-tune a category. Changes apply when you select Apply.
             </p>
-            {value.enabledCats.map((cat) => {
+            {orderedCats(value.enabledCats).map((cat) => {
                 const stance = value.stances[cat] ?? 'neutral';
                 const weight = resolveTuner(value, cat);
                 const precise = expanded[cat] ?? stance === 'custom';
@@ -29,7 +30,7 @@ export function CategoryPriorityEditor({ value, onChange }: { value: QuizDraft; 
                             <div className='grid gap-1'>
                                 <h3 className='mb-0 text-base font-semibold'>{CAT_LABELS[cat]}</h3>
                                 <span className='text-sm tabular-nums text-muted-foreground'>
-                                    {stance === 'custom' ? 'Custom · ' : ''}Weight {formatTuner(weight)}
+                                    {stance === 'custom' ? 'Custom weight' : 'Weight'} {formatTuner(weight)}
                                 </span>
                             </div>
                             <Button
