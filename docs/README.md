@@ -2,6 +2,10 @@
 
 Draft Duck ranks NBA players for fantasy basketball category leagues. The public Draft board uses CSV season statistics and the manager’s saved build. Team uses read-only Yahoo authorization to show the manager’s current roster, league comparisons, and hypothetical replacements. Add/drop advice remains disabled in production.
 
+## Start here
+
+Use the [contribution workflow](../CONTRIBUTING.md), [architecture map](architecture/README.md) and current feature guides for [builds](features/builds.md), [onboarding](features/onboarding.md), [Draft](features/draft.md) and [Team](features/team.md). The [product and stack overview](00-product-and-stack.md) describes present behavior. Dated plans and changes record history. If code, tests and a guide disagree, reproduce the behavior and resolve the discrepancy before relying on it.
+
 ## Current architecture
 
 - `app/client` renders the TanStack Start SPA and prerendered public pages. Draft profiles persist in local storage, and Yahoo sessions and league selection stay in the current tab. Visiting Team clears the retired manual Team Lab’s `dd.teamRoster` key.

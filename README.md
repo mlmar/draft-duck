@@ -2,6 +2,8 @@
 
 Draft Duck helps fantasy basketball managers choose a build, prepare for a draft, and analyze a connected Yahoo league. The public draft board uses CSV season data and weighted category z-scores. The Team workspace uses Yahoo data for current rosters, season ranks, matchup scores, and roster scenarios in supported NBA head-to-head categories leagues.
 
+See [Contributing](CONTRIBUTING.md) for the feature workflow, [architecture](docs/architecture/README.md) and [PR requirements](docs/engineering/pull-requests.md).
+
 ## Run locally
 
 With Docker Compose, run these commands from the repo root. Stop any dev servers already using ports `3000` or `3300` first.

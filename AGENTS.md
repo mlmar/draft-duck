@@ -1,6 +1,24 @@
 # Draft Duck contributor instructions
 
+## Start here
+
+Inspect the branch, working tree and intended base first. Preserve unrelated work. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [architecture rules](docs/architecture/README.md) before changing code. These apply to every new feature and refactor.
+
+## Required reading by task
+
+| Task                | Read                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Feature or fix      | [Feature workflow](docs/engineering/feature-development.md), [current feature guides](docs/README.md)       |
+| Client or storage   | [Client](docs/architecture/client.md), [state ownership](docs/architecture/state-management.md)             |
+| Interface           | [Product](PRODUCT.md), [design](DESIGN.md), [design rules](.cursor/rules/design-aesthetic.mdc)              |
+| Ranking or domain   | [Core](docs/architecture/core.md), [ranking spec](docs/M2-ranking-engine.md)                                |
+| HTTP or Yahoo       | [API](docs/architecture/api.md), [contracts](docs/architecture/contracts.md), [Team](docs/features/team.md) |
+| Release             | [Deployment](docs/deploy.md)                                                                                |
+| Verification and PR | [Testing](docs/engineering/testing.md), [PR review](docs/engineering/pull-requests.md)                      |
+
 ## Architecture and validation
+
+Identify the feature, layer, existing implementation and affected consumers. Define expected behavior and failure cases before editing. Keep feature internals private. Put business rules in core, external I/O in adapters, server state in feature queries and navigation in routes. Preserve storage, URL and HTTP contracts unless explicitly changing them.
 
 - `app/client` is the TanStack Start React client. GitHub Pages serves the SPA at `/draft-duck/` and uses the generated `404.html` fallback. See [the deployment guide](docs/deploy.md).
 - `app/api` serves public CSV-backed rankings and protected Yahoo reads through Fastify. The Yahoo adapter normalizes provider data, with request transport and sample selection in separate modules alongside it.
@@ -37,3 +55,7 @@ Write code that is easy for a human to understand, maintain, and debug. Prefer s
 ## Browser automation
 
 Use `playwright-cli` for browser automation and load the `playwright-cli` skill before running browser commands. Use Playwright’s bundled browser and a separate profile. Do not use Google Chrome, the Codex Chrome integration, or desktop computer use to control Chrome.
+
+## Documentation and pull requests
+
+Update the owning feature guide with behavior changes and the relevant architecture guide with boundary changes. Historical plans are context only. Review the full base-to-head and working-tree diff against the [PR template](.github/pull_request_template.md), including ownership, dependencies and compatibility. Report exact checks, failures and gaps. Follow the [definition of done](CONTRIBUTING.md#definition-of-done). Never publish secrets or private Yahoo data.

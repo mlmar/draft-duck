@@ -97,7 +97,7 @@ Sort descending by `composite` to get `fitRank`. Ties: sort by `playerId` ascend
 
 `profile_w[c]` is the 0-3 tuner. Need / Neutral / Punt are presets that write that number. `custom` means the slider left the preset.
 
-See the [profile and player types](../app/core/src/types.ts) and [request schema](../app/core/src/profile.ts). Missing `dataMode` defaults to `perGame`. The other modes are `per36` and `totals`. A stored intensity takes precedence over the stance preset in the public ranker. Yahoo analysis separately honors explicit punts even on older profiles with inconsistent intensity values.
+See the [profile and player types](../app/core/src/types.ts) and [request schema](../app/core/src/profile/schema.ts). Missing `dataMode` defaults to `perGame`. The other modes are `per36` and `totals`. A stored intensity takes precedence over the stance preset in the public ranker. Yahoo analysis separately honors explicit punts even on older profiles with inconsistent intensity values.
 
 Preset tuners:
 

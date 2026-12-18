@@ -16,7 +16,7 @@ The [client build](../app/client/vite.config.ts) prerenders home, the legacy Abo
 
 Choosing a preset on home saves it and opens Team. Custom builds and guided questions go through `/onboard`. Saving there also opens Team. Draft can open independently with a default build.
 
-The [profile store](../app/client/src/stores/draft-profile.ts) reads plain JSON from `localStorage` under `dd.draftProfile` once after mount. The [shared schema](../app/core/src/profile.ts) supplies legacy defaults. Invalid saved data is discarded when possible. A blocked read leaves storage untouched. A failed edit keeps the previous build visible and lets the caller offer a retry.
+The [profile store](../app/client/src/build/persistence/draft-profile.ts) reads plain JSON from `localStorage` under `dd.draftProfile` once after mount. The [shared schema](../app/core/src/profile/schema.ts) supplies legacy defaults. Invalid saved data is discarded when possible. A blocked read leaves storage untouched. A failed edit keeps the previous build visible and lets the caller offer a retry.
 
 ## Public API
 
@@ -32,7 +32,7 @@ The [ranker](M2-ranking-engine.md) scores each view independently. The saved ran
 
 ## Yahoo workspace
 
-The browser keeps the Yahoo session and league selection in the current tab. Fastify handles `/auth/yahoo/*` and protected `/yahoo/leagues` reads. The [adapter](../app/api/src/yahoo/client.ts) normalizes provider data, [transport](../app/api/src/yahoo/transport.ts) owns timeouts and retries, and [sample collection](../app/api/src/yahoo/player-samples.ts) chooses a common statistical basis for comparisons.
+The browser keeps the Yahoo session and league selection in the current tab. Fastify handles `/auth/yahoo/*` and protected `/yahoo/leagues` reads. The [adapter](../app/api/src/yahoo/provider/client.ts) normalizes provider data, [transport](../app/api/src/yahoo/provider/transport.ts) owns timeouts and retries, and [sample collection](../app/api/src/yahoo/provider/player-samples.ts) chooses a common statistical basis for comparisons.
 
 Team supports NBA head-to-head category leagues. Roster changes are hypothetical. Production disables add/drop recommendations. See the [deployment guide](deploy.md) for optional Yahoo and Supabase configuration.
 
