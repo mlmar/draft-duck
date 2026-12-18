@@ -28,17 +28,23 @@ type ScoredPlayer = PlayerSeason & {
     consensusComposite: number;
 };
 
+// Score fit and consensus against the same population before applying optional availability rules.
 export function rank(universe: PlayerSeason[], profile: DraftProfile, options: RankOptions = {}): RankedPlayer[] {
     const operatorWeights = options.operatorWeights ?? DEFAULT_OPERATOR_WEIGHTS;
     const hook = options.suggestionHook ?? identitySuggestionHook;
-    // Disabled cats are omitted from z and the composite. Punt keeps the cat in z with profile_w 0.
-    const enabledCats = uniqueCats(profile.enabledCats);
-
     if (universe.length === 0) return hook.annotate([]);
 
-    const zByIndex = enabledCats.map((cat) => categoryZScores(universe, cat));
-    // Same z, Neutral tuners at 1. Stand-in for ADP until a market source exists.
-    const consensusProfile: DraftProfile = { ...profile, stances: {}, intensity: undefined };
+    // Resolve tuners once per enabled category. Preserve input order for exact contribution sums.
+    const categories = [...new Set(profile.enabledCats)].map((cat) => {
+        const operatorWeight = operatorWeights[cat] ?? 1;
+        return {
+            cat,
+            scores: categoryZScores(universe, cat),
+            fitWeight: operatorWeight * profileWeight(profile, cat),
+            // Consensus uses a neutral tuner of one, independent of punts and their complements.
+            consensusWeight: operatorWeight
+        };
+    });
 
     const scored: ScoredPlayer[] = universe.map((player, index) => {
         const z: Partial<Record<CatKey, number>> = {};
@@ -47,16 +53,16 @@ export function rank(universe: PlayerSeason[], profile: DraftProfile, options: R
         // composite = Σ operator_w[c] * profile_w[c] * z[c] over enabled cats only.
         let composite = 0;
         let consensusComposite = 0;
-        for (let catIndex = 0; catIndex < enabledCats.length; catIndex++) {
-            const cat = enabledCats[catIndex]!;
-            const catZ = zByIndex[catIndex]![index]!;
+
+        for (const { cat, scores, fitWeight, consensusWeight } of categories) {
+            const catZ = scores[index]!;
+            const contribution = fitWeight * catZ;
             z[cat] = catZ;
-            // Reuse the displayed term in the fit sum to preserve its exact arithmetic and order.
-            const contribution = (operatorWeights[cat] ?? 1) * profileWeight(profile, cat) * catZ;
             contributions[cat] = contribution;
             composite += contribution;
-            consensusComposite += (operatorWeights[cat] ?? 1) * profileWeight(consensusProfile, cat) * catZ;
+            consensusComposite += consensusWeight * catZ;
         }
+
         return { ...player, z, contributions, composite, consensusComposite };
     });
 
@@ -120,10 +126,6 @@ function applyAvailabilityFloor(
     }
 
     return ordered;
-}
-
-function uniqueCats(cats: CatKey[]): CatKey[] {
-    return [...new Set(cats)];
 }
 
 function categoryZScores(universe: PlayerSeason[], cat: CatKey): number[] {

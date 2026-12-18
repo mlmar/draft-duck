@@ -1,6 +1,6 @@
 # M4 — Draft assistant
 
-**Status: complete.** The sections below record the original M4 scope. The current draft board also includes pick cards, search, category heat, a Settings drawer, and a selector for the ranked stats view.
+**Historical milestone.** The current board also supports search, pick filtering, player details and independent ranking and display modes. See the [public API](00-product-and-stack.md#public-api).
 
 ## Goal
 

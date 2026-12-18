@@ -1,25 +1,23 @@
 import { rank } from './ranker.ts';
-import { CAT_KEYS } from './types.ts';
+import { CAT_KEYS, DATA_MODES } from './types.ts';
 import type { DataMode, DraftProfile, PlayerSeason, RankedPlayer } from './types.ts';
 
 export type PlayerUniverses = Record<DataMode, PlayerSeason[]>;
 
-const MODES: DataMode[] = ['perGame', 'per36', 'totals'];
-
 /** Ranks the selected universe, attaches raw display stats, and annotates per-36 versus realized-rank gaps. */
 export function rankWithDataModeSignals(universes: PlayerUniverses, profile: DraftProfile): RankedPlayer[] {
     const selectedMode = profile.dataMode ?? 'perGame';
-    const rankings = Object.fromEntries(MODES.map((mode) => [mode, rank(universes[mode], profile)])) as Record<
+    const rankings = Object.fromEntries(DATA_MODES.map((mode) => [mode, rank(universes[mode], profile)])) as Record<
         DataMode,
         RankedPlayer[]
     >;
     const lookup = Object.fromEntries(
-        MODES.map((mode) => [mode, new Map(rankings[mode].map((player) => [player.playerId, player]))])
+        DATA_MODES.map((mode) => [mode, new Map(rankings[mode].map((player) => [player.playerId, player]))])
     ) as Record<DataMode, Map<string, RankedPlayer>>;
 
     return rankings[selectedMode].map((player) => {
         const rawStatsByMode: NonNullable<RankedPlayer['rawStatsByMode']> = {};
-        for (const mode of MODES) {
+        for (const mode of DATA_MODES) {
             const source = lookup[mode].get(player.playerId);
             if (source) {
                 rawStatsByMode[mode] = Object.fromEntries(CAT_KEYS.map((cat) => [cat, source[cat]])) as Pick<

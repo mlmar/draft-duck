@@ -308,9 +308,15 @@ for (const transition of transitions) {
     }>;
     for (const score of rows) {
         const parent = score.parent ? rows.find((row) => row.id === score.parent) : undefined;
-        const delta = parent ? score.primary - parent.primary : null;
+        let change = '—';
+
+        if (parent) {
+            const delta = score.primary - parent.primary;
+            change = (delta >= 0 ? '+' : '') + fmt(delta);
+        }
+
         lines.push(
-            `| ${transition.id} | ${score.id} | ${fmt(score.primary)} | ${delta === null ? '—' : `${delta >= 0 ? '+' : ''}${fmt(delta)}`} | ${score.top156Hits} | ${score.missing} |`
+            `| ${transition.id} | ${score.id} | ${fmt(score.primary)} | ${change} | ${score.top156Hits} | ${score.missing} |`
         );
     }
 }

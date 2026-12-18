@@ -122,7 +122,7 @@ export function candidateOrder(boards: ReturnType<typeof minutesSourceBoards>, c
     return [...scores].sort(([idA, a], [idB, b]) => b - a || idA.localeCompare(idB)).map(([id]) => id);
 }
 
-export function realizedTop156(order: string[], outcome: Outcome): { ids: Set<string>; count: number } {
+export function realizedTop156(outcome: Outcome): { ids: Set<string>; count: number } {
     const ranked = [...outcome.values].sort(([idA, a], [idB, b]) => b - a || idA.localeCompare(idB));
     const ids = new Set(ranked.slice(0, 156).map(([id]) => id));
     return { ids, count: Math.min(156, ranked.length) };
@@ -131,7 +131,7 @@ export function realizedTop156(order: string[], outcome: Outcome): { ids: Set<st
 export function scoreRankingCandidate(order: string[], outcome: Outcome, candidateId: string) {
     const discounted = (limit: number) =>
         order.slice(0, limit).reduce((sum, id, index) => sum + (outcome.values.get(id) ?? 0) / Math.log2(index + 2), 0);
-    const actual = realizedTop156(order, outcome);
+    const actual = realizedTop156(outcome);
     return {
         id: candidateId,
         primary: discounted(156),
@@ -292,7 +292,7 @@ export function mpQuartileSummary(source: PlayerSeason[], changes: Map<string, n
     const mpg = source.map((player) => player.mp).sort((a, b) => a - b);
     const cuts = [quantile(mpg, 0.25), quantile(mpg, 0.5), quantile(mpg, 0.75)];
     const labels = ['q1', 'q2', 'q3', 'q4'];
-    const groups = labels.map((label, index) => ({ label, mpg: [] as number[], changes: [] as number[] }));
+    const groups = labels.map((label) => ({ label, mpg: [] as number[], changes: [] as number[] }));
     for (const player of eligible) {
         const matchingCut = cuts.findIndex((cut) => player.mp <= cut);
         const group = matchingCut === -1 ? cuts.length : matchingCut;
@@ -503,10 +503,10 @@ function tiedPercentiles(values: readonly (readonly [string, number])[], ascendi
         let end = index + 1;
         while (end < sorted.length && sorted[end]![1] === sorted[index]![1]) end++;
         const averageIndex = (index + end - 1) / 2;
-        const percentile =
-            sorted.length <= 1
-                ? 1
-                : (ascending ? averageIndex : sorted.length - averageIndex - 1) / (sorted.length - 1);
+        // Tied values share a midpoint measured from the low end in either sort direction.
+        const fromLow = ascending ? averageIndex : sorted.length - averageIndex - 1;
+        const percentile = sorted.length <= 1 ? 1 : fromLow / (sorted.length - 1);
+
         for (let i = index; i < end; i++) result.set(sorted[i]![0], percentile);
         index = end;
     }

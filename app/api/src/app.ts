@@ -1,17 +1,24 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyRequest } from 'fastify';
-import {
-    rankRequestSchema,
-    rankWithDataModeSignals,
-    type DataMode,
-    type PlayerSeason,
-    type PlayerStatsProvider
-} from '@draft-duck/core';
+import { rankRequestSchema, rankWithDataModeSignals, type PlayerUniverses } from '@draft-duck/core';
 import { CsvProvider } from '@draft-duck/core/csv';
 import { fileURLToPath } from 'node:url';
 import { registerYahooAuthRoutes, type YahooAuthOptions } from './yahoo/auth.ts';
 import { registerYahooLeagueRoutes } from './yahoo/routes.ts';
 
+// Load each view once per boot. CSV_PATH is the legacy per-game override only.
+async function loadPlayerUniverses(): Promise<PlayerUniverses> {
+    const dataPath = (filename: string) => fileURLToPath(new URL(`../../data/${filename}`, import.meta.url));
+    const [perGame, per36, totals] = await Promise.all([
+        new CsvProvider(process.env.CSV_PATH ?? dataPath('25_26_per_game.csv')).load(),
+        new CsvProvider(dataPath('25_26_per_36.csv')).load(),
+        new CsvProvider(dataPath('25_26_totals.csv')).load()
+    ]);
+
+    return { perGame, per36, totals };
+}
+
+// Keep app construction independent of the listening socket for injection tests.
 export async function buildApp({
     clientOrigin,
     yahoo = {},
@@ -25,21 +32,7 @@ export async function buildApp({
     yahooAddDropEnabled?: boolean;
     logger?: boolean;
 }) {
-    const dataPaths = {
-        perGame: process.env.CSV_PATH ?? fileURLToPath(new URL('../../data/25_26_per_game.csv', import.meta.url)),
-        per36: fileURLToPath(new URL('../../data/25_26_per_36.csv', import.meta.url)),
-        totals: fileURLToPath(new URL('../../data/25_26_totals.csv', import.meta.url))
-    };
-
-    // Load the static CSVs once per boot.
-    const providers: Record<keyof typeof dataPaths, PlayerStatsProvider> = {
-        perGame: new CsvProvider(dataPaths.perGame),
-        per36: new CsvProvider(dataPaths.per36),
-        totals: new CsvProvider(dataPaths.totals)
-    };
-    const playerUniverses = Object.fromEntries(
-        await Promise.all(Object.entries(providers).map(async ([mode, provider]) => [mode, await provider.load()]))
-    ) as Record<DataMode, PlayerSeason[]>;
+    const playerUniverses = await loadPlayerUniverses();
 
     const app = Fastify({
         logger: logger && {

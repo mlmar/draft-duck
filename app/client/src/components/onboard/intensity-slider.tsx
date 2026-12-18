@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { CAT_LABELS, formatTuner } from '@draft-duck/core';
+import { formatTuner } from '@draft-duck/core';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 

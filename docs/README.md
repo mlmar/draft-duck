@@ -10,27 +10,27 @@ Draft Duck ranks NBA players for fantasy basketball category leagues. The public
 
 ## Contributor checks
 
-Use Node 22 and run `npm ci`, `npm run check`, and `npm test` from the root. The check covers all three workspace TypeScript configs and Prettier. **Verify deploy** adds the Pages build and API image smoke. Use `playwright-cli` with Playwright’s bundled browser and a separate profile for browser verification. See [AGENTS.md](../AGENTS.md) for contributor conventions and [deploy.md](deploy.md) for local setup and the production workflow. The [Yahoo stub server](../app/api/test/yahoo-stub-server.ts) supplies local consent and league fixtures.
+Use Node 22 and run `npm ci`, `npm run check`, and `npm test` from the root. All workspaces inherit strict and unused-code checks from the root TypeScript config. Coverage includes workspace sources, core experiment scripts, API fixtures and the stub server, client scripts and Vite config. Prettier checks formatting. **Verify deploy** adds the Pages build and API image smoke. Use `playwright-cli` with Playwright’s bundled browser and a separate profile for browser verification. See [AGENTS.md](../AGENTS.md) for contributor conventions and [deploy.md](deploy.md) for local setup and the production workflow. The [Yahoo stub server](../app/api/test/yahoo-stub-server.ts) supplies local consent and league fixtures.
 
 ## How to read these docs
 
-| Doc                                                                                          | When to open it                                        |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [00-product-and-stack.md](00-product-and-stack.md)                                           | Stack, repo layout, API sketch, non-goals              |
-| [M1-foundation.md](M1-foundation.md)                                                         | Workspaces, client home, Fastify health, CSV ingest    |
-| [M2-ranking-engine.md](M2-ranking-engine.md)                                                 | Current scoring formula and rank contract              |
-| [experiments/ranking/README.md](experiments/ranking/README.md)                               | Frozen five-season ranking experiments and results     |
-| [M3-onboarding.md](M3-onboarding.md)                                                         | Quiz and `DraftProfile`                                |
-| [M4-draft-assistant.md](M4-draft-assistant.md)                                               | Ranked table and optional round sections               |
-| [plans/M4-draft-assistant.md](plans/M4-draft-assistant.md)                                   | M4 implementation plan (current tree)                  |
-| [plans/2026-09-21-quiz-centered-ux.md](plans/2026-09-21-quiz-centered-ux.md)                 | Quiz-first onboarding and board UX direction           |
-| [plans/2026-09-22-design-system.md](plans/2026-09-22-design-system.md)                       | Visual system, mobile chrome, draft Settings drawer    |
-| [M5-extensibility.md](M5-extensibility.md)                                                   | NBA adapter, suggestion hook, external provider seams  |
-| [deploy.md](deploy.md)                                                                       | Pages + Cloud Run, WIF, GitHub Actions                 |
-| [plans/2026-09-25-deploy-review.md](plans/2026-09-25-deploy-review.md)                       | Review follow-up for the first public deploy           |
-| [plans/2026-09-26-punt-complement-reweight.md](plans/2026-09-26-punt-complement-reweight.md) | Tuner 0–3, stance presets, onboarding chart mix        |
-| [plans/2026-09-26-onboarding-chart.md](plans/2026-09-26-onboarding-chart.md)                 | Weight chart, two opens, locked Not sure question bank |
-| [plans/2026-09-28-onboarding-g-review.md](plans/2026-09-28-onboarding-g-review.md)           | Review follow-up: comments, walk guards, no migrate    |
+| Doc                                                                                          | When to open it                                          |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| [00-product-and-stack.md](00-product-and-stack.md)                                           | Current architecture, API contracts and change standards |
+| [M1-foundation.md](M1-foundation.md)                                                         | Workspaces, client home, Fastify health, CSV ingest      |
+| [M2-ranking-engine.md](M2-ranking-engine.md)                                                 | Current scoring formula and rank contract                |
+| [experiments/ranking/README.md](experiments/ranking/README.md)                               | Frozen five-season ranking experiments and results       |
+| [M3-onboarding.md](M3-onboarding.md)                                                         | Quiz and `DraftProfile`                                  |
+| [M4-draft-assistant.md](M4-draft-assistant.md)                                               | Ranked table and optional round sections                 |
+| [plans/M4-draft-assistant.md](plans/M4-draft-assistant.md)                                   | Historical M4 implementation plan                        |
+| [plans/2026-09-21-quiz-centered-ux.md](plans/2026-09-21-quiz-centered-ux.md)                 | Quiz-first onboarding and board UX direction             |
+| [plans/2026-09-22-design-system.md](plans/2026-09-22-design-system.md)                       | Visual system, mobile chrome, draft Settings drawer      |
+| [M5-extensibility.md](M5-extensibility.md)                                                   | NBA adapter, suggestion hook, external provider seams    |
+| [deploy.md](deploy.md)                                                                       | Pages + Cloud Run, WIF, GitHub Actions                   |
+| [plans/2026-09-25-deploy-review.md](plans/2026-09-25-deploy-review.md)                       | Review follow-up for the first public deploy             |
+| [plans/2026-09-26-punt-complement-reweight.md](plans/2026-09-26-punt-complement-reweight.md) | Tuner 0–3, stance presets, onboarding chart mix          |
+| [plans/2026-09-26-onboarding-chart.md](plans/2026-09-26-onboarding-chart.md)                 | Weight chart, two opens, locked Not sure question bank   |
+| [plans/2026-09-28-onboarding-g-review.md](plans/2026-09-28-onboarding-g-review.md)           | Review follow-up: comments, walk guards, no migrate      |
 
 M1–M5 record the original draft-board milestones and extension plans. The current architecture above reflects later Yahoo work.
 

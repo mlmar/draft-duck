@@ -14,7 +14,7 @@ Open the client at `http://localhost:3000`. The API runs at `http://localhost:33
 
 The default stack runs without `.env`. For live Yahoo sign-in, follow the [optional local HTTPS setup](docs/deploy.md#local-yahoo-https-with-docker).
 
-For native development, use Node.js 22 or newer. Run `npm ci`, copy `.env.example` to `.env` if needed, then run `npm run dev:api` and `npm run dev:client` in separate terminals. Run `npm test` for the workspace tests.
+For native development, use Node.js 22.22.1 or newer in the 22.x line to match CI and lint-staged. Run `npm ci`, copy `.env.example` to `.env` if needed, then run `npm run dev:api` and `npm run dev:client` in separate terminals. Run `npm run check` and `npm test` before submitting changes. See [architecture and change standards](docs/00-product-and-stack.md).
 
 ## Current ranking and research
 

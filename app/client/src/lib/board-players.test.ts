@@ -45,6 +45,15 @@ describe('shared board player selection', () => {
             ranks(boardPlayerGroups(players, profile, { ...options, yourPicksOnly: true, query: 'Outside Cap' }))
         ).toEqual([]);
     });
+
+    it('limits a long draft to the available board, including a partial final round', () => {
+        const longDraft = { ...profile, draftRounds: Number.MAX_SAFE_INTEGER };
+        const result = boardPlayerGroups(players.slice(0, 19), longDraft, { ...options, yourPicksOnly: true });
+
+        expect(ranks(result)).toEqual([3, 14, 19]);
+        expect([...result.yourPicks]).toEqual([3, 14, 19]);
+    });
+
     it('keeps the same players when grouped by round and expands the final round', () => {
         const grouped = boardPlayerGroups(players, profile, { ...options, assist: true });
         expect(ranks(grouped)).toEqual(ranks(boardPlayerGroups(players, profile, options)));

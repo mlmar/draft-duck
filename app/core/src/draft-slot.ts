@@ -15,10 +15,13 @@ export function overallPick({ round, slot, leagueSize, draftType }: OverallPickI
     return round * leagueSize - slot + 1;
 }
 
-export function overallPicksForDraft(profile: DraftProfile): number[] {
+// Limit previews and partial boards without narrowing the persisted draft-round contract.
+export function overallPicksForDraft(profile: DraftProfile, maxRounds = profile.draftRounds): number[] {
     if (!profile.draftSlot) return [];
     const picks: number[] = [];
-    for (let round = 1; round <= profile.draftRounds; round++) {
+    const rounds = Math.min(profile.draftRounds, maxRounds);
+
+    for (let round = 1; round <= rounds; round++) {
         picks.push(
             overallPick({
                 round,

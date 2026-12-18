@@ -11,7 +11,6 @@ import {
     pickWalkQuestions,
     previewFromAnswers,
     tunerVector,
-    walkQuestion,
     isWalkQuestionEligible
 } from './walk-questions.ts';
 

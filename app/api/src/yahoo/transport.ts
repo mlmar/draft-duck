@@ -78,6 +78,9 @@ export function createYahooRead(accessToken: string, fetcher: typeof fetch) {
                 continue;
             }
 
+            // Release unread error bodies even when the response won't be retried.
+            if (!response.ok) void response.body?.cancel().catch(() => undefined);
+
             if (response.status === 401) {
                 throw new YahooLeagueError(401, 'YAHOO_RECONNECT', 'Reconnect your Yahoo account to continue.');
             }
@@ -85,7 +88,6 @@ export function createYahooRead(accessToken: string, fetcher: typeof fetch) {
             if (response.status === 429 || response.status >= 500) {
                 const wait = retryAfterMs(response.headers.get('Retry-After'));
                 throttledUntil = Math.max(throttledUntil, performance.now() + wait);
-                await response.body?.cancel().catch(() => undefined);
                 await waitToRead(backoff);
                 continue;
             }

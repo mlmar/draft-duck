@@ -1,6 +1,7 @@
 import { CategoryPriorityEditor } from '@/components/onboard/category-priority-editor';
 import { LeagueStep } from '@/components/onboard/steps/league-step';
 import { PresetStep } from '@/components/onboard/steps/preset-step';
+import { DATA_MODE_LABELS } from '@/lib/display-stats';
 import type { QuizDraft } from '@/lib/quiz';
 import { DATA_MODES } from '@draft-duck/core';
 
@@ -24,9 +25,11 @@ export function ProfileSettings({ value, onChange }: ProfileSettingsProps) {
                         onChange({ ...value, dataMode: event.target.value as (typeof DATA_MODES)[number] })
                     }
                 >
-                    <option value='perGame'>Per game</option>
-                    <option value='per36'>Per 36 minutes</option>
-                    <option value='totals'>Season totals</option>
+                    {DATA_MODES.map((mode) => (
+                        <option key={mode} value={mode}>
+                            {DATA_MODE_LABELS[mode]}
+                        </option>
+                    ))}
                 </select>
                 <p className='mb-0 text-sm text-muted-foreground'>
                     Upside and Streaky markers compare per-36 rates with per-game and totals rankings for this season.

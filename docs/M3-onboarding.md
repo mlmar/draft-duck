@@ -1,6 +1,6 @@
 # M3 — Onboarding
 
-**Status: complete.** The flow below is the original M3 scope. The current quiz has a build gallery, walk questions, league setup, and review, while retaining the `DraftProfile` contract.
+**Historical milestone.** Home presets save directly. Custom and guided paths use onboarding. Both open Team after saving. See the [current build lifecycle](00-product-and-stack.md#build-lifecycle).
 
 ## Goal
 

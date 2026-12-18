@@ -35,6 +35,12 @@ describe('overallPicksForDraft', () => {
         expect(overallPicksForDraft(profile())).toEqual([]);
     });
 
+    it('bounds a preview even for a large saved draft and respects shorter drafts', () => {
+        const longDraft = profile({ draftSlot: 7, draftRounds: Number.MAX_SAFE_INTEGER });
+        expect(overallPicksForDraft(longDraft, 3)).toEqual([7, 18, 31]);
+        expect(overallPicksForDraft({ ...longDraft, draftRounds: 1 }, 3)).toEqual([7]);
+    });
+
     it('emits one overall pick per round when the slot is set', () => {
         expect(overallPicksForDraft(profile({ draftSlot: 7 })).slice(0, 4)).toEqual([7, 18, 31, 42]);
     });

@@ -15,7 +15,7 @@ export type CsvProviderOptions = {
 
 type CsvRow = Record<string, string>;
 
-// Reads a Basketball-Reference per-game CSV into one PlayerSeason per person.
+// Reads a Basketball-Reference season CSV into one PlayerSeason per person.
 export class CsvProvider implements PlayerStatsProvider {
     private readonly minGames: number;
 
@@ -27,7 +27,7 @@ export class CsvProvider implements PlayerStatsProvider {
     }
 
     async load(): Promise<PlayerSeason[]> {
-        // Import here so the quiz can use the same core barrel without loading Node fs.
+        // The Node-only CSV entry point loads its dependencies on first use.
         const { readFile } = await import('node:fs/promises');
         const { parse } = await import('csv-parse/sync');
         const raw = await readFile(this.csvPath, 'utf8');

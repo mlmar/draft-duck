@@ -34,12 +34,35 @@ type PlayerTableProps = {
     valueMode: CatValueMode;
     displayStatsMode: DataMode;
     yourOverallPicks?: ReadonlySet<number>;
-    // Optional so non-board PlayerTable consumers keep their existing static name presentation.
-    onPlayerSelect?: (player: RankedPlayer, trigger: HTMLButtonElement) => void;
+    onPlayerSelect: (player: RankedPlayer, trigger: HTMLButtonElement) => void;
     // Prevent explaining placeholder rows using a different saved profile's weights.
     playerDetailsDisabled?: boolean;
     stickyTop?: number;
 };
+
+// Both labels compare season ranks across data modes, independent of the displayed stats.
+function PlayerSignal({ signal }: { signal: RankedPlayer['upsideSignal'] }) {
+    if (!signal) return null;
+
+    const upside = signal === 'sleeper';
+    const Icon = upside ? Sparkles : Activity;
+    const description = upside
+        ? 'High per-36 rank with below-median per-game and totals ranks this season.'
+        : 'Low per-36 rank with top-half per-game and totals ranks this season; this does not measure game-to-game consistency.';
+
+    return (
+        <span
+            className={cn(
+                'inline-flex shrink-0 items-center gap-1 text-xs font-medium md:text-sm',
+                upside ? 'text-sky-800' : 'text-amber-800'
+            )}
+            title={description}
+        >
+            <Icon aria-hidden='true' className='size-3.5' />
+            <span>{upside ? 'Upside' : 'Streaky'}</span>
+        </span>
+    );
+}
 
 const IDENTITY_COLS = 4;
 
@@ -231,88 +254,28 @@ export function PlayerTable({
                                         className={cn(
                                             stickyName,
                                             fill,
-                                            'overflow-hidden transition-colors duration-150',
-                                            onPlayerSelect && 'p-0'
+                                            'overflow-hidden p-0 transition-colors duration-150'
                                         )}
                                     >
-                                        {onPlayerSelect ? (
-                                            <Button
-                                                type='button'
-                                                variant='ghost'
-                                                aria-haspopup='dialog'
-                                                disabled={playerDetailsDisabled}
-                                                onClick={(event) => onPlayerSelect(player, event.currentTarget)}
-                                                className='h-full min-h-11 w-full min-w-0 justify-start gap-2 rounded-none px-2 py-1.5 text-left text-sm font-medium text-primary transition-colors duration-150 hover:bg-transparent hover:text-foreground hover:underline focus-visible:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 md:px-3 md:text-base md:text-foreground'
-                                            >
-                                                <span className='grid min-w-0 gap-0.5 md:flex md:items-center md:gap-2'>
-                                                    <span className='min-w-0 leading-tight wrap-anywhere whitespace-normal md:truncate'>
-                                                        {player.name}
-                                                    </span>
-                                                    {player.upsideSignal ? (
-                                                        <span
-                                                            className={cn(
-                                                                'inline-flex shrink-0 items-center gap-1 text-xs font-medium md:text-sm',
-                                                                player.upsideSignal === 'sleeper'
-                                                                    ? 'text-sky-800'
-                                                                    : 'text-amber-800'
-                                                            )}
-                                                            title={
-                                                                player.upsideSignal === 'sleeper'
-                                                                    ? 'High per-36 rank with below-median per-game and totals ranks this season.'
-                                                                    : 'Low per-36 rank with top-half per-game and totals ranks this season; this does not measure game-to-game consistency.'
-                                                            }
-                                                        >
-                                                            {player.upsideSignal === 'sleeper' ? (
-                                                                <>
-                                                                    <Sparkles aria-hidden='true' className='size-3.5' />
-                                                                    <span>Upside</span>
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    <Activity aria-hidden='true' className='size-3.5' />
-                                                                    <span>Streaky</span>
-                                                                </>
-                                                            )}
-                                                        </span>
-                                                    ) : null}
+                                        <Button
+                                            type='button'
+                                            variant='ghost'
+                                            aria-haspopup='dialog'
+                                            disabled={playerDetailsDisabled}
+                                            onClick={(event) => onPlayerSelect(player, event.currentTarget)}
+                                            className='h-full min-h-11 w-full min-w-0 justify-start gap-2 rounded-none px-2 py-1.5 text-left text-sm font-medium text-primary transition-colors duration-150 hover:bg-transparent hover:text-foreground hover:underline focus-visible:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 md:px-3 md:text-base md:text-foreground'
+                                        >
+                                            <span className='grid min-w-0 gap-0.5 md:flex md:items-center md:gap-2'>
+                                                <span className='min-w-0 leading-tight wrap-anywhere whitespace-normal md:truncate'>
+                                                    {player.name}
                                                 </span>
-                                                <Info
-                                                    aria-hidden='true'
-                                                    className='hidden size-4 shrink-0 text-muted-foreground md:block'
-                                                />
-                                            </Button>
-                                        ) : (
-                                            <span className='flex items-center gap-2 overflow-hidden'>
-                                                <span className='truncate font-medium'>{player.name}</span>
-                                                {player.upsideSignal ? (
-                                                    <span
-                                                        className={cn(
-                                                            'inline-flex shrink-0 items-center gap-1 text-sm font-medium',
-                                                            player.upsideSignal === 'sleeper'
-                                                                ? 'text-sky-800'
-                                                                : 'text-amber-800'
-                                                        )}
-                                                        title={
-                                                            player.upsideSignal === 'sleeper'
-                                                                ? 'High per-36 rank with below-median per-game and totals ranks this season.'
-                                                                : 'Low per-36 rank with top-half per-game and totals ranks this season; this does not measure game-to-game consistency.'
-                                                        }
-                                                    >
-                                                        {player.upsideSignal === 'sleeper' ? (
-                                                            <>
-                                                                <Sparkles aria-hidden='true' className='size-3.5' />
-                                                                <span>Upside</span>
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <Activity aria-hidden='true' className='size-3.5' />
-                                                                <span>Streaky</span>
-                                                            </>
-                                                        )}
-                                                    </span>
-                                                ) : null}
+                                                <PlayerSignal signal={player.upsideSignal} />
                                             </span>
-                                        )}
+                                            <Info
+                                                aria-hidden='true'
+                                                className='hidden size-4 shrink-0 text-muted-foreground md:block'
+                                            />
+                                        </Button>
                                     </TableCell>
                                     <TableCell
                                         className={`hidden text-sm text-muted-foreground transition-colors duration-150 md:table-cell ${colTeam}`}

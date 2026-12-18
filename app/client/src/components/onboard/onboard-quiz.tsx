@@ -36,28 +36,24 @@ export function OnboardQuiz() {
     const [saveError, setSaveError] = useState<string | null>(null);
 
     useEffect(() => {
-        function applySaved() {
-            const profile = useDraftProfileStore.getState().profile;
-            const restored = profile ? profileToQuizDraft(profile) : DEFAULT_QUIZ_DRAFT;
+        // Snapshot the saved build on entry so further edits stay local until Finish.
+        useDraftProfileStore.getState().hydrate();
+        const profile = useDraftProfileStore.getState().profile;
+        const restored = profile ? profileToQuizDraft(profile) : DEFAULT_QUIZ_DRAFT;
 
-            if (search.start === 'not-sure') {
-                const walk = startWalk(restored, newWalkSeed());
-                const draft = walk.walkQuestionIds?.length ? walk : applyArchetype(walk, 'balanced');
-                setEntry({ path: 'not-sure', draft });
-            } else if (search.build === 'custom') {
-                setEntry({ path: 'custom', draft: applyArchetype(restored, 'custom') });
-            } else if (search.build) {
-                setEntry({ path: 'named', draft: namedBuildDraft(search.build, profile) });
-            } else if (profile) {
-                setEntry({ path: restored.archetypeId === 'custom' ? 'custom' : 'named', draft: restored });
-            } else {
-                void navigate({ to: '/', replace: true });
-            }
+        if (search.start === 'not-sure') {
+            const walk = startWalk(restored, newWalkSeed());
+            const draft = walk.walkQuestionIds?.length ? walk : applyArchetype(walk, 'balanced');
+            setEntry({ path: 'not-sure', draft });
+        } else if (search.build === 'custom') {
+            setEntry({ path: 'custom', draft: applyArchetype(restored, 'custom') });
+        } else if (search.build) {
+            setEntry({ path: 'named', draft: namedBuildDraft(search.build, profile) });
+        } else if (profile) {
+            setEntry({ path: restored.archetypeId === 'custom' ? 'custom' : 'named', draft: restored });
+        } else {
+            void navigate({ to: '/', replace: true });
         }
-
-        const unsubscribe = useDraftProfileStore.persist.onFinishHydration(applySaved);
-        if (useDraftProfileStore.persist.hasHydrated()) applySaved();
-        return unsubscribe;
     }, [navigate, search.build, search.start]);
 
     if (!entry) return <p role='status'>Loading build setup…</p>;

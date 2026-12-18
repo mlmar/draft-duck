@@ -3,6 +3,7 @@
 
 import { pathToFileURL } from 'node:url';
 
+/** @param {unknown} raw */
 export function assertPublicApiUrl(raw) {
     const value = typeof raw === 'string' ? raw.trim() : '';
     if (!value) {

@@ -9,14 +9,17 @@ export function boardPlayerGroups(
 ) {
     const query = options.query.trim().toLowerCase();
     const filter = (rows: RankedPlayer[]) =>
-        rows.filter((player) => !query || player.name.toLowerCase().includes(query));
+        query ? rows.filter((player) => player.name.toLowerCase().includes(query)) : rows;
+
+    // Use the full board before filtering so search never renumbers picks or rounds.
+    const boardRounds = Math.ceil(players.length / profile.leagueSize);
+    const yourPicks = new Set(overallPicksForDraft(profile, boardRounds));
+
     if (options.yourPicksOnly && profile.draftSlot) {
-        const picks = overallPicksForDraft(profile).flatMap((overall) => {
-            const player = players[overall - 1];
-            return player ? [player] : [];
-        });
-        return { groups: [{ id: 'picks', players: filter(picks) }], hiddenCount: 0 };
+        const picks = players.filter((player) => yourPicks.has(player.rank));
+        return { groups: [{ id: 'picks', players: filter(picks) }], hiddenCount: 0, yourPicks };
     }
+
     const groups = options.assist
         ? partitionByRound(players, profile.leagueSize, profile.draftRounds)
               .map((section) => ({
@@ -26,9 +29,12 @@ export function boardPlayerGroups(
               }))
               .filter((group) => group.players.length > 0)
         : [{ id: 'board', players: filter(players) }];
-    return applyDisplayCap(groups, {
+
+    const capped = applyDisplayCap(groups, {
         cap: profile.leagueSize * profile.draftRounds,
         lift: Boolean(query) || options.showRest,
         clipLastGroup: options.assist
     });
+
+    return { ...capped, yourPicks };
 }

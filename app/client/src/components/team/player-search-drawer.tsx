@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { loadYahooLabPlayerStats, searchYahooPlayers, YahooApiError } from '@/lib/api';
+import { loadYahooLabPlayerStats, searchYahooPlayers } from '@/lib/api';
 import { isYahooSessionExpired, YAHOO_QUERIES, yahooPrivateQuery } from '@/lib/yahoo-query';
 import type { YahooLabPlayerSample, YahooLabSearchPlayer, YahooTeamLabSnapshot } from '@draft-duck/core';
 import { useQuery } from '@tanstack/react-query';

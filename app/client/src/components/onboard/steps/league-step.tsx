@@ -136,7 +136,7 @@ export function LeagueStep({ value, onChange, slotControl = 'chips', fullWidth =
 function slotCaption(draft: QuizDraft): string | null {
     if (!draft.draftSlot) return null;
     if (draft.draftType === 'linear') return 'same seat every round.';
-    const picks = overallPicksForDraft(quizDraftToProfile(draft)).slice(0, 3);
+    const picks = overallPicksForDraft(quizDraftToProfile(draft), 3);
     if (picks.length === 0) return null;
     if (picks.length === 1) return `you go ${picks[0]}.`;
     if (picks.length === 2) return `you go ${picks[0]}, then ${picks[1]}.`;

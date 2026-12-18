@@ -1,5 +1,12 @@
 import { DATA_MODES, type DataMode } from '@draft-duck/core';
 
+// Ranking and display are independent preferences with the same available datasets.
+export const DATA_MODE_LABELS: Record<DataMode, string> = {
+    perGame: 'Per game',
+    per36: 'Per 36 minutes',
+    totals: 'Season totals'
+};
+
 const KEY = 'dd.displayStatsMode';
 
 export function readDisplayStatsMode(storage?: Pick<Storage, 'getItem'>): DataMode {

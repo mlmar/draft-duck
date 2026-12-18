@@ -1,17 +1,11 @@
 import { useDraftProfileStore } from '@/stores/draft-profile';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
-// Persist hydrates after mount. Callers should treat hydrated=false as "still first-run chrome."
+// Keep prerender and first render identical. All consumers share one synchronous storage read after mount.
 export function useHydratedProfile() {
-    const profile = useDraftProfileStore((state) => state.profile);
-    const [hydrated, setHydrated] = useState(false);
+    const { profile, hydrated, hydrate } = useDraftProfileStore();
 
-    useEffect(() => {
-        const mark = () => setHydrated(true);
-        const unsub = useDraftProfileStore.persist.onFinishHydration(mark);
-        if (useDraftProfileStore.persist.hasHydrated()) mark();
-        return unsub;
-    }, []);
+    useEffect(hydrate, [hydrate]);
 
     return { hydrated, profile };
 }

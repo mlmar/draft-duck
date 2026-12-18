@@ -1,4 +1,4 @@
-// One player's per-game line for a season. Percents are null when they never shot.
+// One player's season line in the selected data mode. Percents are null when they never shot.
 export type PlayerSeason = {
     playerId: string;
     name: string;

@@ -13,15 +13,14 @@ import { Input } from '@/components/ui/input';
 import { useDebouncedValue } from '@/hooks/use-debounce';
 import { rankPlayers } from '@/lib/api';
 import { readBoardView, writeBoardView } from '@/lib/board-view';
-import { readDisplayStatsMode, writeDisplayStatsMode } from '@/lib/display-stats';
+import { DATA_MODE_LABELS, readDisplayStatsMode, writeDisplayStatsMode } from '@/lib/display-stats';
 import { canPersist, DEFAULT_QUIZ_DRAFT, profileToQuizDraft, quizDraftToProfile, type QuizDraft } from '@/lib/quiz';
-import { cn } from '@/lib/utils';
 import { useDraftProfileStore } from '@/stores/draft-profile';
 import {
     catHighlightStrategy,
+    DATA_MODES,
     DEFAULT_CAT_HIGHLIGHT_MODE,
     draftProfileSchema,
-    overallPicksForDraft,
     archetypeLabel,
     stanceSummary,
     type DataMode,
@@ -122,8 +121,6 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
         selectedDetails?.profile === profile && !rankQuery.isPlaceholderData
             ? (players.find((player) => player.playerId === selectedDetails.playerId) ?? null)
             : null;
-    const yourPicks = useMemo(() => overallPicksForDraft(profile), [profile]);
-    const yourPickSet = useMemo(() => new Set(yourPicks), [yourPicks]);
 
     if (!hydrated) {
         return (
@@ -143,11 +140,6 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
     const headline = archetypeLabel(profile.archetypeId) ?? 'Your draft board';
     const summary = stanceSummary(profile);
     const plusMinus = valueMode === 'plusMinus';
-    const modeLabels: Record<DataMode, string> = {
-        perGame: 'Per game',
-        per36: 'Per 36 minutes',
-        totals: 'Season totals'
-    };
 
     // Store the real name-button trigger so dismissal can restore focus after filtering or view changes.
     function handlePlayerSelect(player: RankedPlayer, trigger: HTMLButtonElement) {
@@ -268,9 +260,11 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
                         }}
                         className='h-11 max-w-full rounded-lg border border-input bg-card pl-3 pr-10 text-base'
                     >
-                        <option value='perGame'>Per game</option>
-                        <option value='per36'>Per 36 minutes</option>
-                        <option value='totals'>Season totals</option>
+                        {DATA_MODES.map((mode) => (
+                            <option key={mode} value={mode}>
+                                {DATA_MODE_LABELS[mode]}
+                            </option>
+                        ))}
                     </select>
                 ) : null}
             </>
@@ -319,7 +313,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
                 highlight={highlight}
                 valueMode={showSimple ? 'raw' : valueMode}
                 displayStatsMode={displayStatsMode}
-                yourOverallPicks={yourPickSet}
+                yourOverallPicks={capped.yourPicks}
                 onPlayerSelect={handlePlayerSelect}
                 playerDetailsDisabled={rankQuery.isPlaceholderData}
             />
@@ -343,7 +337,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
                     </div>
                     {!isDesktop && settingsButton}
                     <p className='col-start-1 row-start-2 m-0 text-sm text-muted-foreground md:col-span-2 md:mt-1'>
-                        Ranking method <strong>{modeLabels[profile.dataMode ?? 'perGame']}</strong>
+                        Ranking method <strong>{DATA_MODE_LABELS[profile.dataMode ?? 'perGame']}</strong>
                     </p>
                     {weightsButton}
                 </header>
@@ -385,7 +379,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
             ) : null}
             <p className='mb-0 text-sm text-muted-foreground'>
                 {showSimple || !plusMinus
-                    ? `${modeLabels[displayStatsMode]} raw stats. Changing this display does not change rankings.`
+                    ? `${DATA_MODE_LABELS[displayStatsMode]} raw stats. Changing this display does not change rankings.`
                     : 'Category scores show standardized strength. Punted categories are excluded; weights affect ranking.'}
             </p>
             {rankError ? (

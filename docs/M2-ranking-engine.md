@@ -24,7 +24,6 @@ Score the ingested universe with **weighted z-scores** so `/rank` returns a full
 - Quiz UI (M3) — tests may construct `DraftProfile` objects directly
 - Draft remaining-pool / taken ids (M4) — `/rank` scores the **full** universe
 - Replacement-level, VORP, positional scarcity
-- Per-36 / totals
 - Narrative text
 
 ## Stack / touchpoints
@@ -98,21 +97,7 @@ Sort descending by `composite` to get `fitRank`. Ties: sort by `playerId` ascend
 
 `profile_w[c]` is the 0-3 tuner. Need / Neutral / Punt are presets that write that number. `custom` means the slider left the preset.
 
-```ts
-type CatKey = 'pts' | 'trb' | 'ast' | 'stl' | 'blk' | 'fg3' | 'fgPct' | 'ftPct' | 'tov';
-
-type CatStance = 'need' | 'neutral' | 'punt' | 'custom';
-
-type DraftProfile = {
-    leagueSize: number;
-    draftRounds: number;
-    draftType: 'snake' | 'linear';
-    enabledCats: CatKey[];
-    stances: Partial<Record<CatKey, CatStance>>;
-    /** 0-3 tuner. The ranker weight. Omit a cat to use that cat's stance preset. */
-    intensity?: Partial<Record<CatKey, number>>;
-};
-```
+See the [profile and player types](../app/core/src/types.ts) and [request schema](../app/core/src/profile.ts). Missing `dataMode` defaults to `perGame`. The other modes are `per36` and `totals`. A stored intensity takes precedence over the stance preset in the public ranker. Yahoo analysis separately honors explicit punts even on older profiles with inconsistent intensity values.
 
 Preset tuners:
 
@@ -132,7 +117,9 @@ Preset tuners:
 
 `PlayerSeason` plus:
 
-- `z: Record<CatKey, number>` (enabled cats only)
+- `z` and `contributions` contain enabled categories only. Each contribution is the exact weighted term in the composite.
+- `rawStatsByMode` contains category values for each view where the player appears.
+- `upsideSignal` is absent without all three views. A sleeper ranks in the top quarter per 36 and below the median in both realized views. A dud ranks in the bottom quarter per 36 and in the top half of both realized views.
 - `composite: number` (fit; punt cats contribute 0)
 - `rank: number` (1-based; fit order while the floor is off)
 - `fitRank: number` (1-based order by fit composite only)
@@ -163,7 +150,7 @@ When the flag is on:
 1. One z-score pass.
 2. `fitComposite` = current weighted sum. `consensusComposite` = all-neutral weights.
 3. `fitRank` / `consensusRank` from those sorts.
-4. Start from fit order. Walk players consensus-best first. If someone fell past `consensusRank + leagueSize`, splice them up to that floor. Only moves **up**. Specialists who rose stay put.
+4. Start from fit order. Walk players consensus-best first. If someone fell past `consensusRank + leagueSize`, splice them up to that floor. The insertion shifts intervening players down one position.
 5. Re-number `rank` 1-based.
 
 `leagueSize` is one round of slack. `RankOptions.availabilitySlack` overrides it in tests. Slack at least the universe size restores fit order.
