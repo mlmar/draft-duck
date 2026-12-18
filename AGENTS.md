@@ -6,23 +6,23 @@ Inspect the branch, working tree and intended base first. Preserve unrelated wor
 
 ## Required reading by task
 
-| Task                | Read                                                                                                        |
-| ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Feature or fix      | [Feature workflow](docs/engineering/feature-development.md), [current feature guides](docs/README.md)       |
-| Client or storage   | [Client](docs/architecture/client.md), [state ownership](docs/architecture/state-management.md)             |
-| Interface           | [Product](PRODUCT.md), [design](DESIGN.md), [design rules](.cursor/rules/design-aesthetic.mdc)              |
-| Ranking or domain   | [Core](docs/architecture/core.md), [ranking spec](docs/M2-ranking-engine.md)                                |
-| HTTP or Yahoo       | [API](docs/architecture/api.md), [contracts](docs/architecture/contracts.md), [Team](docs/features/team.md) |
-| Release             | [Deployment](docs/deploy.md)                                                                                |
-| Verification and PR | [Testing](docs/engineering/testing.md), [PR review](docs/engineering/pull-requests.md)                      |
+| Task                 | Read                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Feature or fix       | [Feature workflow](docs/engineering/feature-development.md), [current feature guides](docs/README.md)       |
+| Client or storage    | [Client](docs/architecture/client.md), [state ownership](docs/architecture/state-management.md)             |
+| Interface            | [Product](PRODUCT.md), [design](DESIGN.md), [design rules](.cursor/rules/design-aesthetic.mdc)              |
+| Legacy Draft ranking | [Core](docs/architecture/core.md), [ranking spec](docs/M2-ranking-engine.md)                                |
+| HTTP or Yahoo        | [API](docs/architecture/api.md), [contracts](docs/architecture/contracts.md), [Team](docs/features/team.md) |
+| Release              | [Deployment](docs/deploy.md)                                                                                |
+| Verification and PR  | [Testing](docs/engineering/testing.md), [PR review](docs/engineering/pull-requests.md)                      |
 
 ## Architecture and validation
 
 Identify the feature, layer, existing implementation and affected consumers. Define expected behavior and failure cases before editing. Keep feature internals private. Put business rules in core, external I/O in adapters, server state in feature queries and navigation in routes. Preserve storage, URL and HTTP contracts unless explicitly changing them.
 
 - `app/client` is the TanStack Start React client. GitHub Pages serves the SPA at `/draft-duck/` and uses the generated `404.html` fallback. See [the deployment guide](docs/deploy.md).
-- `app/api` serves public CSV-backed rankings and protected Yahoo reads through Fastify. The Yahoo adapter normalizes provider data, with request transport and sample selection in separate modules alongside it.
-- `app/core` owns shared ranking, profile, and Yahoo analysis logic. Use `@draft-duck/core` in browser code and the Node-only `@draft-duck/core/csv` subpath for the CSV provider.
+- `app/api` serves protected Yahoo reads and legacy CSV-backed rankings through Fastify. The Yahoo adapter normalizes provider data, with request transport and sample selection in separate modules alongside it.
+- `app/core` owns shared profile, Yahoo analysis and legacy ranking logic. Use `@draft-duck/core` in browser code and the Node-only `@draft-duck/core/csv` subpath for the CSV provider.
 - Use Node 22 to match CI. Run `npm ci`, then `npm run check` for all three workspace typechecks and Prettier. Run `npm test` for the workspace tests. **Verify deploy** runs these checks before its production build and API image smoke test.
 - Follow [DESIGN.md](DESIGN.md) and the [design rules](.cursor/rules/design-aesthetic.mdc) for UI changes.
 
