@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { RosterStrategyComparison } from './roster-strategy';
 import { scoreYahooRosterFit } from '@draft-duck/core';
 import type { DraftProfile, YahooCategory, YahooRosterBuild, YahooValues } from '@draft-duck/core';
 import { describe, expect, it } from 'vitest';
@@ -207,5 +210,35 @@ describe('preset and scenario fit comparisons', () => {
 
         expect(comparableRosterFits(before, before)).toBe(true);
         expect(comparableRosterFits(before, after)).toBe(false);
+    });
+});
+
+describe('category strategy columns', () => {
+    it('reserves Best fit through loading, tie selection and resolution', () => {
+        function renderComparison(preset: DraftProfile | null, presetName: string, loading: boolean) {
+            return renderToStaticMarkup(
+                createElement(RosterStrategyComparison, {
+                    categories,
+                    saved: profile,
+                    preset,
+                    presetLabel: 'Best fit',
+                    presetName,
+                    loading
+                })
+            );
+        }
+
+        const pending = renderComparison(null, '', true);
+        const tied = renderComparison(null, 'Choose a preset', false);
+        const resolved = renderComparison(profile, 'Fortress', false);
+
+        for (const html of [pending, tied, resolved]) {
+            expect(html.match(/scope="col"/g)).toHaveLength(4);
+            expect(html).toContain('Best fit');
+        }
+
+        expect(pending).not.toContain('Fortress');
+        expect(tied).toContain('Choose a preset');
+        expect(resolved).toContain('Fortress');
     });
 });

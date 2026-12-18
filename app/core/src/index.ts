@@ -133,7 +133,8 @@ export type {
 
 export {
     type RosterAction,
-    yahooPlayerStrengths,
+    yahooPlayerImpact,
+    yahooPlayerPriorityIds,
     prioritizeRoster,
     categoryBuildPriority,
     rankRosterPresets,

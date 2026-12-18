@@ -184,8 +184,14 @@ export function LeagueMatchup({
                 aria-busy={loading}
                 containerLabel='Yahoo current matchup results'
                 containerClassName='panel-surface'
-                className='text-sm [&_td]:px-1 [&_th]:px-1 min-[23rem]:[&_td]:px-2 min-[23rem]:[&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3'
+                className='min-w-[20rem] table-fixed text-sm [&_td]:px-1 [&_th]:px-1 min-[23rem]:[&_td]:px-2 min-[23rem]:[&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3'
             >
+                <colgroup>
+                    <col className='w-1/4' />
+                    <col className='w-1/5' />
+                    <col className='w-1/5' />
+                    <col />
+                </colgroup>
                 <TableHeader className='bg-muted'>
                     <TableRow>
                         <TableHead scope='col' className='sticky left-0 bg-muted'>
@@ -208,7 +214,10 @@ export function LeagueMatchup({
 
                         return (
                             <TableRow key={category.id}>
-                                <TableHead scope='row' className='sticky left-0 bg-card py-2'>
+                                <TableHead
+                                    scope='row'
+                                    className='sticky left-0 bg-card py-2 whitespace-normal wrap-anywhere'
+                                >
                                     {category.label}
                                 </TableHead>
                                 <TableCell className={outcome === 'ahead' ? leadingCell : statCell}>
@@ -221,7 +230,7 @@ export function LeagueMatchup({
                                 </TableCell>
 
                                 <TableCell
-                                    className='whitespace-normal tabular-nums'
+                                    className='whitespace-normal wrap-anywhere tabular-nums'
                                     style={{ backgroundColor: insight?.backgroundColor }}
                                 >
                                     {loading ? (

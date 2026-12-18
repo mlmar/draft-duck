@@ -102,9 +102,10 @@ export function RosterStrategyComparison({
         { title: 'Saved build', name: saved && (archetypeLabel(saved.archetypeId) ?? 'Custom build'), profile: saved },
         { title: presetLabel, name: presetName, profile: preset }
     ].flatMap(({ title, name, profile }) => {
-        if (!profile) return [];
+        // Best fit stays in place while presets load or the manager resolves a tie.
+        if (!profile && title !== 'Best fit') return [];
 
-        const rows = rosterStrategyRows(categories, profile, actual, opportunities);
+        const rows = profile ? rosterStrategyRows(categories, profile, actual, opportunities) : [];
         return [
             {
                 title,
@@ -139,7 +140,9 @@ export function RosterStrategyComparison({
                             className='px-1.5 py-2 align-top whitespace-normal wrap-anywhere sm:px-2'
                         >
                             <span className='block text-muted-foreground'>{title}</span>
-                            <strong className='block'>{name}</strong>
+                            {name && <strong className='block'>{name}</strong>}
+                            {!name && loading && <StatPlaceholder />}
+                            {!name && !loading && <span className='block'>Unavailable</span>}
                             {firstImprovement && (
                                 <span className='mt-0.5 block text-muted-foreground'>
                                     Improve {firstImprovement} first
@@ -185,6 +188,8 @@ export function RosterStrategyComparison({
                                         className='px-1.5 align-top whitespace-normal wrap-anywhere sm:px-2'
                                     >
                                         {row && <StrategyPriority row={row} />}
+                                        {!row && loading && <StatPlaceholder />}
+                                        {!row && !loading && '—'}
                                     </TableCell>
                                 );
                             })}
@@ -273,7 +278,7 @@ export function RosterStrategy({
                 loading={loading}
                 saved={hasSavedBuild ? profile : null}
                 preset={preset}
-                presetName={presetName}
+                presetName={tied && !preset ? 'Choose a preset' : presetName}
                 presetLabel='Best fit'
             />
         </section>

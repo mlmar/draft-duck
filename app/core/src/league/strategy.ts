@@ -16,15 +16,28 @@ export function categoryBuildPriority(category: YahooCategory, profile: DraftPro
     return { stance, weight: yahooBuildWeight(profile, key) };
 }
 
-/** Preserve the caller’s display order within each group of strengths. */
-export function yahooPlayerStrengths(
+export function yahooPlayerPriorityIds(categories: YahooCategory[], profile: DraftProfile | null) {
+    const ids = new Set<string>();
+    if (!profile) return ids;
+
+    for (const { id, key } of categories) {
+        if (key && yahooBuildWeight(profile, key) > TUNER_NEUTRAL) ids.add(id);
+    }
+
+    return ids;
+}
+
+/** Compare season rates in display order. A weaker rate only hurts an emphasized category. */
+export function yahooPlayerImpact(
     categories: YahooCategory[],
     player: YahooProduction,
     rosterRates: YahooValues,
-    profile: DraftProfile | null
+    priorityIds: ReadonlySet<string>
 ) {
     const strengths = [];
+    const weaknesses: YahooCategory[] = [];
     let comparable = false;
+    let measuredPriority = false;
 
     for (const category of categories) {
         if (!category.key) continue;
@@ -33,16 +46,19 @@ export function yahooPlayerStrengths(
         const baseline = valueFor(rosterRates, category.id);
         if (rate === null || baseline === null) continue;
 
+        const priority = priorityIds.has(category.id);
         comparable = true;
-        if (directionalDelta(category, rate - baseline) <= 0) continue;
+        measuredPriority ||= priority;
 
-        const priority = profile !== null && yahooBuildWeight(profile, category.key) > TUNER_NEUTRAL;
-        strengths.push({ category, priority });
+        const delta = directionalDelta(category, rate - baseline);
+        if (delta > 0) strengths.push({ category, priority });
+        if (delta < 0 && priority) weaknesses.push(category);
     }
 
     if (!comparable) return null;
 
-    return strengths.sort((a, b) => Number(b.priority) - Number(a.priority)).slice(0, 3);
+    strengths.sort((a, b) => Number(b.priority) - Number(a.priority));
+    return { strengths: strengths.slice(0, 3), weaknesses: measuredPriority ? weaknesses : null };
 }
 
 function rosterStrategyAction(

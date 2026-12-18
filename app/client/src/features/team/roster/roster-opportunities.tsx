@@ -1,3 +1,4 @@
+import { StatPlaceholder } from '../workspace/league-loading';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 import { isPercent, signedGap } from '@/shared/formatting/format-stats';
 import type { YahooRosterOpportunity } from '@draft-duck/core';
@@ -11,9 +12,23 @@ function rateLabel(category: YahooRosterOpportunity['category'], rate: number | 
     return isPercent(category) ? percentRateFormat.format(rate) : gapFormat.format(rate);
 }
 
-function OpportunityRows({ rows, label }: { rows: YahooRosterOpportunity[]; label: string }) {
+function OpportunityRows({
+    rows,
+    label,
+    loading = false
+}: {
+    rows: YahooRosterOpportunity[];
+    label: string;
+    loading?: boolean;
+}) {
     return (
-        <Table aria-label={label} className='text-sm tabular-nums'>
+        <Table aria-label={label} aria-busy={loading} className='min-w-[18rem] table-fixed text-sm tabular-nums'>
+            <colgroup>
+                <col className='w-1/5' />
+                <col className='w-[28%]' />
+                <col />
+                <col />
+            </colgroup>
             <TableHeader className='bg-muted'>
                 <TableRow>
                     <TableHead scope='col' className='px-1.5 sm:px-2'>
@@ -31,6 +46,22 @@ function OpportunityRows({ rows, label }: { rows: YahooRosterOpportunity[]; labe
                 </TableRow>
             </TableHeader>
             <TableBody>
+                {loading && (
+                    <TableRow aria-hidden='true'>
+                        <TableHead>
+                            <StatPlaceholder />
+                        </TableHead>
+                        <TableCell className='text-right'>
+                            <StatPlaceholder />
+                        </TableCell>
+                        <TableCell className='text-right'>
+                            <StatPlaceholder />
+                        </TableCell>
+                        <TableCell className='text-right'>
+                            <StatPlaceholder />
+                        </TableCell>
+                    </TableRow>
+                )}
                 {rows.map((row) => (
                     <TableRow key={row.category.id}>
                         <TableHead scope='row' className='px-1.5 font-semibold whitespace-normal wrap-anywhere sm:px-2'>
@@ -112,7 +143,9 @@ export function RosterOpportunities({
                     {notice}
                 </p>
             )}
-            {gaps.length > 0 && <OpportunityRows rows={gaps} label='Gaps to the league median' />}
+            {(gaps.length > 0 || loading) && (
+                <OpportunityRows rows={gaps} label='Gaps to the league median' loading={loading && !gaps.length} />
+            )}
             {competitive.length > 0 && (
                 <details className='border-t border-border'>
                     <summary className='min-h-11 cursor-pointer py-3 text-sm font-medium'>

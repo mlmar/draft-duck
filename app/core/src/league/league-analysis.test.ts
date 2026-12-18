@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-    yahooPlayerStrengths,
+    yahooPlayerImpact,
+    yahooPlayerPriorityIds,
     analyzeYahooRosterBuild,
     analyzeYahooRosterScenario,
     categoryRankPercentiles,
@@ -715,7 +716,8 @@ describe('weighted roster verdict', () => {
     });
 });
 
-describe('player strengths within the roster', () => {
+describe('player impact within the roster', () => {
+    const noPriorities = yahooPlayerPriorityIds([], null);
     const categories = [fieldGoals, points, assists, turnovers];
     const player = drop('guard', { '12': 25, '15': 8, '19': 1 }, { fgPct: { made: 6, attempted: 10 } });
     const rates = { '5': 0.5, '12': 18, '15': 4, '19': 2 };
@@ -723,26 +725,52 @@ describe('player strengths within the roster', () => {
     it('puts saved priorities first and caps strengths in display order', () => {
         const saved: DraftProfile = { ...profile, intensity: { tov: 1.5, pts: 2 }, stances: { pts: 'punt' } };
 
-        expect(yahooPlayerStrengths(categories, player, rates, saved)).toEqual([
+        expect(
+            yahooPlayerImpact(categories, player, rates, yahooPlayerPriorityIds(categories, saved))?.strengths
+        ).toEqual([
             { category: turnovers, priority: true },
             { category: fieldGoals, priority: false },
             { category: points, priority: false }
         ]);
-        expect(yahooPlayerStrengths(categories, player, rates, null)?.map((row) => row.category)).toEqual([
-            fieldGoals,
-            points,
-            assists
-        ]);
+        expect(
+            yahooPlayerImpact(categories, player, rates, noPriorities)?.strengths.map((row) => row.category)
+        ).toEqual([fieldGoals, points, assists]);
+    });
+
+    it('reports all weaker priorities, accounting for attempts and lower-is-better stats', () => {
+        const priorities = yahooPlayerPriorityIds(categories, {
+            ...profile,
+            intensity: { fgPct: 2, pts: 2, ast: 2, tov: 2 }
+        });
+        const betterRoster = { '5': 0.7, '12': 27, '15': 9, '19': 0.5 };
+
+        expect(yahooPlayerImpact(categories, player, betterRoster, priorities)?.weaknesses).toEqual(categories);
+        expect(yahooPlayerImpact(categories, player, rates, priorities)?.weaknesses).toEqual([]);
+    });
+
+    it('excludes punts, disabled categories, neutral weights, ties and unmeasured rates', () => {
+        const priorities = yahooPlayerPriorityIds(categories, {
+            ...profile,
+            enabledCats: ['pts', 'ast', 'tov'],
+            intensity: { fgPct: 2, pts: 2, tov: 1.5 },
+            stances: { pts: 'punt' }
+        });
+
+        expect([...priorities]).toEqual([turnovers.id]);
+        expect(yahooPlayerImpact(categories, player, { '12': 30, '15': 10, '19': 1 }, priorities)?.weaknesses).toEqual(
+            []
+        );
+        expect(yahooPlayerImpact(categories, player, { '12': 30 }, priorities)?.weaknesses).toBeNull();
     });
 
     it('distinguishes missing evidence from ties and recomputes against changed rates', () => {
         const noShots = drop('wing', { '5': 1 }, { fgPct: { made: 0, attempted: 0 } });
 
-        expect(yahooPlayerStrengths(categories, noShots, rates, null)).toBeNull();
-        expect(yahooPlayerStrengths(categories, player, {}, null)).toBeNull();
+        expect(yahooPlayerImpact(categories, noShots, rates, noPriorities)).toBeNull();
+        expect(yahooPlayerImpact(categories, player, {}, noPriorities)).toBeNull();
 
-        expect(yahooPlayerStrengths(categories, player, { '12': 25, '19': 0.5 }, null)).toEqual([]);
-        expect(yahooPlayerStrengths(categories, player, { '12': 24 }, null)).toEqual([
+        expect(yahooPlayerImpact(categories, player, { '12': 25, '19': 0.5 }, noPriorities)?.strengths).toEqual([]);
+        expect(yahooPlayerImpact(categories, player, { '12': 24 }, noPriorities)?.strengths).toEqual([
             { category: points, priority: false }
         ]);
     });

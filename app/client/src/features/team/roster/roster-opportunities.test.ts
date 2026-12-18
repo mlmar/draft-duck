@@ -25,6 +25,17 @@ function renderOpportunities(scores: number[]) {
 }
 
 describe('roster opportunity gaps', () => {
+    it('uses the same column widths for skeletons and results', () => {
+        const loading = renderToStaticMarkup(
+            createElement(RosterOpportunities, { season: '2026', loading: true, headingRef: null })
+        );
+        const loaded = renderOpportunities([12, 16, 18, 20]);
+        const columns = /<colgroup>.*?<\/colgroup>/;
+
+        expect(loading).toContain('table-fixed');
+        expect(loading.match(columns)?.[0]).toBe(loaded.match(columns)?.[0]);
+    });
+
     it('shows both shortfalls and favorable turnover margins', () => {
         const html = renderOpportunities([12, 16, 18, 20]);
 

@@ -12,7 +12,7 @@ Fetch authorized details before comparisons. Accept a Team Lab snapshot only whe
 
 The Roster opportunities section compares current rates with the other teams’ median. Both this table and This week show signed gaps from the manager’s perspective. Positive is favorable, even for turnovers. A shooting gap of +3% means three percentage points. A dash means the comparison is unavailable.
 
-Your roster shows up to three categories where a player beats the roster rate. Starred categories have saved Yahoo build weights above neutral and come first, followed by other strengths in display order. Without a saved build no categories are starred. Scenario rows use the replacement samples and recalculated roster rates. After a replacement, search closes and focus moves to the swap comparison, which opens in a drawer below 768px.
+Your roster shows up to three categories where a player beats the roster rate. Green up arrows mark strengths in saved categories weighted above neutral. These come first, followed by other strengths in display order. Rose down arrows mark every measured priority where the player performs worse than the roster. Fewer turnovers count as better. Without saved priorities, only plain strengths appear. Scenario rows use the replacement samples and recalculated roster rates. After a replacement, search closes and focus moves to the swap comparison, which opens in a drawer below 768px.
 
 ## Failure, testing and limitations
 

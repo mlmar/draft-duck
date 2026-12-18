@@ -1,5 +1,5 @@
 import { orderedLeagueCategories } from '@/shared/categories/category-order';
-import { PlayerStrengths } from '../roster/player-strengths';
+import { PlayerImpact } from '../roster/player-impact';
 import { measureBuildImpact } from '@/features/team/scenarios/build-impact';
 import { PlayerSearchDrawer } from '@/features/team/scenarios/player-search-drawer';
 import { RosterBuildSettings } from '@/features/team/roster/roster-build-settings';
@@ -18,6 +18,7 @@ import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import {
     analyzeYahooRosterScenario,
     isYahooReserveSlot,
+    yahooPlayerPriorityIds,
     scoreYahooRosterFit,
     type DraftProfile,
     type NamedBuildId,
@@ -27,7 +28,7 @@ import {
     type YahooTeamLabSnapshot
 } from '@draft-duck/core';
 import { cn } from '@/shared/utils';
-import { Star, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import { RosterFitSummary } from '../roster/roster-fit-summary';
@@ -136,6 +137,9 @@ export function TeamLab({
             : undefined;
     const rosterRates = (scenario ?? actual)?.teams.find(({ teamKey }) => teamKey === league.userTeamKey)?.values;
     const orderedCategories = orderedLeagueCategories(categories);
+    const priorityIds = yahooPlayerPriorityIds(orderedCategories, hasSavedBuild ? profile : null);
+    const hasPriorities = priorityIds.size > 0;
+    const rosterColumns = hasPriorities ? 'md:grid-cols-3' : 'md:grid-cols-2';
     const samples = new Map(snapshot?.roster.map((entry) => [entry.playerKey, entry]));
 
     const impact =
@@ -371,15 +375,27 @@ export function TeamLab({
                         {roster.length > 0 ? (
                             <>
                                 <p className='mt-0 mb-2 text-sm text-muted-foreground'>
-                                    Up to three categories where each player beats your roster’s season rate.
-                                    {hasSavedBuild && (
-                                        <span className='inline-flex items-center gap-1 text-primary'>
-                                            <Star className='ml-1 size-3.5 fill-current' aria-hidden='true' /> Build
-                                            priority
-                                        </span>
-                                    )}
+                                    Strengths show up to three categories where a player beats the roster average.
+                                    {hasPriorities &&
+                                        ' Arrows show where a player helps or hurts your build priorities.'}
                                 </p>
-                                <ul className='panel-surface m-0 list-none divide-y divide-border px-3 sm:px-4'>
+                                <ul
+                                    className='panel-surface m-0 list-none divide-y divide-border px-3 sm:px-4'
+                                    aria-busy={loading}
+                                >
+                                    {!open && (
+                                        <li
+                                            aria-hidden='true'
+                                            className={cn(
+                                                'hidden gap-2 py-2 text-sm font-medium text-muted-foreground md:grid',
+                                                rosterColumns
+                                            )}
+                                        >
+                                            <span>Player</span>
+                                            <span>Strengths</span>
+                                            {hasPriorities && <span>Hurts build</span>}
+                                        </li>
+                                    )}
                                     {roster.map((entry) => {
                                         const replacement = replacements.get(entry.playerKey);
                                         const slot = samples.get(entry.playerKey);
@@ -408,7 +424,8 @@ export function TeamLab({
                                                 <div
                                                     className={cn(
                                                         'grid min-w-0 items-center gap-1',
-                                                        !open && 'sm:grid-cols-2'
+                                                        !open && 'md:gap-2',
+                                                        !open && rosterColumns
                                                     )}
                                                 >
                                                     <div>
@@ -420,12 +437,13 @@ export function TeamLab({
                                                             {notes}
                                                         </span>
                                                     </div>
-                                                    <PlayerStrengths
+                                                    <PlayerImpact
                                                         sample={replacement?.sample ?? slot?.sample}
                                                         included={included}
                                                         categories={orderedCategories}
                                                         rates={rosterRates}
-                                                        profile={hasSavedBuild ? profile : null}
+                                                        priorityIds={priorityIds}
+                                                        stacked={open}
                                                         loading={loading}
                                                     />
                                                 </div>
