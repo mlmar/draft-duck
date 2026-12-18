@@ -1,8 +1,8 @@
-import { PageMasthead } from '@/components/app-chrome';
-import { YahooConnection } from '@/components/team/yahoo-connection';
-import { PageShell } from '@/components/page-shell';
-import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
-import { seoMeta } from '@/lib/seo';
+import { PageMasthead } from '@/shared/ui/app-chrome';
+import { YahooConnection } from '@/features/team/connection/yahoo-connection';
+import { PageShell } from '@/shared/ui/page-shell';
+import { useHydratedProfile } from '@/build/persistence/use-hydrated-profile';
+import { seoMeta } from '@/shared/seo';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect } from 'react';
 

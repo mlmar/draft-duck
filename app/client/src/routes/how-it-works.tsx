@@ -1,9 +1,9 @@
-import { PageMasthead } from '@/components/app-chrome';
-import { LinkButton } from '@/components/link-button';
-import { PageShell } from '@/components/page-shell';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { useHydratedProfile } from '@/hooks/use-hydrated-profile';
-import { seoMeta } from '@/lib/seo';
+import { PageMasthead } from '@/shared/ui/app-chrome';
+import { LinkButton } from '@/shared/ui/link-button';
+import { PageShell } from '@/shared/ui/page-shell';
+import { Card, CardContent, CardHeader } from '@/shared/ui/card';
+import { useHydratedProfile } from '@/build/persistence/use-hydrated-profile';
+import { seoMeta } from '@/shared/seo';
 import { createFileRoute } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
 

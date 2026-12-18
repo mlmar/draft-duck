@@ -12,3 +12,6 @@ dist
 coverage
 .astro
 .impeccable/review/
+
+# Local browser verification snapshots
+.playwright-cli/

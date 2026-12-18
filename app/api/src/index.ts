@@ -1,5 +1,5 @@
 import { buildApp } from './app.ts';
-import { yahooAuthFromEnv } from './yahoo/auth.ts';
+import { yahooAuthFromEnv } from './yahoo/auth/config.ts';
 
 // Cloud Run injects PORT. Local .env keeps API_PORT=3300.
 const PORT = readPort('PORT') ?? readPort('API_PORT') ?? 3300;

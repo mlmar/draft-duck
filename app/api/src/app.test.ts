@@ -1,3 +1,4 @@
+import { rankResponseSchema } from '@draft-duck/core';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildApp } from './app.ts';
@@ -15,6 +16,9 @@ test('/rank accepts legacy and sparse profiles and reports invalid fields in its
     assert.ok(legacy.json().players.length > 0);
     assert.equal(sparse.statusCode, 200);
     assert.ok(sparse.json().players.length > 0);
+
+    assert.deepEqual(rankResponseSchema.parse(legacy.json()), legacy.json());
+    assert.deepEqual(rankResponseSchema.parse(sparse.json()), sparse.json());
 
     const invalid = await rank({ ...profile, stances: { unknown: 'punt' }, intensity: { pts: 4 } });
     const body = invalid.json();

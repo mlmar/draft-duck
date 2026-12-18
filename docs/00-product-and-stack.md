@@ -1,130 +1,45 @@
 # 00 — Product and stack
 
-## Goal
+Draft Duck has two workflows that share a build. The public Draft board ranks a fixed season of NBA players. Team uses a read-only Yahoo connection to analyze the manager’s current league. A saved build can guide both workflows without storing Yahoo identifiers or credentials.
 
-Lock the product loop, TypeScript stack, repo layout, and HTTP sketch so later milestones do not re-litigate architecture.
+## Ownership
 
-## Product loop
+| Workspace    | Responsibilities                                                                                       | Boundary                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `app/client` | TanStack Start routes, React views, TanStack Query requests, Zustand profile state and browser storage | Import browser-safe domain code from `@draft-duck/core`. Keep view preferences separate from ranking inputs.                     |
+| `app/api`    | Fastify HTTP, startup data loading, OAuth, Supabase session storage and Yahoo requests                 | Validate external inputs. Authorize league access before returning private data. Import CSV support from `@draft-duck/core/csv`. |
+| `app/core`   | Profile validation, ranking, draft order and Yahoo category analysis                                   | Keep scoring independent of HTTP and browser state. The Node-only CSV provider implements `PlayerStatsProvider`.                 |
 
-```text
-quiz → DraftProfile JSON
-CSV  → player universe
-profile + operator weights + universe → weighted z-score table
-optional draft assistance → same list, sliced into round buckets
-```
+The [client build](../app/client/vite.config.ts) prerenders home, the legacy About redirect, How it works and onboarding. GitHub Pages serves the app at `/draft-duck/`. Direct visits to `/draft` and `/team` use the SPA shell copied to `404.html`. The initial React tree must match that shell before adding route-specific navigation.
 
-No accounts. Quiz + profile live in `localStorage`. Analysis is **pure math** with two weight layers (operator + profile). Narrative AI is a no-op hook only (see [M5-extensibility.md](M5-extensibility.md)).
+## Build lifecycle
 
-## In scope for this document
+Choosing a preset on home saves it and opens Team. Custom builds and guided questions go through `/onboard`. Saving there also opens Team. Draft can open independently with a default build.
 
-- Locked stack and package layout
-- TanStack Start SPA plus selective prerender
-- Fastify as the only ranking HTTP surface
-- Shared Zod schemas in `app/core`
-- Explicit non-goals
+The [profile store](../app/client/src/build/persistence/draft-profile.ts) reads plain JSON from `localStorage` under `dd.draftProfile` once after mount. The [shared schema](../app/core/src/profile/schema.ts) supplies legacy defaults. Invalid saved data is discarded when possible. A blocked read leaves storage untouched. A failed edit keeps the previous build visible and lets the caller offer a retry.
 
-## Out of scope
+## Public API
 
-- Implementing the app
-- Ranking formulas (see [M2-ranking-engine.md](M2-ranking-engine.md))
-- Quiz copy and screen list (see [M3-onboarding.md](M3-onboarding.md))
+| Method | Path       | Contract                                                                                                    |
+| ------ | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| GET    | `/health`  | Returns `{ ok: true }`.                                                                                     |
+| GET    | `/players` | Returns the filtered per-game universe in `players`.                                                        |
+| POST   | `/rank`    | Accepts `{ profile }` and returns `{ players }`. Invalid profiles produce HTTP 400 with field-level issues. |
 
-## Stack (locked)
+The API loads the three 2025–26 views from `app/data` once at startup. Restart it after replacing CSVs. `CSV_PATH` overrides only the per-game file. Each view uses the Basketball-Reference `Player-additional` identifier to join players across modes.
 
-All TypeScript. No Python, no Next.js, no database in v1.
+The [ranker](M2-ranking-engine.md) scores each view independently. The saved ranking basis selects board order. The display preference can show another view’s raw stats without reranking. Draft slot, search and grouping operate on the original ranks. Historical seasons support [offline experiments](experiments/ranking/README.md).
 
-### `app/client` — TanStack Start (SPA + selective SSG)
+## Yahoo workspace
 
-Client-side Start app. Fastify still owns ranking HTTP. Do not add Start server functions for `/rank`.
+The browser keeps the Yahoo session and league selection in the current tab. Fastify handles `/auth/yahoo/*` and protected `/yahoo/leagues` reads. The [adapter](../app/api/src/yahoo/provider/client.ts) normalizes provider data, [transport](../app/api/src/yahoo/provider/transport.ts) owns timeouts and retries, and [sample collection](../app/api/src/yahoo/provider/player-samples.ts) chooses a common statistical basis for comparisons.
 
-- **SPA mode.** The app hydrates on the client. `/draft` is not prerendered: it needs `localStorage` and `POST /rank`.
-- **Prerender only the public/entry pages and legacy guide redirect:** `/`, `/about`, `/how-it-works`, `/onboard`. Route discovery and link crawling are disabled.
-- **File routes** in `src/routes/*.tsx`. TanStack Router owns navigation.
-- **Keep:** TanStack Query (API calls), Zustand (`localStorage` persist), Tailwind.
-- Quiz/draft stay multi-step React trees inside `/onboard` and `/draft`. Do not create a route per quiz question.
+Team supports NBA head-to-head category leagues. Roster changes are hypothetical. Production disables add/drop recommendations. See the [deployment guide](deploy.md) for optional Yahoo and Supabase configuration.
 
-Routes:
+## Change standards
 
-- `/` — home / start onboarding (prerender)
-- `/about` — static redirect to `/how-it-works`
-- `/how-it-works` — what Draft Duck does and how to use it (prerender)
-- `/onboard` — quiz entry (prerender the first step; persist hydrates after mount)
-- `/draft` — ranked board (SPA only)
-- `/cats` — CAT glossary (optional; can wait until copy exists)
-
-### `app/api` — Fastify
-
-Thin HTTP over `app/core`. Zod-validate request bodies in handlers (or a Fastify Zod serializer). Enable CORS for the client origin in dev.
-
-Ranking is **not** done in Start server functions or server routes. Fastify stays the API so a later NBA fetch does not live in the static site. Start SSR as a ranking host is out of v1.
-
-### `app/core`
-
-Player types, `CsvProvider`, z-score ranker, operator weights JSON, `DraftProfile` Zod schema, no-op `SuggestionHook`. Vitest goldens live here.
-
-### Tooling
-
-- npm workspaces at the repo root
-- `csv-parse` for [`app/data/25_26_per_game.csv`](../app/data/25_26_per_game.csv)
-- Vitest on `app/core` (ranker). Client tests later
-
-### Not in v1
-
-Auth, DB, AI copy, live NBA fetch, Python, external provider, auction drafts. Docker is Cloud Run deploy infra only. See [deploy.md](deploy.md).
-
-## Repo layout (target)
-
-```text
-draft-duck/
-  app/
-    client/              # TanStack Start
-    api/                 # Fastify
-    core/                # ingest + ranker + Zod
-      config/
-        category-weights.json
-        ranker.json
-    data/                # 25_26_*.csv (source of truth for v1)
-  docs/
-```
-
-Root `package.json` workspaces: `app/client`, `app/api`, `app/core`.
-
-## Data contract
-
-- The current API loads all three 2025–26 CSV views. `DraftProfile.dataMode` selects which view provides the ranking and displayed stats; other views supply sleeper/dud tags. Historical 2023–24 and 2024–25 files are used only by the offline [ranking experiment](experiments/ranking/README.md).
-- Stable id: Basketball-Reference `Player-additional` (e.g. `doncilu01`). Do not invent external provider ids.
-- Standard 9-cat: `PTS`, `TRB`, `AST`, `STL`, `BLK`, `3P`, `FG%`, `FT%`, `TOV`.
-- Provider interface: `PlayerStatsProvider.load(): Promise<PlayerSeason[]>`.
-    - v1: `CsvProvider`
-    - later: `NbaApiProvider` stub in M5
-
-## API sketch
-
-All JSON. Prefix `/api` is optional; pick one in M1 and keep it.
-
-| Method | Path      | Body                        | Response                      |
-| ------ | --------- | --------------------------- | ----------------------------- |
-| `GET`  | `/health` | —                           | `{ ok: true }`                |
-| `POST` | `/rank`   | `{ profile: DraftProfile }` | `{ players: RankedPlayer[] }` |
-
-`RankedPlayer` includes `playerId`, identity fields, selected-view cats and per-cat z-scores, `composite`, `rank`, `fitRank`, and `consensusRank`. Exact field descriptions are in M2.
-
-`GET /players` is optional in M1 for debugging the ingested universe; not required for the product loop.
-
-## Non-goals (whole product, not just v1 of this doc)
-
-- external provider OAuth / current team / live league
-- User accounts
-- Simulating other teams’ draft brains
-- Replacement-level / positional scarcity (later, not M2)
-- Auction drafts
-
-## Acceptance checks
-
-- A new contributor can name the three packages and which process owns ranking HTTP.
-- Prerender vs SPA split is unambiguous: `/`, `/about`, `/how-it-works`, `/onboard` are static HTML; `/draft` is client-only.
-- `DraftProfile` has no vendor ids.
-
-## Suggested build order
-
-This document is the lock file. Implement starting at [M1-foundation.md](M1-foundation.md).
+- Change shared contracts in core first. Exercise an affected consumer and a failure or compatibility case. Preserve legacy profiles and document any migration.
+- When changing ranking math, check order, exact contributions and cross-mode joins. Keep historical experiment records intact. Reproduce reports in an isolated copy and compare results separately from runtime and source hashes.
+- Keep private responses out of caches and logs. Test Yahoo behavior with fixtures, including provider failures.
+- Update this overview for ownership or workflow changes, the ranking spec for scoring changes and the deployment guide for environment changes. Dated plans and milestone descriptions retain historical decisions.
+- Follow the [contributor checks](README.md#contributor-checks). For shell or persistence changes, also cold-open the built routes under the Pages base path and check the console for hydration errors.

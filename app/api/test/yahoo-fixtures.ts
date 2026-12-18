@@ -1,4 +1,4 @@
-import type { CallbackCompletion, YahooAttempt, YahooSession, YahooTokenStore } from '../src/yahoo/token-store.ts';
+import type { CallbackCompletion, YahooAttempt, YahooSession, YahooTokenStore } from '../src/yahoo/auth/token-store.ts';
 
 type AttemptRecord = YahooAttempt & {
     status: 'pending' | 'consuming' | 'complete' | 'claimed' | 'failed';

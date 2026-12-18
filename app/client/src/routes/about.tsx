@@ -1,7 +1,7 @@
-import { LinkButton } from '@/components/link-button';
-import { PageShell } from '@/components/page-shell';
-import { viteBase } from '@/lib/base-path';
-import { seoMeta } from '@/lib/seo';
+import { LinkButton } from '@/shared/ui/link-button';
+import { PageShell } from '@/shared/ui/page-shell';
+import { viteBase } from '@/shared/base-path';
+import { seoMeta } from '@/shared/seo';
 import { createFileRoute } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/about')({

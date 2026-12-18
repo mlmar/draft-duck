@@ -1,8 +1,8 @@
-import { DraftBoard } from '@/components/draft/draft-board';
-import type { CatValueMode } from '@/components/draft/player-table';
-import { PageShell } from '@/components/page-shell';
-import { seoMeta } from '@/lib/seo';
-import { searchString } from '@/lib/search';
+import { DraftBoard } from '@/features/draft/board/draft-board';
+import type { CatValueMode } from '@/features/draft/model/table';
+import { PageShell } from '@/shared/ui/page-shell';
+import { seoMeta } from '@/shared/seo';
+import { searchString } from '@/shared/search';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 
 export type DraftSearch = {

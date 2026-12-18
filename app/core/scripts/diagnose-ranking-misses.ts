@@ -4,8 +4,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { parse } from 'csv-parse/sync';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
-import { CsvProvider } from '../src/csv-provider.ts';
-import { CANDIDATES, candidateOrder, outcomeValues, sourceBoards } from '../src/ranking-experiment.ts';
+import { CsvProvider } from '../src/adapters/csv/csv-provider.ts';
+import { CANDIDATES, candidateOrder, outcomeValues, sourceBoards } from '../experiments/ranking-experiment.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const resultsPath = fileURLToPath(new URL('../../../docs/experiments/ranking/results.json', import.meta.url));
@@ -25,9 +25,10 @@ for (const [from, to] of [
     ['23_24', '24_25'],
     ['24_25', '25_26']
 ]) {
-    const paths = ['per_game', 'per_36', 'totals'] as const;
     const [perGame, per36, totals, future] = await Promise.all([
-        ...paths.map((mode) => new CsvProvider(`${root}app/data/${from}_${mode}.csv`).load()),
+        new CsvProvider(`${root}app/data/${from}_per_game.csv`).load(),
+        new CsvProvider(`${root}app/data/${from}_per_36.csv`).load(),
+        new CsvProvider(`${root}app/data/${from}_totals.csv`).load(),
         new CsvProvider(`${root}app/data/${to}_per_game.csv`, { minGames: 0 }).load()
     ]);
     const boards = sourceBoards({ perGame, per36, totals });

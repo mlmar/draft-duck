@@ -1,7 +1,7 @@
-import { AppFrame } from '@/components/app-frame';
-import { LinkButton } from '@/components/link-button';
-import { PendingFallback } from '@/components/pending-fallback';
-import { PageShell } from '@/components/page-shell';
+import { AppFrame } from '@/app/shell/app-frame';
+import { LinkButton } from '@/shared/ui/link-button';
+import { PendingFallback } from '@/app/shell/pending-fallback';
+import { PageShell } from '@/shared/ui/page-shell';
 import appCss from '@/styles/global.css?url';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router';

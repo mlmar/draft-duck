@@ -3,19 +3,15 @@ export type { ArchetypeId, CatKey, CatStance, DataMode, DraftProfile, PlayerSeas
 export { ARCHETYPE_IDS, CAT_KEYS, CAT_LABELS, DATA_MODES } from './types.ts';
 export {
     analyzeYahooRosterBuild,
-    analyzeYahooRosterScenario,
-    categoryRankPercentiles,
-    compareMatchupCategories,
-    compareYahooMatchupGaps,
     compareYahooRosterOpportunities,
-    prepareYahooSwapAdvice,
-    rankSeasonCategories,
-    recommendYahooSwaps,
-    scoreYahooRosterFit,
-    yahooBuildWeight
-} from './league-analysis.ts';
-export type { YahooRosterOpportunity } from './league-analysis.ts';
-export { isYahooReserveSlot } from './league-data.ts';
+    type YahooRosterOpportunity
+} from './league/roster.ts';
+export { analyzeYahooRosterScenario, measureRosterImpact } from './league/scenarios.ts';
+export { categoryRankPercentiles, rankSeasonCategories, yahooBuildWeight } from './league/categories.ts';
+export { compareMatchupCategories, compareYahooMatchupGaps } from './league/matchup.ts';
+export { prepareYahooSwapAdvice, recommendYahooSwaps } from './league/advice.ts';
+export { scoreYahooRosterFit, rosterStrength, comparableRosterFits } from './league/fit.ts';
+export { isYahooReserveSlot } from './league/types.ts';
 export type {
     YahooAnalysisView,
     YahooCategory,
@@ -41,7 +37,7 @@ export type {
     YahooTeamLabSnapshot,
     YahooTeamStats,
     YahooValues
-} from './league-data.ts';
+} from './league/types.ts';
 export {
     ARCHETYPE_LABELS,
     NAMED_BUILD_IDS,
@@ -54,15 +50,21 @@ export {
     restoreSummary,
     stanceSummary,
     stancesForArchetype
-} from './named-builds.ts';
-export type { NamedBuild, NamedBuildId } from './named-builds.ts';
-export { ordinal, overallPick, overallPicksForDraft } from './draft-slot.ts';
-export type { OverallPickInput } from './draft-slot.ts';
-export { fitMarks, needCatFit, needCats, puntCats, whyCopy } from './need-fit.ts';
-export type { FitMark } from './need-fit.ts';
-export type { PlayerStatsProvider } from './provider.ts';
-export { draftProfileSchema, rankRequestSchema, profileWeight, LEAGUE_SIZE_MIN, LEAGUE_SIZE_MAX } from './profile.ts';
-export type { RankRequest } from './profile.ts';
+} from './profile/named-builds.ts';
+export type { NamedBuild, NamedBuildId } from './profile/named-builds.ts';
+export { ordinal, overallPick, overallPicksForDraft } from './draft/draft-slot.ts';
+export type { OverallPickInput } from './draft/draft-slot.ts';
+export { fitMarks, needCatFit, needCats, puntCats, whyCopy } from './ranking/need-fit.ts';
+export type { FitMark } from './ranking/need-fit.ts';
+export type { PlayerStatsProvider } from './ranking/provider.ts';
+export {
+    draftProfileSchema,
+    rankRequestSchema,
+    profileWeight,
+    LEAGUE_SIZE_MIN,
+    LEAGUE_SIZE_MAX
+} from './profile/schema.ts';
+export type { RankRequest } from './profile/schema.ts';
 export {
     TUNER_COMPLEMENT,
     TUNER_MAX,
@@ -82,7 +84,7 @@ export {
     stancesMatchNamed,
     tunersForArchetype,
     tunersForStances
-} from './tuners.ts';
+} from './profile/tuners.ts';
 export {
     PLAYER_WALK_IDS,
     STATIC_WALK_IDS,
@@ -96,19 +98,19 @@ export {
     previewFromAnswers,
     tunerVector,
     walkQuestion
-} from './walk-questions.ts';
-export type { WalkChoice, WalkChoiceId, WalkQuestion } from './walk-questions.ts';
-export { DEFAULT_OPERATOR_WEIGHTS } from './operator-weights.ts';
-export { DEFAULT_AVAILABILITY_FLOOR } from './ranker-config.ts';
-export { mean, std, zScore } from './stats.ts';
-export { rank } from './ranker.ts';
-export type { RankOptions } from './ranker.ts';
-export { rankWithDataModeSignals } from './rank-modes.ts';
-export type { PlayerUniverses } from './rank-modes.ts';
-export { identitySuggestionHook } from './suggestion-hook.ts';
-export type { SuggestionHook } from './suggestion-hook.ts';
-export { partitionByRound } from './partition.ts';
-export type { RoundSection } from './partition.ts';
+} from './profile/walk-questions.ts';
+export type { WalkChoice, WalkChoiceId, WalkQuestion } from './profile/walk-questions.ts';
+export { DEFAULT_OPERATOR_WEIGHTS } from './ranking/operator-weights.ts';
+export { DEFAULT_AVAILABILITY_FLOOR } from './ranking/ranker-config.ts';
+export { mean, std, zScore } from './stats/stats.ts';
+export { rank } from './ranking/ranker.ts';
+export type { RankOptions } from './ranking/ranker.ts';
+export { rankWithDataModeSignals } from './ranking/rank-modes.ts';
+export type { PlayerUniverses } from './ranking/rank-modes.ts';
+export { identitySuggestionHook } from './ranking/suggestion-hook.ts';
+export type { SuggestionHook } from './ranking/suggestion-hook.ts';
+export { partitionByRound } from './draft/partition.ts';
+export type { RoundSection } from './draft/partition.ts';
 export {
     CAT_HIGHLIGHT_MODES,
     CAT_HIGHLIGHT_STRATEGIES,
@@ -120,11 +122,33 @@ export {
     heatFromScore,
     leagueZHighlight,
     teamNeedHighlight
-} from './cat-highlight.ts';
+} from './ranking/cat-highlight.ts';
 export type {
     CatHighlightInput,
     CatHighlightMode,
     CatHighlightResult,
     CatHighlightStrategy,
     HeatRamp
-} from './cat-highlight.ts';
+} from './ranking/cat-highlight.ts';
+
+export {
+    type RosterAction,
+    prioritizeRoster,
+    categoryBuildPriority,
+    rankRosterPresets,
+    summarizeRosterFit
+} from './league/strategy.ts';
+export {
+    rankResponseSchema,
+    sessionRequest,
+    sessionResponse,
+    opaqueToken,
+    leagueKeyPattern,
+    playerKeyPattern,
+    leagueParams,
+    recommendationsBody,
+    playerSearchBody,
+    playerStatsBody,
+    yahooResponses,
+    yahooFailure
+} from './contracts/http.ts';

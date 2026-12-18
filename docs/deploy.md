@@ -15,7 +15,7 @@ https://mlmar.github.io/draft-duck/  →  Cloud Run /rank, /auth/yahoo/*, and /y
 | `CLIENT_ORIGIN`     | `http://localhost:3000` | `https://mlmar.github.io`               |
 | `API_PORT` / `PORT` | `API_PORT=3300`         | Cloud Run injects `PORT` (usually 8080) |
 | `HOST`              | `127.0.0.1` (default)   | image sets `HOST=0.0.0.0`               |
-| `CSV_PATH`          | default `app/data/` CSV | same path inside the image              |
+| `CSV_PATH`          | per-game file only      | same path inside the image              |
 
 For local development, see [the Docker and native startup commands](../README.md#run-locally). Copy [`.env.example`](../.env.example) to `.env` if you need to configure the stack.
 

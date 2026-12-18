@@ -1,6 +1,6 @@
 # M5 — Extensibility
 
-**Status: seams only.** `PlayerStatsProvider` and the identity `SuggestionHook` exist. `NbaApiProvider`, external provider integration, auth, live stats, and AI suggestions are not implemented; the optional stub and environment switch below remain proposals.
+**Historical milestone.** The CSV provider and identity suggestion hook remain in use. Yahoo OAuth and league analysis now run separately from public ranking. See the [Yahoo workspace](00-product-and-stack.md#yahoo-workspace).
 
 ## Goal
 
