@@ -1,3 +1,4 @@
+import { yahooResponses } from '@draft-duck/core';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
@@ -13,10 +14,10 @@ import type {
     YahooSeason,
     YahooTeamLabSnapshot
 } from '@draft-duck/core';
-import { YahooTestStore } from '../../test/yahoo-fixtures.ts';
-import { yahooLeagueFixture, type YahooFixtureOptions } from '../../test/yahoo-league-fixtures.ts';
-import { buildApp } from '../app.ts';
-import { createYahooAuthService } from './auth.ts';
+import { YahooTestStore } from '../../../test/yahoo-fixtures.ts';
+import { yahooLeagueFixture, type YahooFixtureOptions } from '../../../test/yahoo-league-fixtures.ts';
+import { buildApp } from '../../app.ts';
+import { createYahooAuthService } from '../auth/service.ts';
 
 const leagueKey = '461.l.1200';
 const leaguePath = `/yahoo/leagues/${leagueKey}`;
@@ -877,4 +878,24 @@ test('returns a build or target explanation before any player reads', async (t) 
 
     assert.ok(requests.some((path) => path.endsWith('/scoreboard')));
     assert.ok(requests.every((path) => !path.includes('/players') && !path.endsWith('/stat_categories')));
+});
+
+test('league responses satisfy the contracts consumed by Team', async (t) => {
+    const { app, headers } = await fixture(t);
+    const get = async (suffix: string) => (await app.inject({ url: leaguePath + suffix, headers })).json();
+    const post = async (suffix: string, payload: Record<string, unknown>) =>
+        (await app.inject({ method: 'POST', url: leaguePath + suffix, headers, payload })).json();
+
+    const list = await app.inject({ url: '/yahoo/leagues', headers });
+    yahooResponses.leagues.parse(list.json());
+    yahooResponses.details.parse(await get(''));
+    yahooResponses.season.parse(await get('/season'));
+    yahooResponses.matchup.parse(await get('/matchup'));
+
+    const snapshot = yahooResponses.snapshot.parse(await get('/team-lab'));
+    yahooResponses.search.parse(await post('/player-search', { name: 'Fixture' }));
+    yahooResponses.stats.parse(
+        await post('/player-stats', { playerKey: '461.p.30', season: snapshot.season, source: snapshot.source })
+    );
+    yahooResponses.advice.parse(await post('/recommendations', { view: 'season', profile }));
 });

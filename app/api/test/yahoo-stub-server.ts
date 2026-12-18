@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { buildApp } from '../src/app.ts';
-import { createYahooAuthService } from '../src/yahoo/auth.ts';
-import type { YahooOAuthProvider } from '../src/yahoo/oauth-provider.ts';
+import { createYahooAuthService } from '../src/yahoo/auth/service.ts';
+import type { YahooOAuthProvider } from '../src/yahoo/auth/oauth-provider.ts';
 import { YahooTestStore } from './yahoo-fixtures.ts';
 import { yahooLeagueFixture } from './yahoo-league-fixtures.ts';
 

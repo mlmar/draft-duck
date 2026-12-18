@@ -1,23 +1,10 @@
-import {
-    compareMatchupCategories,
-    draftProfileSchema,
-    prepareYahooSwapAdvice,
-    rankSeasonCategories
-} from '@draft-duck/core';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { z } from 'zod';
-import { YahooSessionError, type YahooAuthOptions } from './auth.ts';
-import { YahooLeagueClient, yahooLeagueKeyPattern, yahooPlayerKeyPattern } from './client.ts';
-import { YahooLeagueError } from './transport.ts';
+import { YahooLeagueError } from '../errors.ts';
 
-const leagueParams = z.object({ leagueKey: z.string().max(32).regex(yahooLeagueKeyPattern) });
-const recommendationsBody = z.object({ view: z.enum(['season', 'matchup']), profile: draftProfileSchema });
-const playerSearchBody = z.object({ name: z.string().trim().min(2).max(80) });
-const playerStatsBody = z.object({
-    playerKey: z.string().max(32).regex(yahooPlayerKeyPattern),
-    season: z.string().regex(/^\d{4}$/),
-    source: z.enum(['season', 'average_season'])
-});
+import { leagueParams, playerSearchBody, playerStatsBody, recommendationsBody } from '@draft-duck/core';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { YahooSessionError, type YahooAuthOptions } from '../auth/service.ts';
+
+import { leagueService } from './service.ts';
 
 type YahooRoutesOptions = Pick<YahooAuthOptions, 'service'> & {
     fetcher?: typeof fetch;
@@ -33,7 +20,7 @@ export async function registerYahooLeagueRoutes(
         if (!service) throw new YahooSessionError(503);
 
         const accessToken = await service.getYahooAccessToken(request.headers.authorization);
-        return new YahooLeagueClient(accessToken, fetcher);
+        return leagueService(accessToken, fetcher, request.signal);
     }
 
     async function signedInLeague(request: FastifyRequest) {
@@ -43,8 +30,7 @@ export async function registerYahooLeagueRoutes(
             throw new YahooLeagueError(400, 'INVALID_LEAGUE', 'Invalid Yahoo league key.');
         }
 
-        const league = await yahoo.authorize(params.data.leagueKey);
-        return { yahoo, league };
+        return yahoo.authorize(params.data.leagueKey);
     }
 
     await app.register(
@@ -85,48 +71,45 @@ export async function registerYahooLeagueRoutes(
             });
 
             routes.get('/leagues/:leagueKey', async (request) => {
-                const { yahoo, league } = await signedInLeague(request);
-                return { ...(await yahoo.rosters(league)), addDropEnabled };
+                const league = await signedInLeague(request);
+                return { ...(await league.rosters()), addDropEnabled };
             });
 
             routes.get('/leagues/:leagueKey/season', async (request) => {
-                const { yahoo, league } = await signedInLeague(request);
-                const season = await yahoo.season(league);
-                return { ...season, ranks: rankSeasonCategories(season.categories, season.teams) };
+                const league = await signedInLeague(request);
+                return league.season();
             });
 
             routes.get('/leagues/:leagueKey/roster-build', async (request) => {
-                const { yahoo, league } = await signedInLeague(request);
-                return yahoo.rosterBuild(league);
+                const league = await signedInLeague(request);
+                return league.rosterBuild();
             });
 
             routes.get('/leagues/:leagueKey/team-lab', async (request) => {
-                const { yahoo, league } = await signedInLeague(request);
-                return yahoo.teamLab(league);
+                const league = await signedInLeague(request);
+                return league.teamLab();
             });
 
             routes.post('/leagues/:leagueKey/player-search', { bodyLimit: 2_048 }, async (request) => {
-                const { yahoo, league } = await signedInLeague(request);
+                const league = await signedInLeague(request);
                 const body = playerSearchBody.safeParse(request.body);
                 if (!body.success) throw new YahooLeagueError(400, 'INVALID_SEARCH', 'Enter a Yahoo player name.');
 
-                return { players: await yahoo.searchPlayers(league, body.data.name) };
+                return { players: await league.search(body.data.name) };
             });
 
             routes.post('/leagues/:leagueKey/player-stats', { bodyLimit: 2_048 }, async (request) => {
-                const { yahoo, league } = await signedInLeague(request);
+                const league = await signedInLeague(request);
                 const body = playerStatsBody.safeParse(request.body);
                 if (!body.success) throw new YahooLeagueError(400, 'INVALID_PLAYER', 'Choose a valid Yahoo player.');
 
                 const { playerKey, season, source } = body.data;
-                return yahoo.teamLabPlayerStats(league, playerKey, season, source);
+                return league.stats(playerKey, season, source);
             });
 
             routes.get('/leagues/:leagueKey/matchup', async (request) => {
-                const { yahoo, league } = await signedInLeague(request);
-                const matchup = await yahoo.matchup(league, { includeWeeklyRanks: true });
-                const results = compareMatchupCategories(matchup.categories, matchup.teams, league.userTeamKey);
-                return { ...matchup, results };
+                const league = await signedInLeague(request);
+                return league.matchup();
             });
 
             routes.post('/leagues/:leagueKey/recommendations', { bodyLimit: 16_384 }, async (request, reply) => {
@@ -143,28 +126,8 @@ export async function registerYahooLeagueRoutes(
                         .send({ code: 'INVALID_PROFILE', message: 'Choose a valid draft profile and view.' });
                 }
 
-                const { yahoo, league } = await signedInLeague(request);
-                const { view, profile } = body.data;
-                const userTeamKey = league.userTeamKey;
-                if (league.finished) return { recommendations: [], coverage: 'unavailable' };
-
-                // Resolve targets from credited results before reading player stats or scanning availability.
-                let season;
-                let matchup;
-                if (view === 'season') {
-                    const credited = await yahoo.season(league);
-                    season = { ...credited, ranks: rankSeasonCategories(credited.categories, credited.teams) };
-                } else {
-                    const credited = await yahoo.matchup(league);
-                    matchup = {
-                        ...credited,
-                        results: compareMatchupCategories(credited.categories, credited.teams, userTeamKey)
-                    };
-                }
-
-                const advice = prepareYahooSwapAdvice({ view, profile, userTeamKey, season, matchup });
-                if ('result' in advice) return advice.result;
-                return advice.recommend(await yahoo.swaps(league));
+                const league = await signedInLeague(request);
+                return league.advice(body.data);
             });
         },
         { prefix: '/yahoo' }

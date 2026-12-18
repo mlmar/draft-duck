@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
-import { YahooTestStore } from '../../test/yahoo-fixtures.ts';
-import { buildApp } from '../app.ts';
-import { createYahooAuthService, yahooAuthFromEnv } from './auth.ts';
+import { YahooTestStore } from '../../../test/yahoo-fixtures.ts';
+import { buildApp } from '../../app.ts';
+import { createYahooAuthService } from './service.ts';
+import { yahooAuthFromEnv } from './config.ts';
 import { createYahooOAuthProvider, YahooInvalidGrant, type YahooOAuthProvider } from './oauth-provider.ts';
 import { createYahooTokenStore } from './token-store.ts';
 
@@ -391,4 +392,17 @@ test('uses the Draft Duck schema for table reads, writes, and callback RPCs', as
     assert.equal(requests[1]?.headers.get('content-profile'), 'draft_duck');
     assert.equal(requests[2]?.headers.get('accept-profile'), 'draft_duck');
     assert.equal(requests[2]?.headers.get('authorization'), 'Bearer fixture-service-key');
+});
+
+test('rejects oversized ticket exchanges before attempting redemption', async (t) => {
+    const { app } = await fixture(t);
+
+    const response = await app.inject({
+        method: 'POST',
+        url: '/auth/yahoo/session',
+        payload: { claim: 'x'.repeat(2048) }
+    });
+
+    assert.equal(response.statusCode, 413);
+    assert.equal(response.headers['cache-control'], 'no-store');
 });

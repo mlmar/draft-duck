@@ -1,19 +1,10 @@
+import { YahooLeagueError } from '../errors.ts';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const API_ROOT = 'https://fantasysports.yahooapis.com/fantasy/v2/';
 const REQUEST_TIMEOUT_MS = 25_000;
 const READ_TIMEOUT_MS = 8_000;
 const RETRY_DELAYS_MS = [250, 500];
-
-export class YahooLeagueError extends Error {
-    constructor(
-        readonly statusCode: 400 | 401 | 403 | 422 | 502 | 503,
-        readonly code: string,
-        message: string
-    ) {
-        super(message);
-    }
-}
 
 export function invalidYahooResponse() {
     return new YahooLeagueError(502, 'YAHOO_UPSTREAM', 'Yahoo returned an unexpected league response.');
@@ -32,9 +23,10 @@ function retryAfterMs(header: string | null) {
 }
 
 /** Share provider retry and throttle state across the reads for one incoming request. */
-export function createYahooRead(accessToken: string, fetcher: typeof fetch) {
+export function createYahooRead(accessToken: string, fetcher: typeof fetch, requestSignal?: AbortSignal) {
     // All constituent reads share a deadline, so paging cannot hold a route open indefinitely.
-    const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const deadline = requestSignal ? AbortSignal.any([requestSignal, timeout]) : timeout;
     const expiresAt = performance.now() + REQUEST_TIMEOUT_MS;
     let throttledUntil = 0;
 

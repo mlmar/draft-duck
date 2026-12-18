@@ -1,5 +1,5 @@
+import { YahooLeagueError } from '../errors.ts';
 import type { YahooCategory, YahooLabPlayerSample, YahooSeasonStatSource } from '@draft-duck/core';
-import { YahooLeagueError } from './transport.ts';
 
 const PLAYER_STAT_BATCH_SIZE = 10;
 const PLAYER_STAT_CONCURRENCY = 2;

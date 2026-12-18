@@ -24,3 +24,6 @@ gha-creds-*.json
 .DS_Store
 coverage
 .astro
+
+app/core/experiments
+app/core/scripts
