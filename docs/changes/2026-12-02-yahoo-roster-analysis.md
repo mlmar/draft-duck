@@ -22,12 +22,12 @@ The roster chart joins the league's current roster slots to request-local batche
 
 ## Surfaces touched
 
-- `/team` roster chart, category results, league comparison, and advice. [Workspace](../../app/client/src/components/team/league-workspace.tsx) · [Chart](../../app/client/src/components/team/roster-build-chart.tsx) · [Results and advice](../../app/client/src/components/team/league-results.tsx)
-- Authenticated Yahoo reads and shared scoring. [Fastify routes](../../app/api/src/yahoo/routes.ts) · [Yahoo adapter](../../app/api/src/yahoo/client.ts) · [Core analysis](../../app/core/src/league-analysis.ts)
+- `/team` roster chart, category results, league comparison, and advice. [Workspace](https://github.com/mlmar/draft-duck/blob/dcd60f7c01b78afc085312c70cd8d98a4b31713c/app/client/src/components/team/league-workspace.tsx) · [Chart](https://github.com/mlmar/draft-duck/blob/5df850d318ea5c42ba1bd3026680e5fead984ecd/app/client/src/components/team/roster-build-chart.tsx) · [Results and advice](https://github.com/mlmar/draft-duck/blob/dcd60f7c01b78afc085312c70cd8d98a4b31713c/app/client/src/components/team/league-results.tsx)
+- Authenticated Yahoo reads and shared scoring. [Fastify routes](https://github.com/mlmar/draft-duck/blob/40502bcbf278fc227f3be9bfb0fb0ecfa9d330de/app/api/src/yahoo/routes.ts) · [Yahoo adapter](https://github.com/mlmar/draft-duck/blob/40502bcbf278fc227f3be9bfb0fb0ecfa9d330de/app/api/src/yahoo/client.ts) · [Core analysis](https://github.com/mlmar/draft-duck/blob/cb4b3d77eca533e84b4f3f0a8110d1d27b01008c/app/core/src/league-analysis.ts)
 
 ## User-visible vs contract
 
-- `GET /yahoo/leagues/:leagueKey/roster-build` returns a `0–100` percentile or `null` by Yahoo stat ID, plus coverage. League details expose `addDropEnabled`. The recommendations endpoint returns `404 YAHOO_ADVICE_DISABLED` while the gate is off. [Shared types](../../app/core/src/league-data.ts)
+- `GET /yahoo/leagues/:leagueKey/roster-build` returns a `0–100` percentile or `null` by Yahoo stat ID, plus coverage. League details expose `addDropEnabled`. The recommendations endpoint returns `404 YAHOO_ADVICE_DISABLED` while the gate is off. [Shared types](https://github.com/mlmar/draft-duck/blob/9e6cf6913dd778024303ec616d89199a003272d2/app/core/src/league-data.ts)
 - The browser saves the build under `dd.draftProfile`. Yahoo responses stay in the active view and clear when it closes, or on sign-out or expiry.
 
 ## Known gaps

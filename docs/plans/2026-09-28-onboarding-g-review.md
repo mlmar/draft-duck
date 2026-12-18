@@ -14,13 +14,13 @@ This pass is the leftover review: comments on the dense blocks, a few correctnes
 
 ### 1. `presetTuner` must not treat Custom as Neutral
 
-[`app/core/src/tuners.ts`](../../app/core/src/tuners.ts). Custom has no preset. Today `custom` falls through to the Neutral 1 / 1.25 path if the 4th argument is omitted. `tunersForStances` special-cases Custom, so current callers are fine. The next `presetTuner(cat, stances, enabled)` on a Custom row will lie.
+[`app/core/src/tuners.ts`](https://github.com/mlmar/draft-duck/blob/e19a23fd678218c23947b32ebc1bb52dd22de5e6/app/core/src/tuners.ts). Custom has no preset. Today `custom` falls through to the Neutral 1 / 1.25 path if the 4th argument is omitted. `tunersForStances` special-cases Custom, so current callers are fine. The next `presetTuner(cat, stances, enabled)` on a Custom row will lie.
 
 Make Custom explicit: only Neutral (passed in) gets the complement default. Chip writes keep passing Need / Neutral / Punt. One comment: Custom has no preset. Test: `presetTuner` with `stances[cat] === 'custom'` and no 4th arg does not return 1.25 just because FT% is punted.
 
 ### 2. Name the walk classifier choices
 
-[`app/core/src/walk-questions.ts`](../../app/core/src/walk-questions.ts). Three branches need why-comments, same grain as `previewFromAnswers` (fold from Balanced, do not inverse-lerp).
+[`app/core/src/walk-questions.ts`](https://github.com/mlmar/draft-duck/blob/852ac8980eb7b406231c4a5a19ddacc0f516deb8/app/core/src/walk-questions.ts). Three branches need why-comments, same grain as `previewFromAnswers` (fold from Balanced, do not inverse-lerp).
 
 - Tie-break is gallery order: loop `NAMED_BUILD_IDS`, keep the first on equal distance. Name the `1e-12` slack or comment that `<=` would change Balanced vs Sniper ties.
 - Invisible builds are skipped. `'balanced'` is the fallback because Balanced is always visible. Snap Balanced in the quiz if the fallback ever matters.
@@ -30,7 +30,7 @@ No math change unless a test proves a tie is wrong.
 
 ### 3. Document the quiz adapter flags
 
-[`app/client/src/lib/quiz.ts`](../../app/client/src/lib/quiz.ts).
+[`app/client/src/lib/quiz.ts`](https://github.com/mlmar/draft-duck/blob/9e6cf6913dd778024303ec616d89199a003272d2/app/client/src/lib/quiz.ts).
 
 - `withArchetypeFromStances`: any Custom cat, or a named map that no longer matches, becomes `custom`. Home Custom stays `custom` even when every chip is Neutral, so it does not snap to Balanced.
 - `onboardPath`: `walkQuestionIds !== undefined` is a session flag, including `[]`. After snap those fields stay so League Back can undo. After persist they are gone, so a returning Fortress user is `named`. Clearing `walkQuestionIds` on snap would dump Back to Home and shrink the progress bar from 9 to 2.
@@ -39,7 +39,7 @@ Comments only. Do not drop walk fields on snap.
 
 ### 4. Label hydrate paths. Hide the restore banner on Not sure
 
-[`app/client/src/components/onboard/onboard-quiz.tsx`](../../app/client/src/components/onboard/onboard-quiz.tsx) mount effect.
+[`app/client/src/components/onboard/onboard-quiz.tsx`](https://github.com/mlmar/draft-duck/blob/796a251192588eebb8599167a862d72c65508782/app/client/src/components/onboard/onboard-quiz.tsx) mount effect.
 
 Comment the three entries: Not sure, Custom, named. Fourth: no eligible walk questions, snap Balanced, go League.
 
@@ -57,7 +57,7 @@ Tests: Back from League restores the last question and the previous bars. A seco
 
 ### 6. Chart ticks from core constants
 
-[`app/client/src/components/onboard/weight-chart.tsx`](../../app/client/src/components/onboard/weight-chart.tsx).
+[`app/client/src/components/onboard/weight-chart.tsx`](https://github.com/mlmar/draft-duck/blob/f303e0c24894f23871823119a64410842bc9f8e9/app/client/src/components/onboard/weight-chart.tsx).
 
 Import `TUNER_MAX`, `TUNER_NEED`, `TUNER_NEUTRAL`, `TUNER_PUNT` for the axis. Local copies will lie if the scale moves.
 

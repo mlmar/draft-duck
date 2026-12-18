@@ -32,7 +32,7 @@ export function OnboardQuiz() {
     const [saveError, setSaveError] = useState<string | null>(null);
 
     useEffect(() => {
-        // Snapshot the saved build on entry so further edits stay local until Finish.
+        // Snapshot the saved build on entry so further edits stay local until the manager saves.
         useDraftProfileStore.getState().hydrate();
         const profile = useDraftProfileStore.getState().profile;
         const restored = profile ? profileToBuildDraft(profile) : DEFAULT_BUILD_DRAFT;

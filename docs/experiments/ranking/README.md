@@ -1,5 +1,7 @@
 # Ranking experiment index
 
+Historical research on the deprecated [Draft rankings](../../M2-ranking-engine.md). These experiments do not measure [Yahoo roster fit](../../features/team.md).
+
 The [frozen protocol](protocol.md) specifies the hypotheses, population, candidate rules, outcome, metric, and decision criterion. The [test report](results.md) records every candidate on the development and holdout transitions, with numerical evidence in [results.json](results.json). [Exploratory diagnostics](exploratory-diagnostics.md) inspect notable misses without changing the frozen decision.
 
 The [2026-09-29 extension protocol](2026-09-29-extension-protocol.md) and [extension results](2026-09-29-extension-results.md) add 2021–22 and 2022–23 data, creating two earlier transition tests. Their [machine record](2026-09-29-extension-results.json) includes individual scores and input hashes. The previously selected 70/30 blend trails the strongest single-view baseline on both new 9-cat transitions, so it does not meet the extension's historical replication criterion.

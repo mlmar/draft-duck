@@ -6,7 +6,9 @@ Under `app/client/src/features/<capability>/` start with the main component. Add
 
 Use kebab-case files, PascalCase types and components, and use-prefixed React hooks. Name modules for their job. Colocate `*.test.ts` with the subject. Extract shared capabilities only when consumers need them. See [allowed dependencies](../architecture/README.md).
 
-## Worked examples
+## Documentation and examples
+
+Follow the [documentation ownership guide](../../CONTRIBUTING.md#keeping-documentation-current). Use the Yahoo example for current analysis work. The Draft examples illustrate maintenance of deprecated features.
 
 - **Draft display preference.** Extend the Draft model and board controls. Decide whether the value belongs in the URL, tab or device. Retain a fallback for blocked storage. Test restoration and confirm unchanged POST /rank count, ranks and focus.
 - **Ranking adjustment.** Update the [formula](../M2-ranking-engine.md) and core ranking module. Specify expected changes in contributions and ordering. Test ties, three modes and missing joined players. Compare injected rank responses and the board. Leave offline candidates out of production.

@@ -16,7 +16,7 @@ Extend the existing Cloud Run and GitHub Pages runtime, validate the integrated 
 
 ## 3. Verified findings
 
-[Deploy API](../../.github/workflows/deploy-api.yml) and [Deploy client](../../.github/workflows/deploy-client.yml) independently run on `main` pushes and manual dispatch. [Verify deploy](../../.github/workflows/verify-deploy.yml) runs tests, builds the Pages client and checks fallback files, and builds a Docker image without pushing. The [current deploy guide](../deploy.md) documents the build and publish folders and API origin. Confirm live app provisioning, schema exposure, and Cloud Run backend settings before release.
+[Deploy API](../../.github/workflows/deploy-api.yml) and [Deploy client](https://github.com/mlmar/draft-duck/blob/2f4ed61aca4c74c95148101b68cdd0755d1c9169/.github/workflows/deploy-client.yml) independently run on `main` pushes and manual dispatch. [Verify deploy](../../.github/workflows/verify-deploy.yml) runs tests, builds the Pages client and checks fallback files, and builds a Docker image without pushing. The [current deploy guide](../deploy.md) documents the build and publish folders and API origin. Confirm live app provisioning, schema exposure, and Cloud Run backend settings before release.
 
 ## 4. Units
 

@@ -36,19 +36,22 @@ function HowItWorksPage() {
                 <li className='pl-1'>
                     <h2 className='panel-title'>Choose priorities</h2>
                     <p className='mt-1 mb-0 text-muted-foreground'>
-                        Pick a preset or decide which categories to focus on.
+                        Start with a preset, answer a few questions or choose your own priorities. Your build stays in
+                        this browser.
                     </p>
                 </li>
                 <li className='pl-1'>
                     <h2 className='panel-title'>Connect Yahoo</h2>
                     <p className='mt-1 mb-0 text-muted-foreground'>
-                        See where your roster ranks in each league category.
+                        Connect a Yahoo NBA head-to-head categories league to see how your roster compares with the
+                        other teams.
                     </p>
                 </li>
                 <li className='pl-1'>
                     <h2 className='panel-title'>Test a move</h2>
                     <p className='mt-1 mb-0 text-muted-foreground'>
-                        Try a player swap in Draft Duck and see how your category ranks would change.
+                        Preview a player swap and see which categories you gain or give up. Make the actual move in
+                        Yahoo.
                     </p>
                 </li>
             </ol>
@@ -59,8 +62,9 @@ function HowItWorksPage() {
                 </CardHeader>
                 <CardContent>
                     <p className='m-0 text-muted-foreground'>
-                        Blocks are a priority, and your current roster rates rank sixth among eight teams with data.
-                        Season rank can differ because it uses season totals from Yahoo.
+                        Five teams have a higher blocks rate than your current roster. Open the Blocks row in Category
+                        strategy to compare your rate with the median of the other teams. If blocks are a priority, try
+                        a swap and check what it costs you in other categories.
                     </p>
                 </CardContent>
             </Card>
@@ -83,48 +87,81 @@ function HowItWorksPage() {
                 </h2>
                 <p className='m-0 text-muted-foreground'>
                     Draft Duck uses read-only access to your head-to-head categories league’s settings, rosters, stats,
-                    and results. Your build stays in this browser.
+                    and results. Draft Duck can’t change your lineup or make transactions.
                 </p>
                 <p className='m-0 text-muted-foreground'>
-                    You can end your Yahoo connection from <strong>Sign out</strong> in Team. Make roster moves in
-                    Yahoo.
+                    You can end your Yahoo connection from <strong>Sign out</strong> in Team.
                 </p>
             </section>
 
             <div className='divide-y divide-border border-y border-border'>
+                <details id='roster-rates' className='scroll-mt-4'>
+                    <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How to read your roster</summary>
+                    <div className='grid gap-2 pb-3 text-muted-foreground'>
+                        <p className='m-0'>
+                            <strong>Roster</strong> compares the season rates of players on each team today. A trade can
+                            change those rates immediately. <strong>Season</strong> ranks the totals Yahoo recorded for
+                            each team, including games before the trade.
+                        </p>
+                        <p className='m-0'>
+                            The gap compares your rate with the median of other eligible rosters. A positive gap favors
+                            you. For example, 46% shooting against 43% is a lead of three percentage points. A dash
+                            means there isn’t enough data for a comparison.
+                        </p>
+                        <p className='m-0'>
+                            Each player can show up to three strengths compared with your roster. Green up arrows
+                            highlight strengths in categories you weight above Neutral. Rose down arrows flag those
+                            priorities where the player trails your roster.
+                        </p>
+                    </div>
+                </details>
                 <details id='build-fit' className='scroll-mt-4'>
                     <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How to read build fit</summary>
                     <div className='grid gap-2 pb-3 text-muted-foreground'>
                         <p className='m-0'>
-                            <strong>Need</strong> gives a category more weight, <strong>Neutral</strong> keeps it in
-                            play, and <strong>Punt</strong> gives it zero weight. Yahoo still scores every league
-                            category.
+                            <strong>Need</strong> gives a category more weight than <strong>Neutral</strong>.{' '}
+                            <strong>Punt</strong> gives it zero weight in your fit score. Yahoo still scores every
+                            league category.
                         </p>
                         <p className='m-0'>
-                            <strong>Roster</strong> compares season rates across teams with available stats. Strong and
-                            Weak mark the top and bottom thirds. <strong>This week</strong> and <strong>Season</strong>{' '}
-                            use results recorded by Yahoo. Overall roster fit is an average of league percentiles
-                            weighted by your saved priorities. Best fit shows which preset scores highest for your
-                            current roster.
+                            Your fit score averages your league percentiles using those weights. Strong and Weak mark
+                            the top and bottom thirds. If a weighted category lacks a comparison, fit is unavailable.
+                        </p>
+                        <p className='m-0'>
+                            <strong>Your Build</strong> uses your saved priorities. <strong>Best fit</strong> identifies
+                            the highest-scoring preset for your roster. Use <strong>Compare builds</strong> to preview
+                            alternatives before applying one.
                         </p>
                     </div>
                 </details>
                 <details id='weekly-gaps' className='scroll-mt-4'>
                     <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How to read weekly gaps</summary>
-                    <p className='m-0 pb-3 text-muted-foreground'>
-                        Blue marks the leader in each category. The Gap column compares your margin with the range of
-                        league totals this week. Yellow means a close score, green a larger lead and red a larger
-                        deficit. Gaps up to 25% of the range are close, then moderate until 50%, large from 50% and huge
-                        from 75%. Fewer turnovers are better. Shooting gaps use percentage points.
-                    </p>
+                    <div className='grid gap-2 pb-3 text-muted-foreground'>
+                        <p className='m-0'>
+                            <strong>This week</strong> compares your matchup totals. Bold marks the leader. Green means
+                            you lead and rose means you trail. Fewer turnovers are better, so 10 turnovers against 12
+                            gives you a gap of +2.
+                        </p>
+                        <p className='m-0'>
+                            Stronger shading means a larger gap compared with the difference between the highest and
+                            lowest league totals in that category. We need at least four teams with data, including both
+                            teams in your matchup. Ties and gaps we can’t measure stay unshaded.
+                        </p>
+                    </div>
                 </details>
                 <details id='roster-change' className='scroll-mt-4'>
                     <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How scenarios work</summary>
-                    <p className='m-0 pb-3 text-muted-foreground'>
-                        Choose <strong>Try a scenario</strong> to replace a player and compare season rates and ranks
-                        against the same league rosters. Where add/drop advice is available, Draft Duck can also check
-                        free agents and waivers.
-                    </p>
+                    <div className='grid gap-2 pb-3 text-muted-foreground'>
+                        <p className='m-0'>
+                            Choose <strong>Test a swap</strong> to preview a replacement. Compare the new rates and
+                            ranks with your actual roster against the same league opponents. Only scores based on the
+                            same categories and teams can be compared.
+                        </p>
+                        <p className='m-0'>
+                            Reset the scenario to try another combination or close it to discard your changes. Your
+                            Yahoo roster stays the same.
+                        </p>
+                    </div>
                 </details>
             </div>
         </PageShell>

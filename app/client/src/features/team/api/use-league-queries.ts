@@ -58,7 +58,7 @@ export function useLeagueQueries({
         enabled: selection === 'season' && !!details
     });
 
-    // Keep the latest successful details visible while requiring both reads to admit a comparison.
+    // Keep details visible during refresh, but never compare player samples against a changed roster.
     const comparable = !refreshingRoster && league.isSuccess && snapshot.isSuccess && !snapshot.isFetching;
     const matchingSnapshot = comparable && details?.leagueKey === leagueKey && matchesRoster(details, snapshot.data);
     const acceptedSnapshot = matchingSnapshot ? snapshot.data : undefined;

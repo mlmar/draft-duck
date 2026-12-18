@@ -27,7 +27,7 @@ export function yahooPlayerPriorityIds(categories: YahooCategory[], profile: Dra
     return ids;
 }
 
-/** Compare season rates in display order. A weaker rate only hurts an emphasized category. */
+/** Show up to three strengths, prioritizing emphasized categories. Only those priorities can flag weaknesses. */
 export function yahooPlayerImpact(
     categories: YahooCategory[],
     player: YahooProduction,

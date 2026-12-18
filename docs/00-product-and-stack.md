@@ -1,6 +1,6 @@
-# 00 — Product and stack
+# Product and stack
 
-Draft Duck has two workflows that share a build. The public Draft board ranks a fixed season of NBA players. Team uses a read-only Yahoo connection to analyze the manager’s current league. A saved build can guide both workflows without storing Yahoo identifiers or credentials.
+Managers choose category priorities and use [Team](features/team.md) to compare their current roster with their Yahoo league. The saved build contains no Yahoo identifiers or credentials. The deprecated Draft board still reads this profile.
 
 ## Ownership
 
@@ -18,7 +18,15 @@ Choosing a preset on home saves it and opens Team. Custom builds and guided ques
 
 The [profile store](../app/client/src/build/persistence/draft-profile.ts) reads plain JSON from `localStorage` under `dd.draftProfile` once after mount. The [shared schema](../app/core/src/profile/schema.ts) supplies legacy defaults. Invalid saved data is discarded when possible. A blocked read leaves storage untouched. A failed edit keeps the previous build visible and lets the caller offer a retry.
 
+## Team data flow
+
+1. **Save a build.** Home or onboarding converts the editor state into a validated profile. Only a successful write updates subscribers and opens Team. Team waits for hydration before selecting saved or inferred settings.
+2. **Load a league.** The Yahoo callback returns a one-time ticket. The client removes it from the URL and exchanges it with the initiating tab’s claim. The API validates the session and league membership before reading private data. The provider normalizes Yahoo responses for core analysis.
+3. **Test a swap.** The workspace checks the roster snapshot before using player samples. Core recalculates rates and ranks with the replacement. Closing the scenario discards the edits without changing the Yahoo roster.
+
 ## Public API
+
+Health remains current. The player and ranking endpoints support the deprecated [Draft board](features/draft.md).
 
 | Method | Path       | Contract                                                                                                    |
 | ------ | ---------- | ----------------------------------------------------------------------------------------------------------- |

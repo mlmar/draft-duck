@@ -1,6 +1,6 @@
 # M4 — Draft assistant
 
-**Historical milestone.** The current board also supports search, pick filtering, player details and independent ranking and display modes. See the [public API](00-product-and-stack.md#public-api).
+**Historical milestone.** The Draft board is deprecated. See the [maintenance guide](features/draft.md).
 
 ## Goal
 

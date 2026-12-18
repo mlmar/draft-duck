@@ -10,6 +10,17 @@ Start with [local setup](README.md#run-locally) and [repository instructions](AG
 6. Run [verification](docs/engineering/testing.md). Review the complete diff, including new files, against the [review criteria](docs/engineering/pull-requests.md).
 7. When authorized, commit the reviewed files, push the branch and open a PR targeting main. Use the [template](.github/pull_request_template.md) in GitHub or supply the completed body to `gh pr create --base main --title "..." --body-file ...`. Confirm the published diff and checks match the reviewed revision.
 
+## Keeping documentation current
+
+- Update the [feature guide](docs/README.md#current-product) for behavior, the [architecture map](docs/architecture/README.md) for ownership and the [system overview](docs/00-product-and-stack.md) for cross-workspace flows and contracts.
+- When a manager sees a new label, calculation or workflow, check [How it works](app/client/src/routes/how-it-works.tsx) and the README. Keep examples consistent with the rendered interface and tested calculations.
+- Explain local constraints in source comments. Update stale rationale with the code that invalidates it. Keep dated evidence and frozen research intact.
+- Link new guides from their index. Mark proposed, deprecated or historical material explicitly. Check headings and links manually outside the current document set covered by `npm run check:docs`.
+
+### Editor references
+
+The [comment conventions](.cursor/rules/code-comments.mdc) and [design direction](.impeccable/direction.md) supply editor context. For a dated change note, the repository includes instructions for [Codex](.agents/skills/summarize-latest-changes/SKILL.md) and [Cursor](.cursor/skills/summarize-latest-changes/SKILL.md). Add the note to the [change index](docs/changes/README.md).
+
 ## Definition of done
 
 The requested outcome works, including recovery and neighboring consumers. Each responsibility has an owner, dependencies follow the architecture, and compatibility decisions are explicit. Tests, current documentation and the PR describe the same behavior. Resolve blocking review findings and disclose pending verification.

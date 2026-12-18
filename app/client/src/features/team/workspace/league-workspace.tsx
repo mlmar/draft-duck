@@ -72,7 +72,7 @@ type LeagueWorkspaceProps = {
     notice: string;
 };
 
-/** Load only the selected league and view, and request advice after the manager asks for it. */
+/** Build comparisons can use roster samples from any view. Advice requires a separate request. */
 export function LeagueWorkspace({
     selectedLeague,
     bearer,
