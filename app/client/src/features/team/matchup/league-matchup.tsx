@@ -1,9 +1,10 @@
 import { orderedLeagueCategories } from '@/shared/categories/category-order';
 import { LeagueStatus, StatPlaceholder } from '@/features/team/workspace/league-loading';
-import { matchupInsight, matchupMargin, shortDate, statValue } from '@/shared/formatting/format-stats';
+import { matchupInsight, signedGap, shortDate, statValue } from '@/shared/formatting/format-stats';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 import { compareYahooMatchupGaps } from '@draft-duck/core';
 import type { DraftProfile, YahooLeague, YahooMatchup } from '@draft-duck/core';
+import { Button } from '@/shared/ui/button';
 import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { statCell, countCategoryOutcomes, withLeagueTeams } from '../workspace/result-table';
@@ -65,8 +66,7 @@ function WeeklyGapHelp({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize: n
             </p>
             <p className='m-0 mb-2 text-muted-foreground'>
                 A gap above 25% is moderate, 50% or more is large, and 75% or more is huge. We need totals from at least
-                four teams, including both teams in your matchup. Ties and gaps we can’t measure stay unshaded. Shooting
-                gaps use percentage points (pp).
+                four teams, including both teams in your matchup. Ties and gaps we can’t measure stay unshaded.
             </p>
             {measured.length > 0 && (
                 <dl className='m-0 divide-y divide-border'>
@@ -228,8 +228,8 @@ export function LeagueMatchup({
                                         <StatPlaceholder />
                                     ) : (
                                         <>
-                                            {insight && <strong className='block'>{insight.label}</strong>}
-                                            {matchupMargin(category, gap?.margin ?? null)}
+                                            {insight && <span className='sr-only'>{insight.label} </span>}
+                                            {signedGap(category, gap?.margin ?? null)}
                                         </>
                                     )}
                                 </TableCell>
@@ -239,15 +239,16 @@ export function LeagueMatchup({
                 </TableBody>
             </Table>
             {hasScore && !unavailable && !loading && !error && (
-                <WeeklyGapHelp gaps={gaps} leagueSize={league.teams.length} />
+                <>
+                    <p className='mt-2 mb-0 text-sm text-muted-foreground'>
+                        Positive gaps favor you, including fewer turnovers. Shooting gaps show percentage points.
+                    </p>
+                    <WeeklyGapHelp gaps={gaps} leagueSize={league.teams.length} />
+                </>
             )}
-            <button
-                type='button'
-                className='inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:underline'
-                onClick={onViewStrategy}
-            >
+            <Button type='button' className='mt-2' onClick={onViewStrategy}>
                 View roster comparison <ArrowRight className='size-4' aria-hidden='true' />
-            </button>
+            </Button>
         </section>
     );
 }

@@ -126,6 +126,7 @@ describe('category strategy', () => {
                 peerMedian: 0.5,
                 peerCount: 3,
                 totalPeers: 3,
+                margin: -0.1,
                 shortfall: 0.1,
                 relativeShortfall: 0.25
             }));

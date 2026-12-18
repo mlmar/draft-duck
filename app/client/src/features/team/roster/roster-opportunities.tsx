@@ -1,5 +1,5 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
-import { isPercent } from '@/shared/formatting/format-stats';
+import { isPercent, signedGap } from '@/shared/formatting/format-stats';
 import type { YahooRosterOpportunity } from '@draft-duck/core';
 import type { Ref } from 'react';
 
@@ -11,18 +11,6 @@ function rateLabel(category: YahooRosterOpportunity['category'], rate: number | 
     return isPercent(category) ? percentRateFormat.format(rate) : gapFormat.format(rate);
 }
 
-export function rosterOpportunityGap({ category, shortfall }: YahooRosterOpportunity) {
-    if (shortfall === null) return 'Benchmark unavailable';
-    if (shortfall === 0) return 'Meets benchmark';
-
-    const percent = isPercent(category);
-    const amount = shortfall * (percent ? 100 : 1);
-    const value = amount < 0.01 ? '<0.01' : gapFormat.format(amount);
-    const direction = category.direction === 'lower' ? 'fewer' : 'more';
-    if (percent) return `${value} percentage ${value === gapFormat.format(1) ? 'point' : 'points'}`;
-    return `${value} ${direction}`;
-}
-
 function OpportunityRows({ rows, label }: { rows: YahooRosterOpportunity[]; label: string }) {
     return (
         <Table aria-label={label} className='text-sm tabular-nums'>
@@ -31,7 +19,7 @@ function OpportunityRows({ rows, label }: { rows: YahooRosterOpportunity[]; labe
                     <TableHead scope='col' className='px-1.5 sm:px-2'>
                         Stat
                     </TableHead>
-                    <TableHead scope='col' className='w-2/5 px-1.5 whitespace-normal sm:px-2'>
+                    <TableHead scope='col' className='px-1.5 text-right whitespace-normal sm:px-2'>
                         Gap
                     </TableHead>
                     <TableHead scope='col' className='px-1.5 text-right whitespace-normal sm:px-2'>
@@ -48,8 +36,8 @@ function OpportunityRows({ rows, label }: { rows: YahooRosterOpportunity[]; labe
                         <TableHead scope='row' className='px-1.5 font-semibold whitespace-normal wrap-anywhere sm:px-2'>
                             {row.category.label}
                         </TableHead>
-                        <TableCell className='px-1.5 font-medium whitespace-normal sm:px-2'>
-                            {rosterOpportunityGap(row)}
+                        <TableCell className='px-1.5 text-right font-medium whitespace-normal sm:px-2'>
+                            {signedGap(row.category, row.margin)}
                             {row.shortfall !== null && row.shortfall > 0 && row.relativeShortfall === null && (
                                 <span className='block font-normal text-muted-foreground'>Unranked gap</span>
                             )}
@@ -89,8 +77,7 @@ export function RosterOpportunities({
 
     let notice: string | undefined;
     if (loading) notice = 'Comparing Yahoo roster rates…';
-    else if (!gaps.length && !competitive.length) notice = 'Roster benchmarks are unavailable.';
-    else if (!gaps.length) notice = 'Your roster meets the benchmark in every comparable category.';
+    else if (!gaps.length && !competitive.length) notice = 'League medians are unavailable.';
 
     return (
         <section aria-labelledby='roster-opportunities-title' className='panel-surface panel-inset min-w-0 py-3'>
@@ -102,11 +89,24 @@ export function RosterOpportunities({
             >
                 Roster opportunities
             </h3>
-            <p className='mt-1 mb-2 text-sm text-muted-foreground'>
-                We compare your current roster’s {season ? `${season} ` : ''}season rates with the median of the other
-                teams in your league. Counting stats average each player’s per-game numbers. Smaller gaps come first,
-                relative to how much teams differ in each stat.
-            </p>
+            {!loading && gaps.length + competitive.length > 0 && (
+                <div className='mt-3 grid gap-2 border-t border-border pt-3'>
+                    <dl className='m-0 grid grid-cols-2 gap-2 sm:gap-3'>
+                        <div className='flex flex-col justify-between rounded-md bg-muted px-3 py-2'>
+                            <dt className='text-sm font-medium'>Below median</dt>
+                            <dd className='m-0 text-lg font-semibold tabular-nums'>{gaps.length}</dd>
+                        </div>
+                        <div className='flex flex-col justify-between rounded-md bg-muted px-3 py-2'>
+                            <dt className='text-sm font-medium'>At or above median</dt>
+                            <dd className='m-0 text-lg font-semibold tabular-nums'>{competitive.length}</dd>
+                        </div>
+                    </dl>
+                    <p className='mt-0 mb-2 text-sm text-muted-foreground'>
+                        Gaps compare your roster with the league median. Positive values favor you, including fewer
+                        turnovers. Shooting gaps show percentage points.
+                    </p>
+                </div>
+            )}
             {notice && (
                 <p role='status' className='my-2 text-sm'>
                     {notice}
@@ -116,9 +116,9 @@ export function RosterOpportunities({
             {competitive.length > 0 && (
                 <details className='border-t border-border'>
                     <summary className='min-h-11 cursor-pointer py-3 text-sm font-medium'>
-                        Meeting the benchmark
+                        At or above league median
                     </summary>
-                    <OpportunityRows rows={competitive} label='Categories meeting the benchmark' />
+                    <OpportunityRows rows={competitive} label='Categories at or above league median' />
                 </details>
             )}
             {unavailable.length > 0 && (
@@ -132,9 +132,11 @@ export function RosterOpportunities({
             <details className='border-t border-border text-sm'>
                 <summary className='min-h-11 cursor-pointer py-3 font-medium'>How we compare teams</summary>
                 <p className='mt-0 mb-2 text-muted-foreground'>
-                    Each category needs usable stats for your roster and at least three other teams with complete
-                    samples. If the other teams all have the same rate, we can show the gap without ranking it. Shooting
-                    percentages use total makes and attempts.
+                    We compare your current roster’s {season ? `${season} ` : ''}season rates with the median of the
+                    other teams in your league. Counting stats average each player’s per-game numbers. Smaller gaps come
+                    first, relative to how much teams differ in each stat. Each category needs usable stats for your
+                    roster and at least three other teams with complete samples. If the other teams all have the same
+                    rate, we can show the gap without ranking it. Shooting percentages use total makes and attempts.
                 </p>
             </details>
         </section>

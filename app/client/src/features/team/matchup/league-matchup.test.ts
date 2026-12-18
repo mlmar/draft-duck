@@ -62,8 +62,8 @@ describe('weekly scoreboard', () => {
         expect(html).toMatch(/>Category<.*>You<.*>Them<.*>Gap</);
         expect(html.indexOf('FG%')).toBeLessThan(html.indexOf('PTS'));
 
-        expect(html).toContain('Large lead</strong>Ahead by 10 pp');
-        expect(html).toContain('Close deficit</strong>Behind by 2');
+        expect(html).toContain('Large lead </span>+10%');
+        expect(html).toContain('Close deficit </span>-2');
         expect(html.match(/bg-secondary /g)).toHaveLength(2);
         expect(html).toMatch(/bg-secondary [^>]+>50%/);
         expect(html).toMatch(/bg-secondary [^>]+>22</);
@@ -76,8 +76,8 @@ describe('weekly scoreboard', () => {
     it('keeps margins and winners without inventing severity when peer data is missing', () => {
         const html = scoreboard();
 
-        expect(html).toContain('Ahead by 10 pp');
-        expect(html).toContain('Behind by 2');
+        expect(html).toContain('+10%');
+        expect(html).toContain('-2');
         expect(html.match(/bg-secondary /g)).toHaveLength(2);
         expect(html).not.toContain('background-color');
     });

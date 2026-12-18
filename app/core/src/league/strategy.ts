@@ -1,7 +1,8 @@
 import type { DraftProfile } from '../types.ts';
-import type { YahooCategory, YahooRosterBuild } from './types.ts';
-import type { YahooRosterOpportunity } from './roster.ts';
-import { yahooBuildWeight } from './categories.ts';
+import { TUNER_NEUTRAL } from '../profile/tuners.ts';
+import { rosterCategoryRate, type YahooRosterOpportunity } from './roster.ts';
+import type { YahooCategory, YahooRosterBuild, YahooProduction, YahooValues } from './types.ts';
+import { directionalDelta, valueFor, yahooBuildWeight } from './categories.ts';
 import { rosterStrength, scoreYahooRosterFit } from './fit.ts';
 import { isNamedBuildVisible, NAMED_BUILD_IDS, type NamedBuildId } from '../profile/named-builds.ts';
 
@@ -13,6 +14,35 @@ export function categoryBuildPriority(category: YahooCategory, profile: DraftPro
 
     const stance = profile.stances[key] ?? 'neutral';
     return { stance, weight: yahooBuildWeight(profile, key) };
+}
+
+/** Preserve the caller’s display order within each group of strengths. */
+export function yahooPlayerStrengths(
+    categories: YahooCategory[],
+    player: YahooProduction,
+    rosterRates: YahooValues,
+    profile: DraftProfile | null
+) {
+    const strengths = [];
+    let comparable = false;
+
+    for (const category of categories) {
+        if (!category.key) continue;
+
+        const rate = rosterCategoryRate(category, [player]);
+        const baseline = valueFor(rosterRates, category.id);
+        if (rate === null || baseline === null) continue;
+
+        comparable = true;
+        if (directionalDelta(category, rate - baseline) <= 0) continue;
+
+        const priority = profile !== null && yahooBuildWeight(profile, category.key) > TUNER_NEUTRAL;
+        strengths.push({ category, priority });
+    }
+
+    if (!comparable) return null;
+
+    return strengths.sort((a, b) => Number(b.priority) - Number(a.priority)).slice(0, 3);
 }
 
 function rosterStrategyAction(

@@ -33,6 +33,7 @@ export type YahooRosterOpportunity = {
     peerMedian: number | null;
     peerCount: number;
     totalPeers: number;
+    margin: number | null;
     shortfall: number | null;
     relativeShortfall: number | null;
 };
@@ -64,6 +65,7 @@ export function compareYahooRosterOpportunities(
             peerCount: rates.length,
             totalPeers,
             peerMedian: null,
+            margin: null,
             shortfall: null,
             relativeShortfall: null
         };
@@ -72,16 +74,17 @@ export function compareYahooRosterOpportunities(
 
         const middle = Math.floor(rates.length / 2);
         const peerMedian = rates.length % 2 ? rates[middle]! : rates[middle - 1]! / 2 + rates[middle]! / 2;
-        const gap = directionalDelta(category, peerMedian - ownRate);
-        if (!Number.isFinite(gap)) return [row];
+        const margin = directionalDelta(category, ownRate - peerMedian);
+        if (!Number.isFinite(margin)) return [row];
 
-        const shortfall = Math.max(0, gap);
+        const shortfall = Math.max(0, -margin);
         const spread = rates[rates.length - 1]! - rates[0]!;
         const relativeShortfall = Number.isFinite(spread) && spread > 0 ? shortfall / spread : null;
         return [
             {
                 ...row,
                 peerMedian,
+                margin: margin || 0,
                 shortfall,
                 relativeShortfall: Number.isFinite(relativeShortfall) ? relativeShortfall : null
             }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    yahooPlayerStrengths,
     analyzeYahooRosterBuild,
     analyzeYahooRosterScenario,
     categoryRankPercentiles,
@@ -610,8 +611,8 @@ describe('current roster opportunities', () => {
 
         const [pts, tov] = compareYahooRosterOpportunities(build, categories, 'you');
 
-        expect(pts).toMatchObject({ peerMedian: 4, shortfall: 0, relativeShortfall: 0 });
-        expect(tov).toMatchObject({ peerMedian: 2.5, shortfall: 1.5, relativeShortfall: 0.3 });
+        expect(pts).toMatchObject({ peerMedian: 4, margin: 0, shortfall: 0, relativeShortfall: 0 });
+        expect(tov).toMatchObject({ peerMedian: 2.5, margin: -1.5, shortfall: 1.5, relativeShortfall: 0.3 });
     });
 
     it('reports raw shortfalls on flat peers and withholds benchmarks on insufficient or partial evidence', () => {
@@ -633,7 +634,7 @@ describe('current roster opportunities', () => {
             shortfall: 2,
             relativeShortfall: null
         });
-        expect(tov).toMatchObject({ peerCount: 2, totalPeers: 4, peerMedian: null, shortfall: null });
+        expect(tov).toMatchObject({ peerCount: 2, totalPeers: 4, peerMedian: null, margin: null, shortfall: null });
 
         build.teams[0]!.partial = true;
         expect(compareYahooRosterOpportunities(build, categories, 'you')[0]?.shortfall).toBeNull();
@@ -711,5 +712,38 @@ describe('weighted roster verdict', () => {
             coverage: 'unavailable'
         });
         expect(scoreYahooRosterFit(categories, undefined, profile).verdict).toBe('Fit unavailable');
+    });
+});
+
+describe('player strengths within the roster', () => {
+    const categories = [fieldGoals, points, assists, turnovers];
+    const player = drop('guard', { '12': 25, '15': 8, '19': 1 }, { fgPct: { made: 6, attempted: 10 } });
+    const rates = { '5': 0.5, '12': 18, '15': 4, '19': 2 };
+
+    it('puts saved priorities first and caps strengths in display order', () => {
+        const saved: DraftProfile = { ...profile, intensity: { tov: 1.5, pts: 2 }, stances: { pts: 'punt' } };
+
+        expect(yahooPlayerStrengths(categories, player, rates, saved)).toEqual([
+            { category: turnovers, priority: true },
+            { category: fieldGoals, priority: false },
+            { category: points, priority: false }
+        ]);
+        expect(yahooPlayerStrengths(categories, player, rates, null)?.map((row) => row.category)).toEqual([
+            fieldGoals,
+            points,
+            assists
+        ]);
+    });
+
+    it('distinguishes missing evidence from ties and recomputes against changed rates', () => {
+        const noShots = drop('wing', { '5': 1 }, { fgPct: { made: 0, attempted: 0 } });
+
+        expect(yahooPlayerStrengths(categories, noShots, rates, null)).toBeNull();
+        expect(yahooPlayerStrengths(categories, player, {}, null)).toBeNull();
+
+        expect(yahooPlayerStrengths(categories, player, { '12': 25, '19': 0.5 }, null)).toEqual([]);
+        expect(yahooPlayerStrengths(categories, player, { '12': 24 }, null)).toEqual([
+            { category: points, priority: false }
+        ]);
     });
 });

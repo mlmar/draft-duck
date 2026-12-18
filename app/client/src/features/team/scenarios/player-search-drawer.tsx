@@ -50,7 +50,8 @@ type PlayerSearchDrawerProps = {
     excluded: ReadonlySet<string>;
     onClose: () => void;
     onExpired: () => void;
-    onSelect: (player: YahooLabSearchPlayer, sample: YahooLabPlayerSample) => void;
+    onSelectionClose: () => void;
+    onSelect: (player: YahooLabSearchPlayer, sample: YahooLabPlayerSample) => boolean;
 };
 
 /** Find a replacement, then load its comparison-period stats before applying it to the scenario. */
@@ -64,8 +65,10 @@ export function PlayerSearchDrawer({
     excluded,
     onClose,
     onExpired,
+    onSelectionClose,
     onSelect
 }: PlayerSearchDrawerProps) {
+    const accepted = useRef(false);
     const inputRef = useRef<HTMLInputElement>(null);
     const [input, setInput] = useState('');
     const [debouncedName, setDebouncedName] = useState('');
@@ -97,7 +100,7 @@ export function PlayerSearchDrawer({
             // Retry missing data if this player is selected again during the same snapshot.
             if (sample.status !== 'missing') cachedSamples.set(player.playerKey, sample);
 
-            onSelect(player, sample);
+            accepted.current = onSelect(player, sample);
             setInput('');
             setDebouncedName('');
             setSelected(null);
@@ -167,6 +170,13 @@ export function PlayerSearchDrawer({
                 }}
                 onCloseAutoFocus={(event) => {
                     event.preventDefault();
+                    // Hand off focus only once the search drawer releases its focus trap.
+                    if (accepted.current) {
+                        accepted.current = false;
+                        onSelectionClose();
+                        return;
+                    }
+
                     triggerRef.current?.focus({ preventScroll: true });
                 }}
                 style={

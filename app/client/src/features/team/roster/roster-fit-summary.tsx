@@ -1,4 +1,4 @@
-import { rosterOpportunityGap } from '@/features/team/roster/roster-opportunities';
+import { signedGap } from '@/shared/formatting/format-stats';
 import { summarizeRosterFit, type RosterFit } from '@/features/team/roster/roster-insights';
 import {
     ordinal,
@@ -101,7 +101,7 @@ export function RosterFitSummary({
                             </dt>
                             <dd className='m-0 text-sm tabular-nums'>
                                 <strong className='block text-lg wrap-anywhere'>{smallestGap.category.label}</strong>
-                                {rosterOpportunityGap(smallestGap)}
+                                {signedGap(smallestGap.category, smallestGap.margin)}
                             </dd>
                         </div>
                     )}

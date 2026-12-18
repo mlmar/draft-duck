@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchupInsight, matchupMargin } from '@/shared/formatting/format-stats';
+import { matchupInsight, signedGap } from '@/shared/formatting/format-stats';
 
 describe('weekly matchup insights', () => {
     it.each([
@@ -37,16 +37,16 @@ describe('weekly matchup margins', () => {
     it('describes lower-is-better stats from the manager’s perspective', () => {
         const turnovers = { id: 'to', key: 'tov', label: 'TO', direction: 'lower' } as const;
 
-        expect(matchupMargin(turnovers, 2)).toBe('Ahead with 2 fewer');
-        expect(matchupMargin(turnovers, -1)).toBe('Behind with 1 more');
-        expect(matchupMargin(turnovers, 0)).toBe('Tied');
-        expect(matchupMargin(turnovers, null)).toBe('Gap unavailable');
+        expect(signedGap(turnovers, 2)).toBe('+2');
+        expect(signedGap(turnovers, -1)).toBe('-1');
+        expect(signedGap(turnovers, 0)).toBe('0');
+        expect(signedGap(turnovers, null)).toBe('—');
     });
 
     it('reports shooting margins in percentage points', () => {
         const shooting = { id: 'fg', key: 'fgPct', label: 'FG%', direction: 'higher' } as const;
 
-        expect(matchupMargin(shooting, 0.025)).toBe('Ahead by 2.5 pp');
-        expect(matchupMargin(shooting, -0.0004)).toBe('Behind by <0.1 pp');
+        expect(signedGap(shooting, 0.025)).toBe('+2.5%');
+        expect(signedGap(shooting, -0.0004)).toBe('-0.04%');
     });
 });

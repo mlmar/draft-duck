@@ -10,6 +10,10 @@ Exchange the Yahoo return ticket with the tab claim after removing the fragment.
 
 Fetch authorized details before comparisons. Accept a Team Lab snapshot only when team, season, roster and positions match. Refresh details before samples. Switching leagues remounts the workspace and retains the view. Leaving Team and returning restores the tab session and league, starting on Roster. Scenario replacements remain hypothetical. Closing resets edits. Reuse samples only within the accepted snapshot.
 
+The Roster opportunities section compares current rates with the other teams’ median. Both this table and This week show signed gaps from the manager’s perspective. Positive is favorable, even for turnovers. A shooting gap of +3% means three percentage points. A dash means the comparison is unavailable.
+
+Your roster shows up to three categories where a player beats the roster rate. Starred categories have saved Yahoo build weights above neutral and come first, followed by other strengths in display order. Without a saved build no categories are starred. Scenario rows use the replacement samples and recalculated roster rates. After a replacement, search closes and focus moves to the swap comparison, which opens in a drawer below 768px.
+
 ## Failure, testing and limitations
 
 Use the [stub](../engineering/testing.md) to verify declined consent, expired handoff, unknown season, unsupported formats, partial coverage and switching leagues during refresh. A 401 resets the session. Other league errors preserve the picker. Sign out and confirm private results disappear. Advice stays disabled in production. Retain recommendations and roster-build endpoints pending [usage verification](../architecture/contracts.md).
