@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { CsvProvider } from '../src/csv-provider.ts';
+import { CsvProvider } from '../src/adapters/csv/csv-provider.ts';
 import {
     CANDIDATES,
     EXPERIMENT_PROFILE,
@@ -11,7 +11,7 @@ import {
     sourceBoards,
     type TestResult,
     type ThreeViews
-} from '../src/ranking-experiment.ts';
+} from '../experiments/ranking-experiment.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const reportBase = 'docs/experiments/ranking/2026-09-29-extension';
@@ -99,7 +99,7 @@ const comparisons = transitions.map((transition) => {
 const historicalReplicationSupport = comparisons.every((comparison) => comparison.beatsAllSingleViews);
 const protocol = `${reportBase}-protocol.md`;
 const runner = 'app/core/scripts/run-ranking-extension.ts';
-const evaluator = 'app/core/src/ranking-experiment.ts';
+const evaluator = 'app/core/experiments/ranking-experiment.ts';
 const record = {
     protocol,
     protocolSha256: hash(await readFile(`${root}${protocol}`)),

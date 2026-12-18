@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { CsvProvider } from '../src/csv-provider.ts';
+import { CsvProvider } from '../src/adapters/csv/csv-provider.ts';
 import {
     CANDIDATES,
     EXPERIMENT_PROFILE,
@@ -11,7 +11,7 @@ import {
     sourceBoards,
     type TestResult,
     type ThreeViews
-} from '../src/ranking-experiment.ts';
+} from '../experiments/ranking-experiment.ts';
 import type { PlayerSeason } from '../src/types.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -73,7 +73,9 @@ const strongestBaseline = Math.max(
     ...holdout.tests.filter((test) => baselineIds.includes(test.id)).map((t) => t.primary)
 );
 const provisionalSupport = !baselineIds.includes(selected.id) && selectedHoldout.primary > strongestBaseline;
-const codeHash = sha256(await readFile(fileURLToPath(new URL('../src/ranking-experiment.ts', import.meta.url))));
+const codeHash = sha256(
+    await readFile(fileURLToPath(new URL('../experiments/ranking-experiment.ts', import.meta.url)))
+);
 const runnerHash = sha256(await readFile(fileURLToPath(import.meta.url)));
 const protocolHash = sha256(
     await readFile(fileURLToPath(new URL('../../../docs/experiments/ranking/protocol.md', import.meta.url)))

@@ -6,7 +6,7 @@
     "exports": {
         ".": "./src/index.ts",
         "./csv": {
-            "node": "./src/csv-provider.ts"
+            "node": "./src/adapters/csv/csv-provider.ts"
         }
     },
     "scripts": {

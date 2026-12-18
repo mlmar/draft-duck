@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { CsvProvider } from '../src/csv-provider.ts';
+import { CsvProvider } from '../src/adapters/csv/csv-provider.ts';
 import {
     candidateDecision,
     candidateOrder,
@@ -20,8 +20,8 @@ import {
     futureValues,
     transitionTargets,
     type PredictorRecord
-} from '../src/minutes-experiment.ts';
-import { EXPERIMENT_PROFILE } from '../src/ranking-experiment.ts';
+} from '../experiments/minutes-experiment.ts';
+import { EXPERIMENT_PROFILE } from '../experiments/ranking-experiment.ts';
 import type { PlayerSeason } from '../src/types.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -230,16 +230,16 @@ const rankingTransitions = transitions.map((transition) => ({
 const decisions = candidateDecision(rankingTransitions);
 const predictorSummary = predictionDiffs(predictionRecords);
 const codeFiles = [
-    'app/core/src/minutes-experiment.ts',
+    'app/core/experiments/minutes-experiment.ts',
     'app/core/scripts/run-minutes-experiment.ts',
-    'app/core/src/ranker.ts',
-    'app/core/src/ranking-experiment.ts',
-    'app/core/src/rank-modes.ts',
-    'app/core/src/csv-provider.ts',
-    'app/core/src/profile.ts',
-    'app/core/src/stats.ts',
+    'app/core/src/ranking/ranker.ts',
+    'app/core/experiments/ranking-experiment.ts',
+    'app/core/src/ranking/rank-modes.ts',
+    'app/core/src/adapters/csv/csv-provider.ts',
+    'app/core/src/profile/schema.ts',
+    'app/core/src/stats/stats.ts',
     'app/core/src/types.ts',
-    'app/core/src/operator-weights.ts',
+    'app/core/src/ranking/operator-weights.ts',
     'app/core/config/category-weights.json',
     'app/core/config/ranker.json'
 ];

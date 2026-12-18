@@ -4,8 +4,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { parse } from 'csv-parse/sync';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
-import { CsvProvider } from '../src/csv-provider.ts';
-import { CANDIDATES, candidateOrder, outcomeValues, sourceBoards } from '../src/ranking-experiment.ts';
+import { CsvProvider } from '../src/adapters/csv/csv-provider.ts';
+import { CANDIDATES, candidateOrder, outcomeValues, sourceBoards } from '../experiments/ranking-experiment.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const resultsPath = fileURLToPath(new URL('../../../docs/experiments/ranking/results.json', import.meta.url));
