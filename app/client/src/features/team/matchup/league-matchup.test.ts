@@ -1,0 +1,84 @@
+import type { YahooTeamStats, YahooLeague } from '@draft-duck/core';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { LeagueMatchup } from './league-matchup';
+
+const league: YahooLeague = {
+    leagueKey: 'league',
+    name: 'League',
+    season: '2026',
+    userTeamKey: 'home',
+    teams: [],
+    rosterPositions: [],
+    categories: [
+        { id: 'pts', key: 'pts', label: 'PTS', direction: 'higher' },
+        { id: 'fg', key: 'fgPct', label: 'FG%', direction: 'higher' }
+    ]
+};
+
+const teams: YahooTeamStats[] = [
+    { teamKey: 'home', name: 'Home', values: { pts: 20, fg: 0.5 } },
+    { teamKey: 'away', name: 'Away', values: { pts: 22, fg: 0.4 } }
+];
+
+function scoreboard(peers: YahooTeamStats[] = []) {
+    return renderToStaticMarkup(
+        createElement(LeagueMatchup, {
+            league,
+            loading: false,
+            onViewStrategy: () => {},
+            matchup: {
+                week: 1,
+                startsOn: null,
+                endsOn: null,
+                coverage: 'complete',
+                categories: league.categories,
+                teams,
+                weeklyRanks: {
+                    categories: league.categories,
+                    teams: [...teams, ...peers],
+                    ranks: [],
+                    coverage: 'complete'
+                },
+                results: [
+                    { categoryId: 'pts', outcome: 'behind' },
+                    { categoryId: 'fg', outcome: 'ahead' }
+                ]
+            }
+        })
+    );
+}
+
+describe('weekly scoreboard', () => {
+    it('pairs each insight with its margin and highlights only the leading stat', () => {
+        const html = scoreboard([
+            { teamKey: 'third', name: 'Third', values: { pts: 18, fg: 0.35 } },
+            { teamKey: 'fourth', name: 'Fourth', values: { pts: 26, fg: 0.55 } }
+        ]);
+
+        expect(html.match(/<tr /g)).toHaveLength(3);
+        expect(html.match(/scope="col"/g)).toHaveLength(4);
+        expect(html).toMatch(/>Category<.*>You<.*>Them<.*>Gap</);
+        expect(html.indexOf('FG%')).toBeLessThan(html.indexOf('PTS'));
+
+        expect(html).toContain('Large lead</strong>Ahead by 10 pp');
+        expect(html).toContain('Close deficit</strong>Behind by 2');
+        expect(html.match(/bg-secondary /g)).toHaveLength(2);
+        expect(html).toMatch(/bg-secondary [^>]+>50%/);
+        expect(html).toMatch(/bg-secondary [^>]+>22</);
+
+        expect(html).not.toContain('Priority');
+        expect(html).not.toContain('Saved build');
+        expect(html).toContain('View roster comparison');
+    });
+
+    it('keeps margins and winners without inventing severity when peer data is missing', () => {
+        const html = scoreboard();
+
+        expect(html).toContain('Ahead by 10 pp');
+        expect(html).toContain('Behind by 2');
+        expect(html.match(/bg-secondary /g)).toHaveLength(2);
+        expect(html).not.toContain('background-color');
+    });
+});

@@ -1,6 +1,6 @@
-import { PendingFallback } from '@/components/pending-fallback';
-import { routerBasepath } from '@/lib/base-path';
-import { parseSearch, stringifySearch } from '@/lib/search';
+import { PendingFallback } from '@/app/shell/pending-fallback';
+import { routerBasepath } from '@/shared/base-path';
+import { parseSearch, stringifySearch } from '@/shared/search';
 import { createRouter } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
 

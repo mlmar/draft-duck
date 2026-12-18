@@ -3,7 +3,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
-import { viteBase } from './src/lib/base-path.ts';
+import { viteBase } from './src/shared/base-path.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const srcDir = fileURLToPath(new URL('./src', import.meta.url));

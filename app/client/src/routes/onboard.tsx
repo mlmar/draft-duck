@@ -1,8 +1,8 @@
-import { OnboardQuiz } from '@/components/onboard/onboard-quiz';
-import { PageShell } from '@/components/page-shell';
-import { warmApi } from '@/lib/api';
-import { seoMeta } from '@/lib/seo';
-import { searchString } from '@/lib/search';
+import { OnboardQuiz } from '@/features/onboarding/onboard-quiz';
+import { PageShell } from '@/shared/ui/page-shell';
+import { warmApi } from '@/shared/http/api';
+import { seoMeta } from '@/shared/seo';
+import { searchString } from '@/shared/search';
 import { ARCHETYPE_IDS, type ArchetypeId } from '@draft-duck/core';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect } from 'react';

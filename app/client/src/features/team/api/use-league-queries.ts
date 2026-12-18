@@ -1,0 +1,112 @@
+import {
+    loadYahooLeague,
+    loadYahooMatchup,
+    loadYahooRecommendations,
+    loadYahooTeamLab,
+    loadYahooSeason
+} from '@/features/team/api/yahoo';
+import { type DraftProfile } from '@draft-duck/core';
+import { isYahooSessionExpired, YAHOO_QUERIES, yahooQueryLifetime } from '@/features/team/api/yahoo-query';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import type { WorkspaceSelection } from '../workspace/views';
+import { matchesRoster } from '../workspace/matches-roster';
+
+export function useLeagueQueries({
+    bearer,
+    leagueKey,
+    selection,
+    compareOpen,
+    labOpen,
+    profile
+}: {
+    bearer: string;
+    leagueKey: string;
+    selection: WorkspaceSelection;
+    compareOpen: boolean;
+    labOpen: boolean;
+    profile: DraftProfile | null;
+}) {
+    const [refreshingRoster, setRefreshingRoster] = useState(false);
+    const showingRosters = selection === 'roster';
+    const leagueQueries = [...YAHOO_QUERIES, leagueKey];
+
+    const league = useQuery({
+        ...yahooQueryLifetime,
+        queryKey: [...leagueQueries, 'details'],
+        queryFn: ({ signal }) => loadYahooLeague(bearer, leagueKey, signal)
+    });
+    const details = league.data;
+    const hasSeason = details?.season != null;
+    // Keep an observer for each view until the selected league workspace unmounts.
+    const snapshot = useQuery({
+        ...yahooQueryLifetime,
+        queryKey: [...leagueQueries, 'team-lab'],
+        queryFn: ({ signal }) => loadYahooTeamLab(bearer, leagueKey, signal),
+        enabled: (showingRosters || compareOpen) && hasSeason
+    });
+    const matchup = useQuery({
+        ...yahooQueryLifetime,
+        queryKey: [...leagueQueries, 'matchup'],
+        queryFn: ({ signal }) => loadYahooMatchup(bearer, leagueKey, signal),
+        enabled: selection === 'matchup' && !!details
+    });
+    const season = useQuery({
+        ...yahooQueryLifetime,
+        queryKey: [...leagueQueries, 'season'],
+        queryFn: ({ signal }) => loadYahooSeason(bearer, leagueKey, signal),
+        enabled: selection === 'season' && !!details
+    });
+
+    // Keep the latest successful details visible while requiring both reads to admit a comparison.
+    const comparable = !refreshingRoster && league.isSuccess && snapshot.isSuccess && !snapshot.isFetching;
+    const matchingSnapshot = comparable && details?.leagueKey === leagueKey && matchesRoster(details, snapshot.data);
+    const acceptedSnapshot = matchingSnapshot ? snapshot.data : undefined;
+    const results = selection === 'season' ? season : matchup;
+    const analysisView = selection === 'roster' ? null : selection;
+    const advice = useQuery({
+        ...yahooQueryLifetime,
+        queryKey: [...leagueQueries, 'recommendations', analysisView, profile],
+        queryFn: ({ signal }) => {
+            if (!analysisView || !profile) throw new Error('A category view and saved build are required.');
+            return loadYahooRecommendations(bearer, leagueKey, analysisView, profile, signal);
+        },
+        // Availability requires several Yahoo reads, so the manager explicitly requests each refresh.
+        enabled: false
+    });
+
+    const expired = [league.error, snapshot.error, matchup.error, season.error, advice.error].some(
+        isYahooSessionExpired
+    );
+    async function refreshRoster() {
+        if (labOpen || refreshingRoster || snapshot.isFetching || league.isFetching) return;
+
+        setRefreshingRoster(true);
+        try {
+            const refreshed = await league.refetch();
+            if (isYahooSessionExpired(refreshed.error) || refreshed.data?.season == null) return;
+
+            // Reuse a comparison request started when the new details enabled the query.
+            await snapshot.refetch({ cancelRefetch: false });
+        } finally {
+            setRefreshingRoster(false);
+        }
+    }
+    return {
+        league,
+        details,
+        hasSeason,
+        snapshot,
+        matchup,
+        season,
+        comparable,
+        matchingSnapshot,
+        acceptedSnapshot,
+        results,
+        analysisView,
+        advice,
+        expired,
+        refreshingRoster,
+        refreshRoster
+    };
+}

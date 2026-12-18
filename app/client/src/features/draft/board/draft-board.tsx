@@ -1,0 +1,364 @@
+import { orderedCats } from '@/shared/categories/category-order';
+import { PlayerTable } from '@/features/draft/board/player-table';
+import { BoardViewDrawer } from '@/features/draft/board/board-view-drawer';
+import { useMediaQuery } from '@/shared/hooks/use-media-query';
+import { useHydratedProfile } from '@/build/persistence/use-hydrated-profile';
+import { boardPlayerGroups } from '@/features/draft/model/board-players';
+import { PlayerDetailDrawer } from '@/features/draft/players/player-detail-drawer';
+import { SettingsDrawer } from '@/features/draft/settings/settings-drawer';
+import { WeightsDrawer } from '@/build/editor/weights-drawer';
+import { LoadingCopy } from '@/shared/ui/loading-copy';
+import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
+import { useDebouncedValue } from '@/shared/hooks/use-debounce';
+import { DATA_MODE_LABELS } from '@/features/draft/model/display-stats';
+import {
+    canPersist,
+    DEFAULT_BUILD_DRAFT,
+    profileToBuildDraft,
+    buildDraftToProfile,
+    type BuildDraft
+} from '@/build/model/build-draft';
+import { useDraftProfileStore } from '@/build/persistence/draft-profile';
+import {
+    catHighlightStrategy,
+    DATA_MODES,
+    DEFAULT_CAT_HIGHLIGHT_MODE,
+    archetypeLabel,
+    stanceSummary,
+    type DataMode
+} from '@draft-duck/core';
+import { Layers, Pencil, Settings } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CatValueMode } from '@/features/draft/model/table';
+import { usePlayerDetails } from '../players/use-player-details';
+import { useBoardPreferences } from './use-board-preferences';
+import { useDraftRankings } from '../api/use-draft-rankings';
+
+const SEARCH_DEBOUNCE_MS = 200;
+const CAT_HIGHLIGHT_MODE = DEFAULT_CAT_HIGHLIGHT_MODE;
+const DEFAULT_BOARD_PROFILE = buildDraftToProfile(DEFAULT_BUILD_DRAFT);
+
+type DraftBoardProps = {
+    assist: boolean;
+    valueMode: CatValueMode;
+    onTableSettingsChange: (settings: { assist: boolean; valueMode: CatValueMode }) => void;
+};
+
+export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBoardProps) {
+    const boardHeader = useRef<HTMLDivElement>(null);
+    const [tableHeaderTop, setTableHeaderTop] = useState(192);
+    const isDesktop = useMediaQuery('(min-width: 768px)');
+    const { hydrated, profile: savedProfile } = useHydratedProfile();
+    const profile = savedProfile ?? DEFAULT_BOARD_PROFILE;
+    const draft = useMemo(() => profileToBuildDraft(profile), [profile]);
+    const setProfile = useDraftProfileStore((state) => state.setProfile);
+
+    useEffect(() => {
+        const node = boardHeader.current;
+        if (!node) return;
+        const observer = new ResizeObserver(() => {
+            const stickyInset = Number.parseFloat(getComputedStyle(node).top) || 0;
+            setTableHeaderTop(node.getBoundingClientRect().height + stickyInset);
+        });
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [hydrated]);
+
+    const [nameQuery, setNameQuery] = useState('');
+    // Input stays live. The table filters after the pause so each key is not a full rebuild.
+    const debouncedNameQuery = useDebouncedValue(nameQuery, SEARCH_DEBOUNCE_MS);
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const [weightsOpen, setWeightsOpen] = useState(false);
+    const [showRest, setShowRest] = useState(false);
+    // Only a saved profile changes the ranking query. The drawers retain failed edits for retry.
+    function saveBuild(next: BuildDraft) {
+        if (!canPersist(next)) return 'Choose at least one category and enter a valid number of rounds.';
+
+        const failure = setProfile(buildDraftToProfile(next));
+        if (failure === 'invalid') return 'Check your build settings and try again.';
+        if (failure === 'storage')
+            return 'Couldn’t save your build. Check that browser storage is enabled and try again.';
+    }
+    const rankQuery = useDraftRankings(profile, hydrated);
+    const players = rankQuery.data ?? [];
+    const {
+        playerDetailsOpen,
+        settingsButtonRef,
+        selectedPlayer,
+        handlePlayerSelect,
+        handlePlayerDrawerOpenChange,
+        handlePlayerDrawerAnimationEnd
+    } = usePlayerDetails(profile, players, rankQuery.isPlaceholderData);
+    const { simpleView, displayStatsMode, handleSimpleViewChange, changeDisplayMode } = useBoardPreferences();
+    function handleSettingsOpenChange(open: boolean) {
+        setSettingsOpen(open);
+        if (!open) settingsButtonRef.current?.focus();
+    }
+
+    const query = debouncedNameQuery.trim().toLowerCase();
+    const hasSlot = Boolean(profile.draftSlot);
+    const showSimple = simpleView && hasSlot;
+    const capped = useMemo(
+        () => boardPlayerGroups(players, profile, { query, yourPicksOnly: showSimple, assist, showRest }),
+        [players, profile, query, showSimple, assist, showRest]
+    );
+    const enabledCats = useMemo(() => orderedCats(profile.enabledCats), [profile.enabledCats]);
+    if (!hydrated) {
+        return (
+            <div className='grid min-h-[60vh] place-items-center'>
+                <LoadingCopy />
+            </div>
+        );
+    }
+
+    const rankError = rankQuery.error instanceof Error ? rankQuery.error.message : null;
+    const highlight = catHighlightStrategy(CAT_HIGHLIGHT_MODE);
+    const hasRows = capped.groups.some((group) => group.players.length > 0);
+    const headline = archetypeLabel(profile.archetypeId) ?? 'Your draft board';
+    const summary = stanceSummary(profile);
+    const plusMinus = valueMode === 'plusMinus';
+
+    const settingsButton = (
+        <Button
+            ref={settingsButtonRef}
+            type='button'
+            variant='outline'
+            size={isDesktop ? 'default' : 'icon'}
+            className={!isDesktop ? 'col-start-2 row-start-1 justify-self-end' : undefined}
+            aria-label='Settings'
+            title='Settings'
+            aria-expanded={settingsOpen}
+            aria-controls='draft-settings'
+            onClick={() => setSettingsOpen(true)}
+        >
+            <Settings aria-hidden='true' /> <span className='hidden md:inline'>Settings</span>
+        </Button>
+    );
+    const weightsButton = (
+        <Button
+            type='button'
+            variant='ghost'
+            className='col-start-2 row-start-2 justify-self-end px-2 font-medium text-primary hover:text-primary md:row-start-1'
+            onClick={() => setWeightsOpen(true)}
+        >
+            <Pencil aria-hidden='true' /> Edit weights
+        </Button>
+    );
+    const viewControls = (
+        <div className='flex flex-wrap items-center gap-2'>
+            <div
+                role='group'
+                aria-label='Player selection'
+                className='flex rounded-lg border border-border bg-card p-1'
+            >
+                <Button
+                    type='button'
+                    variant={!showSimple ? 'secondary' : 'ghost'}
+                    aria-pressed={!showSimple}
+                    onClick={() => handleSimpleViewChange(false)}
+                >
+                    All players
+                </Button>
+                {hasSlot ? (
+                    <Button
+                        type='button'
+                        variant={showSimple ? 'secondary' : 'ghost'}
+                        aria-pressed={showSimple}
+                        onClick={() => handleSimpleViewChange(true)}
+                    >
+                        Your picks
+                    </Button>
+                ) : null}
+            </div>
+            {!showSimple ? (
+                <Button
+                    type='button'
+                    variant={assist ? 'secondary' : 'outline'}
+                    aria-pressed={assist}
+                    onClick={() => onTableSettingsChange({ assist: !assist, valueMode })}
+                >
+                    <Layers aria-hidden='true' /> Group by round
+                </Button>
+            ) : null}
+            <>
+                {!showSimple ? (
+                    <select
+                        aria-label='Category values'
+                        value={valueMode}
+                        onChange={(event) =>
+                            onTableSettingsChange({
+                                assist,
+                                valueMode: event.target.value === 'raw' ? 'raw' : 'plusMinus'
+                            })
+                        }
+                        className='h-11 max-w-full rounded-lg border border-input bg-card pl-3 pr-10 text-base'
+                    >
+                        <option value='plusMinus'>Category scores</option>
+                        <option value='raw'>Raw stats</option>
+                    </select>
+                ) : null}
+                {showSimple || !plusMinus ? (
+                    <select
+                        aria-label='Display stats'
+                        value={displayStatsMode}
+                        onChange={(event) => {
+                            const mode = event.target.value as DataMode;
+                            changeDisplayMode(mode);
+                        }}
+                        className='h-11 max-w-full rounded-lg border border-input bg-card pl-3 pr-10 text-base'
+                    >
+                        {DATA_MODES.map((mode) => (
+                            <option key={mode} value={mode}>
+                                {DATA_MODE_LABELS[mode]}
+                            </option>
+                        ))}
+                    </select>
+                ) : null}
+            </>
+        </div>
+    );
+
+    // Keep the board's loading, empty, and populated states mutually exclusive.
+    let boardRows;
+    if (rankQuery.isFetching && players.length === 0) {
+        boardRows = (
+            <>
+                <LoadingCopy ranking />
+                <div aria-hidden='true' className='grid gap-3'>
+                    {[0, 1, 2].map((row) => (
+                        <div key={row} className='h-16 rounded-lg bg-muted motion-safe:animate-pulse' />
+                    ))}
+                </div>
+            </>
+        );
+    } else if (!hasRows && !rankError) {
+        boardRows = (
+            <div className='grid justify-items-start gap-3 rounded-lg border border-border bg-card p-6'>
+                <h2 className='mb-0 text-lg'>{query ? 'No players match that name.' : 'No players on this board.'}</h2>
+                <p className='mb-0 text-muted-foreground'>
+                    {query
+                        ? 'Try another name or return to the full list.'
+                        : 'Check your build settings, then try ranking again.'}
+                </p>
+                <Button
+                    type='button'
+                    variant='outline'
+                    onClick={() => (query ? setNameQuery('') : setSettingsOpen(true))}
+                >
+                    {query ? 'Clear search' : 'Review settings'}
+                </Button>
+            </div>
+        );
+    } else if (hasRows) {
+        boardRows = (
+            <PlayerTable
+                stickyTop={tableHeaderTop}
+                groups={capped.groups}
+                enabledCats={enabledCats}
+                emptyLabel='No players on this board.'
+                profile={profile}
+                highlight={highlight}
+                valueMode={showSimple ? 'raw' : valueMode}
+                displayStatsMode={displayStatsMode}
+                yourOverallPicks={capped.yourPicks}
+                onPlayerSelect={handlePlayerSelect}
+                playerDetailsDisabled={rankQuery.isPlaceholderData}
+            />
+        );
+    }
+
+    return (
+        <div className='grid min-w-0 gap-3 md:gap-5'>
+            <div
+                ref={boardHeader}
+                className='sticky top-[env(safe-area-inset-top,0px)] z-40 -mx-4 grid gap-2 border-b border-border bg-background px-4 py-3 md:mx-0 md:gap-3 md:px-0'
+            >
+                <header className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 md:gap-x-3'>
+                    <div className='col-span-2 col-start-1 row-start-1 grid min-w-0 gap-1 pr-12 md:col-span-1 md:pr-0'>
+                        <h1 className='mb-0 text-2xl md:text-3xl'>{headline}</h1>
+                        <p className='mb-0 text-sm text-muted-foreground'>
+                            {profile.leagueSize}-team {profile.draftType} draft, {profile.draftRounds} rounds
+                            {profile.draftSlot ? `, pick ${profile.draftSlot}` : ''}
+                        </p>
+                        <p className='mb-0 hidden text-sm font-medium md:block'>{summary}</p>
+                    </div>
+                    {!isDesktop && settingsButton}
+                    <p className='col-start-1 row-start-2 m-0 text-sm text-muted-foreground md:col-span-2 md:mt-1'>
+                        Ranking method <strong>{DATA_MODE_LABELS[profile.dataMode ?? 'perGame']}</strong>
+                    </p>
+                    {weightsButton}
+                </header>
+                <div className='flex items-center gap-2 md:gap-3'>
+                    <Input
+                        type='search'
+                        value={nameQuery}
+                        onChange={(event) => setNameQuery(event.target.value)}
+                        placeholder='Search players'
+                        aria-label='Search players'
+                        className='min-w-0 flex-1 bg-card md:max-w-md'
+                    />
+                    {isDesktop ? settingsButton : <BoardViewDrawer>{viewControls}</BoardViewDrawer>}
+                </div>
+                {isDesktop ? viewControls : null}
+            </div>
+
+            <WeightsDrawer open={weightsOpen} onOpenChange={setWeightsOpen} value={draft} onApply={saveBuild} />
+            <SettingsDrawer
+                open={settingsOpen}
+                onOpenChange={handleSettingsOpenChange}
+                value={draft}
+                updating={rankQuery.isFetching}
+                onApply={saveBuild}
+            />
+            <PlayerDetailDrawer
+                open={playerDetailsOpen}
+                player={selectedPlayer}
+                profile={profile}
+                onOpenChange={handlePlayerDrawerOpenChange}
+                onAnimationEnd={handlePlayerDrawerAnimationEnd}
+            />
+
+            {showSimple ? (
+                <p className='mb-0 max-w-2xl text-sm text-muted-foreground'>
+                    If the room follows this ranking order, these are the players at your picks. This is a reference,
+                    not a prediction of availability.
+                </p>
+            ) : null}
+            <p className='mb-0 text-sm text-muted-foreground'>
+                {showSimple || !plusMinus
+                    ? `${DATA_MODE_LABELS[displayStatsMode]} raw stats. Changing this display does not change rankings.`
+                    : 'Category scores show standardized strength. Punted categories are excluded; weights affect ranking.'}
+            </p>
+            {rankError ? (
+                <div
+                    role='alert'
+                    className='flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4'
+                >
+                    <p className='mb-0 text-destructive'>{rankError}</p>
+                    <Button type='button' variant='outline' onClick={() => void rankQuery.refetch()}>
+                        Retry rankings
+                    </Button>
+                </div>
+            ) : null}
+            {rankQuery.isFetching && players.length > 0 ? (
+                <p role='status' className='mb-0 text-sm text-muted-foreground'>
+                    Updating rankings…
+                </p>
+            ) : null}
+            <div aria-busy={rankQuery.isFetching} className='min-w-0'>
+                {boardRows}
+            </div>
+            {capped.hiddenCount > 0 ? (
+                <Button
+                    type='button'
+                    variant='outline'
+                    className='justify-self-start'
+                    onClick={() => setShowRest(true)}
+                >
+                    Show {capped.hiddenCount} remaining players
+                </Button>
+            ) : null}
+        </div>
+    );
+}
