@@ -62,8 +62,8 @@ describe('weekly scoreboard', () => {
         expect(html).toMatch(/>Category<.*>You<.*>Them<.*>Gap</);
         expect(html.indexOf('FG%')).toBeLessThan(html.indexOf('PTS'));
 
-        expect(html).toContain('Large lead </span>+10%');
-        expect(html).toContain('Close deficit </span>-2');
+        expect(html).toContain('<strong class="block">Large lead</strong>+10%');
+        expect(html).toContain('<strong class="block">Close deficit</strong>-2');
         expect(html.match(/bg-secondary /g)).toHaveLength(2);
         expect(html).toMatch(/bg-secondary [^>]+>50%/);
         expect(html).toMatch(/bg-secondary [^>]+>22</);
@@ -71,6 +71,17 @@ describe('weekly scoreboard', () => {
         expect(html).not.toContain('Priority');
         expect(html).not.toContain('Saved build');
         expect(html).toContain('View roster comparison');
+    });
+
+    it('shows a narrow lead above its signed gap', () => {
+        const html = scoreboard([
+            { teamKey: 'third', name: 'Third', values: { fg: 0.2 } },
+            { teamKey: 'fourth', name: 'Fourth', values: { fg: 0.7 } }
+        ]);
+
+        expect(html).toContain('<strong class="block">Narrow lead</strong>+10%');
+        expect(html).not.toContain('Ahead by');
+        expect(html).not.toContain('Behind by');
     });
 
     it('keeps margins and winners without inventing severity when peer data is missing', () => {

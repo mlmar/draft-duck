@@ -228,7 +228,7 @@ export function LeagueMatchup({
                                         <StatPlaceholder />
                                     ) : (
                                         <>
-                                            {insight && <span className='sr-only'>{insight.label} </span>}
+                                            {insight && <strong className='block'>{insight.label}</strong>}
                                             {signedGap(category, gap?.margin ?? null)}
                                         </>
                                     )}
