@@ -18,21 +18,20 @@ export function useReplacements(roster: YahooLeague['teams'][number]['players'],
 
     const selectPlayer = useCallback(
         (player: YahooLabSearchPlayer, sample: YahooLabPlayerSample) => {
-            if (!target || !snapshot || snapshot.roster.some((entry) => entry.playerKey === player.playerKey)) return;
+            if (!target || !snapshot) return false;
+            if (snapshot.roster.some((entry) => entry.playerKey === player.playerKey)) return false;
 
             // Recheck the current edits when a replacement's stats arrive.
-            setReplacements((current) => {
-                const duplicate = [...current].some(
-                    ([key, replacement]) =>
-                        key !== target.playerKey && replacement.player.playerKey === player.playerKey
-                );
-                if (duplicate) return current;
+            const duplicate = [...replacements].some(
+                ([key, replacement]) => key !== target.playerKey && replacement.player.playerKey === player.playerKey
+            );
+            if (duplicate) return false;
 
-                return new Map(current).set(target.playerKey, { player, sample });
-            });
+            setReplacements(new Map(replacements).set(target.playerKey, { player, sample }));
             setTarget(null);
+            return true;
         },
-        [snapshot, target]
+        [snapshot, target, replacements]
     );
 
     function undo(playerKey: string) {

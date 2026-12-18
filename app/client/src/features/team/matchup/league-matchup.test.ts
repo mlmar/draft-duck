@@ -62,23 +62,36 @@ describe('weekly scoreboard', () => {
         expect(html).toMatch(/>Category<.*>You<.*>Them<.*>Gap</);
         expect(html.indexOf('FG%')).toBeLessThan(html.indexOf('PTS'));
 
-        expect(html).toContain('Large lead</strong>Ahead by 10 pp');
-        expect(html).toContain('Close deficit</strong>Behind by 2');
-        expect(html.match(/bg-secondary /g)).toHaveLength(2);
-        expect(html).toMatch(/bg-secondary [^>]+>50%/);
-        expect(html).toMatch(/bg-secondary [^>]+>22</);
+        expect(html).toContain('<strong class="block">Large lead</strong>+10%');
+        expect(html).toContain('<strong class="block">Close deficit</strong>-2');
+        expect(html).not.toContain('bg-secondary');
+        expect(html.match(/ Leading</g)).toHaveLength(2);
+        expect(html).toMatch(/font-semibold[^>]+>50%/);
+        expect(html).toMatch(/font-semibold[^>]+>22</);
 
         expect(html).not.toContain('Priority');
-        expect(html).not.toContain('Saved build');
-        expect(html).toContain('View roster comparison');
+        expect(html).not.toContain('Your Build');
+        expect(html).toContain('View category strategy');
+    });
+
+    it('shows a narrow lead above its signed gap', () => {
+        const html = scoreboard([
+            { teamKey: 'third', name: 'Third', values: { fg: 0.2 } },
+            { teamKey: 'fourth', name: 'Fourth', values: { fg: 0.7 } }
+        ]);
+
+        expect(html).toContain('<strong class="block">Narrow lead</strong>+10%');
+        expect(html).not.toContain('Ahead by');
+        expect(html).not.toContain('Behind by');
     });
 
     it('keeps margins and winners without inventing severity when peer data is missing', () => {
         const html = scoreboard();
 
-        expect(html).toContain('Ahead by 10 pp');
-        expect(html).toContain('Behind by 2');
-        expect(html.match(/bg-secondary /g)).toHaveLength(2);
+        expect(html).toContain('+10%');
+        expect(html).toContain('-2');
+        expect(html).not.toContain('bg-secondary');
+        expect(html.match(/ Leading</g)).toHaveLength(2);
         expect(html).not.toContain('background-color');
     });
 });

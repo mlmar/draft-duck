@@ -1,9 +1,10 @@
 import { orderedLeagueCategories } from '@/shared/categories/category-order';
 import { LeagueStatus, StatPlaceholder } from '@/features/team/workspace/league-loading';
-import { matchupInsight, matchupMargin, shortDate, statValue } from '@/shared/formatting/format-stats';
+import { matchupInsight, signedGap, shortDate, statValue } from '@/shared/formatting/format-stats';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 import { compareYahooMatchupGaps } from '@draft-duck/core';
 import type { DraftProfile, YahooLeague, YahooMatchup } from '@draft-duck/core';
+import { Button } from '@/shared/ui/button';
 import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { statCell, countCategoryOutcomes, withLeagueTeams } from '../workspace/result-table';
@@ -46,7 +47,7 @@ export function LeagueWeek({
     );
 }
 
-const leadingCell = `${statCell} bg-secondary font-semibold text-secondary-foreground`;
+const leadingCell = `${statCell} font-semibold`;
 
 type MatchupGap = ReturnType<typeof compareYahooMatchupGaps>[number];
 
@@ -59,14 +60,13 @@ function WeeklyGapHelp({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize: n
         <details className='mt-2 text-sm'>
             <summary className='min-h-11 cursor-pointer py-3 font-medium'>How we compare weekly gaps</summary>
             <p className='m-0 mb-2 text-muted-foreground'>
-                Blue marks the leading team. We compare each gap with the difference between the highest and lowest
-                totals in your league this week. Yellow marks a gap of 25% or less. Larger leads turn green and larger
-                deficits turn red.
+                Bold text marks the leading team. We compare each gap with the difference between the highest and lowest
+                totals in your league this week. Green shows a lead and rose shows a deficit. Stronger colors mean
+                larger gaps.
             </p>
             <p className='m-0 mb-2 text-muted-foreground'>
                 A gap above 25% is moderate, 50% or more is large, and 75% or more is huge. We need totals from at least
-                four teams, including both teams in your matchup. Ties and gaps we can’t measure stay unshaded. Shooting
-                gaps use percentage points (pp).
+                four teams, including both teams in your matchup. Ties and gaps we can’t measure stay unshaded.
             </p>
             {measured.length > 0 && (
                 <dl className='m-0 divide-y divide-border'>
@@ -153,8 +153,14 @@ export function LeagueMatchup({
                         Matchup
                     </h3>
                     {opponent && (
-                        <p className='mt-1 mb-0 wrap-anywhere'>
-                            {yourName} vs. {opponent.name}
+                        <p className='mt-1 mb-0 flex gap-1'>
+                            <span className='truncate' title={yourName}>
+                                {yourName}
+                            </span>
+                            <span className='shrink-0'>vs.</span>
+                            <span className='truncate' title={opponent.name}>
+                                {opponent.name}
+                            </span>
                         </p>
                     )}
                     <p className='mt-1 mb-0 min-h-5 text-sm text-muted-foreground'>
@@ -184,8 +190,14 @@ export function LeagueMatchup({
                 aria-busy={loading}
                 containerLabel='Yahoo current matchup results'
                 containerClassName='panel-surface'
-                className='text-sm [&_td]:px-1 [&_th]:px-1 min-[23rem]:[&_td]:px-2 min-[23rem]:[&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3'
+                className='min-w-[20rem] table-fixed text-sm [&_td]:px-1 [&_th]:px-1 min-[23rem]:[&_td]:px-2 min-[23rem]:[&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3'
             >
+                <colgroup>
+                    <col className='w-1/4' />
+                    <col className='w-1/5' />
+                    <col className='w-1/5' />
+                    <col />
+                </colgroup>
                 <TableHeader className='bg-muted'>
                     <TableRow>
                         <TableHead scope='col' className='sticky left-0 bg-muted'>
@@ -208,7 +220,10 @@ export function LeagueMatchup({
 
                         return (
                             <TableRow key={category.id}>
-                                <TableHead scope='row' className='sticky left-0 bg-card py-2'>
+                                <TableHead
+                                    scope='row'
+                                    className='sticky left-0 bg-card py-2 whitespace-normal wrap-anywhere'
+                                >
                                     {category.label}
                                 </TableHead>
                                 <TableCell className={outcome === 'ahead' ? leadingCell : statCell}>
@@ -221,7 +236,7 @@ export function LeagueMatchup({
                                 </TableCell>
 
                                 <TableCell
-                                    className='whitespace-normal tabular-nums'
+                                    className='whitespace-normal wrap-anywhere tabular-nums'
                                     style={{ backgroundColor: insight?.backgroundColor }}
                                 >
                                     {loading ? (
@@ -229,7 +244,7 @@ export function LeagueMatchup({
                                     ) : (
                                         <>
                                             {insight && <strong className='block'>{insight.label}</strong>}
-                                            {matchupMargin(category, gap?.margin ?? null)}
+                                            {signedGap(category, gap?.margin ?? null)}
                                         </>
                                     )}
                                 </TableCell>
@@ -239,15 +254,16 @@ export function LeagueMatchup({
                 </TableBody>
             </Table>
             {hasScore && !unavailable && !loading && !error && (
-                <WeeklyGapHelp gaps={gaps} leagueSize={league.teams.length} />
+                <>
+                    <p className='mt-2 mb-0 text-sm text-muted-foreground'>
+                        Positive gaps favor you, including fewer turnovers. Shooting gaps show percentage points.
+                    </p>
+                    <WeeklyGapHelp gaps={gaps} leagueSize={league.teams.length} />
+                </>
             )}
-            <button
-                type='button'
-                className='inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:underline'
-                onClick={onViewStrategy}
-            >
-                View roster comparison <ArrowRight className='size-4' aria-hidden='true' />
-            </button>
+            <Button type='button' className='mt-2' onClick={onViewStrategy}>
+                View category strategy <ArrowRight className='size-4' aria-hidden='true' />
+            </Button>
         </section>
     );
 }

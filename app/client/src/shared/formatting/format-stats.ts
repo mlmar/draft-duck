@@ -26,7 +26,7 @@ export function formatDisplayedCatStat(
 // Format only at render time so comparisons and rank shading use the original values.
 const statPrecision = { maximumFractionDigits: 1, roundingMode: 'trunc' } as const;
 const statFormat = new Intl.NumberFormat(undefined, statPrecision);
-const gapFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const gapFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const percentFormat = new Intl.NumberFormat(undefined, { ...statPrecision, style: 'percent' });
 const deltaFormat = new Intl.NumberFormat(undefined, { ...statPrecision, signDisplay: 'exceptZero' });
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -51,19 +51,19 @@ export function statDelta(value: number) {
 }
 
 /** Describe the advantage from the manager’s side, including lower-is-better categories. */
-export function matchupMargin(category: YahooCategory, margin: number | null) {
-    if (margin === null) return 'Gap unavailable';
-    if (margin === 0) return 'Tied';
+export function signedGap(category: YahooCategory, margin: number | null) {
+    if (margin === null) return '—';
+    if (margin === 0) return '0';
 
     const percent = isPercent(category);
     const amount = Math.abs(margin) * (percent ? 100 : 1);
-    const value = amount < 0.1 ? '<0.1' : gapFormat.format(amount);
-    const quantity = percent ? `${value} pp` : value;
-    if (category.direction === 'lower') {
-        return margin > 0 ? `Ahead with ${quantity} fewer` : `Behind with ${quantity} more`;
-    }
+    const value = amount < 0.01 ? '<0.01' : gapFormat.format(amount);
+    return `${margin > 0 ? '+' : '-'}${value}${percent ? '%' : ''}`;
+}
 
-    return `${margin > 0 ? 'Ahead' : 'Behind'} by ${quantity}`;
+export function heatColor(favorable: boolean, intensity: number) {
+    const color = favorable ? 'var(--heat-good)' : 'var(--heat-bad)';
+    return `color-mix(in oklch, var(--muted), ${color} ${intensity * 100}%)`;
 }
 
 // Match the weekly analysis cutoffs even when shooting percentages introduce rounding noise.
@@ -75,28 +75,15 @@ export function matchupInsight(
 
     const ahead = outcome === 'ahead';
     const share = Math.round(rangeShare * 1e10) / 1e10;
-    const close = 'var(--heat-close)';
+    const backgroundColor = heatColor(ahead, share);
 
     if (share <= 0.25) {
-        return { label: ahead ? 'Narrow lead' : 'Close deficit', backgroundColor: close };
+        return { label: ahead ? 'Narrow lead' : 'Close deficit', backgroundColor };
     }
 
-    const large = ahead ? 'var(--heat-good)' : 'var(--heat-bad)';
-    const huge = ahead ? 'var(--gap-lead)' : 'var(--gap-deficit)';
+    let size = 'Moderate';
+    if (share >= 0.75) size = 'Huge';
+    else if (share >= 0.5) size = 'Large';
 
-    if (share >= 0.75) {
-        return { label: ahead ? 'Huge lead' : 'Huge deficit', backgroundColor: huge };
-    }
-
-    // Interpolate between yellow, the usual heat color and a deeper shade.
-    const isLarge = share >= 0.5;
-    const start = isLarge ? large : close;
-    const end = isLarge ? huge : large;
-    const progress = (share - (isLarge ? 0.5 : 0.25)) / 0.25;
-    const size = isLarge ? 'Large' : 'Moderate';
-
-    return {
-        label: `${size} ${ahead ? 'lead' : 'deficit'}`,
-        backgroundColor: `color-mix(in oklch, ${start}, ${end} ${progress * 100}%)`
-    };
+    return { label: `${size} ${ahead ? 'lead' : 'deficit'}`, backgroundColor };
 }

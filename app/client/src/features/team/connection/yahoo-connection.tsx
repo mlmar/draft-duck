@@ -8,7 +8,6 @@ import { Button } from '@/shared/ui/button';
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from '@/shared/ui/drawer';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { profileToBuildDraft } from '@/build/model/build-draft';
-import { cn } from '@/shared/utils';
 import { archetypeLabel, type DraftProfile, type YahooLeagueOption } from '@draft-duck/core';
 import { Link } from '@tanstack/react-router';
 import { Check, ChevronRight, ChevronsUpDown, Ellipsis } from 'lucide-react';
@@ -185,7 +184,7 @@ function SavedBuildPanel({ profile }: { profile: DraftProfile }) {
         >
             <div className='grid gap-1'>
                 <h2 id='yahoo-saved-build-title' className='m-0 text-sm font-medium text-muted-foreground'>
-                    Your saved build
+                    Your Build
                 </h2>
                 <p className='panel-title'>{archetypeLabel(profile.archetypeId) ?? 'Custom build'}</p>
             </div>
@@ -268,10 +267,7 @@ export function YahooConnection({ profile }: { profile: DraftProfile | null }) {
             <PageMasthead backToHome />
             <section
                 aria-labelledby='yahoo-connection-title'
-                className={cn(
-                    'mt-5 mb-4 grid gap-5 md:mt-7 md:mb-5',
-                    showConnect && profile && 'md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:items-start md:gap-8'
-                )}
+                className='mt-5 mb-4 grid grid-cols-1 gap-5 md:mt-7 md:mb-5'
             >
                 <div className='grid min-w-0 gap-3'>
                     <div className='grid gap-1'>

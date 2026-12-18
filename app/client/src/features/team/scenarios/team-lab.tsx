@@ -1,3 +1,5 @@
+import { orderedLeagueCategories } from '@/shared/categories/category-order';
+import { PlayerImpact } from '../roster/player-impact';
 import { measureBuildImpact } from '@/features/team/scenarios/build-impact';
 import { PlayerSearchDrawer } from '@/features/team/scenarios/player-search-drawer';
 import { RosterBuildSettings } from '@/features/team/roster/roster-build-settings';
@@ -16,9 +18,9 @@ import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import {
     analyzeYahooRosterScenario,
     isYahooReserveSlot,
+    yahooPlayerPriorityIds,
     scoreYahooRosterFit,
     type DraftProfile,
-    type NamedBuildId,
     type YahooLabPlayerSample,
     type YahooLeague,
     type YahooRosterOpportunity,
@@ -68,7 +70,6 @@ export function TeamLab({
     onExpired
 }: TeamLabProps) {
     const [swapComparisonOpen, setSwapComparisonOpen] = useState(false);
-    const [selectedPreset, setSelectedPreset] = useState<NamedBuildId | null>(null);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
     const swapComparisonTriggerRef = useRef<HTMLButtonElement | null>(null);
     const swapComparisonCloseRef = useRef<HTMLButtonElement | null>(null);
@@ -99,12 +100,16 @@ export function TeamLab({
         heading?.scrollIntoView();
     }, [open]);
 
-    useEffect(() => {
-        // Keep the choice through swap mode and while a replacement snapshot is loading.
-        if (snapshot && selectedPreset && (closestPresets.length < 2 || !closestPresets.includes(selectedPreset))) {
-            setSelectedPreset(null);
+    function showComparison() {
+        if (mobileScenario) {
+            setSwapComparisonOpen(true);
+            return;
         }
-    }, [closestPresets, selectedPreset, snapshot]);
+
+        const heading = swapComparisonHeadingRef.current;
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView();
+    }
 
     function closeScenario() {
         resetReplacements();
@@ -121,6 +126,13 @@ export function TeamLab({
         hasReplacements && snapshot
             ? analyzeYahooRosterScenario(snapshot, new Map([...replacements].map(([key, { sample }]) => [key, sample])))
             : undefined;
+    const rosterRates = (scenario ?? actual)?.teams.find(({ teamKey }) => teamKey === league.userTeamKey)?.values;
+    const orderedCategories = orderedLeagueCategories(categories);
+    const priorityIds = yahooPlayerPriorityIds(orderedCategories, hasSavedBuild ? profile : null);
+    const hasPriorities = priorityIds.size > 0;
+    const rosterColumns = hasPriorities ? 'md:grid-cols-3' : 'md:grid-cols-2';
+    const samples = new Map(snapshot?.roster.map((entry) => [entry.playerKey, entry]));
+
     const impact =
         actual && scenario ? measureBuildImpact(categories, profile, league.userTeamKey, actual, scenario) : undefined;
 
@@ -165,6 +177,7 @@ export function TeamLab({
                 actual={actual}
                 fit={actualFit}
                 opportunities={opportunities}
+                gapHref={open ? '#roster-opportunities-title' : '#roster-strategy-title'}
                 loading={loading}
                 error={error}
                 action={
@@ -192,29 +205,25 @@ export function TeamLab({
                 loading={loading}
                 partial={actual?.coverage === 'partial'}
             />
-            <div className={cn('grid min-w-0 items-start gap-4', !open && 'lg:grid-cols-2')}>
-                {!open && (
-                    <RosterStrategy
-                        headingRef={sectionHeadingRef}
-                        categories={categories}
-                        actual={actual}
-                        opportunities={opportunities}
-                        profile={profile}
-                        hasSavedBuild={hasSavedBuild}
-                        presetFit={presetFit}
-                        userTeamKey={league.userTeamKey}
-                        loading={loading}
-                        selected={selectedPreset}
-                        onSelect={setSelectedPreset}
-                    />
-                )}
+            {open ? (
                 <RosterOpportunities
                     rows={opportunities}
                     season={league.season}
                     loading={loading}
                     headingRef={sectionHeadingRef}
                 />
-            </div>
+            ) : (
+                <RosterStrategy
+                    headingRef={sectionHeadingRef}
+                    categories={categories}
+                    actual={actual}
+                    opportunities={opportunities}
+                    saved={hasSavedBuild ? profile : null}
+                    season={league.season}
+                    userTeamKey={league.userTeamKey}
+                    loading={loading}
+                />
+            )}
 
             <div className='grid min-w-0 gap-3 md:gap-4'>
                 {open && (
@@ -306,12 +315,8 @@ export function TeamLab({
                             className='hidden min-h-11 items-center text-sm font-medium whitespace-nowrap text-primary underline underline-offset-4 md:flex'
                             href={`#${swapComparisonId}`}
                             onClick={(event) => {
-                                const heading = swapComparisonHeadingRef.current;
-                                if (!heading) return;
-
                                 event.preventDefault();
-                                heading.focus({ preventScroll: true });
-                                heading.scrollIntoView();
+                                showComparison();
                             }}
                         >
                             View swap comparison
@@ -319,7 +324,7 @@ export function TeamLab({
                     </div>
                 )}
 
-                <div className={cn('grid min-w-0 gap-4', open ? 'lg:grid-cols-2 lg:items-start' : 'lg:max-w-2xl')}>
+                <div className={cn('grid min-w-0 gap-4', open && 'lg:grid-cols-2 lg:items-start')}>
                     <section className='min-w-0' aria-labelledby='your-roster-title'>
                         <header className='flex flex-wrap items-center justify-between gap-x-2 pb-2'>
                             <h3
@@ -357,71 +362,112 @@ export function TeamLab({
                             )}
                         </header>
                         {roster.length > 0 ? (
-                            <ul className='panel-surface m-0 list-none divide-y divide-border px-3 sm:px-4'>
-                                {roster.map((entry) => {
-                                    const replacement = replacements.get(entry.playerKey);
-                                    const included = entry.position !== null && !isYahooReserveSlot(entry.position);
-                                    const name = replacement?.player.name ?? entry.name;
-                                    const eligiblePositions = entry.eligiblePositions.join(', ');
-                                    const notes = [
-                                        entry.position ?? 'Unknown slot',
-                                        replacement
-                                            ? `Replaces ${entry.name}`
-                                            : eligiblePositions !== entry.position && eligiblePositions,
-                                        !included && open && 'Outside comparison',
-                                        replacement && replacement.sample.status !== 'ready' && 'Stats unavailable'
-                                    ]
-                                        .filter(Boolean)
-                                        .join(', ');
-
-                                    return (
+                            <>
+                                <p className='mt-0 mb-2 text-sm text-muted-foreground'>
+                                    Strengths show up to three categories where a player beats the roster average.
+                                    {hasPriorities &&
+                                        ' Arrows show where a player helps or hurts your build priorities.'}
+                                </p>
+                                <ul
+                                    className='panel-surface m-0 list-none divide-y divide-border px-3 sm:px-4'
+                                    aria-busy={loading}
+                                >
+                                    {!open && (
                                         <li
-                                            key={entry.playerKey}
+                                            aria-hidden='true'
                                             className={cn(
-                                                'grid min-h-12 items-center gap-2 py-1.5',
-                                                open && included && 'grid-cols-[minmax(0,1fr)_auto]'
+                                                'hidden gap-2 py-2 text-sm font-medium text-muted-foreground md:grid',
+                                                rosterColumns
                                             )}
                                         >
-                                            <div className='min-w-0'>
-                                                <span className='block font-medium wrap-anywhere'>{name}</span>
-                                                <span
-                                                    className='block text-sm wrap-anywhere text-muted-foreground'
-                                                    title={notes}
+                                            <span>Player</span>
+                                            <span>Strengths</span>
+                                            {hasPriorities && <span>Hurts build</span>}
+                                        </li>
+                                    )}
+                                    {roster.map((entry) => {
+                                        const replacement = replacements.get(entry.playerKey);
+                                        const slot = samples.get(entry.playerKey);
+                                        const included =
+                                            slot?.included ??
+                                            (entry.position !== null && !isYahooReserveSlot(entry.position));
+                                        const name = replacement?.player.name ?? entry.name;
+                                        const eligiblePositions = entry.eligiblePositions.join(', ');
+                                        const notes = [
+                                            entry.position ?? 'Unknown slot',
+                                            replacement
+                                                ? `Replaces ${entry.name}`
+                                                : eligiblePositions !== entry.position && eligiblePositions
+                                        ]
+                                            .filter(Boolean)
+                                            .join(', ');
+
+                                        return (
+                                            <li
+                                                key={entry.playerKey}
+                                                className={cn(
+                                                    'grid min-h-12 items-center gap-2 py-1.5',
+                                                    open && included && 'grid-cols-[minmax(0,1fr)_auto]'
+                                                )}
+                                            >
+                                                <div
+                                                    className={cn(
+                                                        'grid min-w-0 items-center gap-1',
+                                                        !open && 'md:gap-2',
+                                                        !open && rosterColumns
+                                                    )}
                                                 >
-                                                    {notes}
-                                                </span>
-                                            </div>
-                                            {open && included && (
-                                                <div className='flex justify-end gap-1'>
-                                                    {replacement && (
+                                                    <div>
+                                                        <span className='block font-medium wrap-anywhere'>{name}</span>
+                                                        <span
+                                                            className='block text-sm wrap-anywhere text-muted-foreground'
+                                                            title={notes}
+                                                        >
+                                                            {notes}
+                                                        </span>
+                                                    </div>
+                                                    <PlayerImpact
+                                                        sample={replacement?.sample ?? slot?.sample}
+                                                        included={included}
+                                                        categories={orderedCategories}
+                                                        rates={rosterRates}
+                                                        priorityIds={priorityIds}
+                                                        stacked={open}
+                                                        loading={loading}
+                                                    />
+                                                </div>
+                                                {open && included && (
+                                                    <div className='flex justify-end gap-1'>
+                                                        {replacement && (
+                                                            <Button
+                                                                type='button'
+                                                                variant='ghost'
+                                                                className='px-2 font-medium text-muted-foreground'
+                                                                aria-label={`Undo replacement for ${entry.name}`}
+                                                                onClick={() => undo(entry.playerKey)}
+                                                            >
+                                                                Undo
+                                                            </Button>
+                                                        )}
                                                         <Button
                                                             type='button'
                                                             variant='ghost'
-                                                            className='px-2 font-medium text-muted-foreground'
-                                                            aria-label={`Undo replacement for ${entry.name}`}
-                                                            onClick={() => undo(entry.playerKey)}
+                                                            className='px-2 font-medium text-primary hover:text-primary'
+                                                            aria-label={`Replace ${name}`}
+                                                            onClick={(event) => {
+                                                                triggerRef.current = event.currentTarget;
+                                                                setTarget(entry);
+                                                            }}
                                                         >
-                                                            Undo
+                                                            Replace
                                                         </Button>
-                                                    )}
-                                                    <Button
-                                                        type='button'
-                                                        variant='ghost'
-                                                        className='px-2 font-medium text-primary hover:text-primary'
-                                                        aria-label={`Replace ${name}`}
-                                                        onClick={(event) => {
-                                                            triggerRef.current = event.currentTarget;
-                                                            setTarget(entry);
-                                                        }}
-                                                    >
-                                                        Replace
-                                                    </Button>
-                                                </div>
-                                            )}
-                                        </li>
-                                    );
-                                })}
-                            </ul>
+                                                    </div>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </>
                         ) : (
                             <p className='m-0 py-4 text-muted-foreground'>
                                 {yourTeam ? 'No players on this roster.' : 'Yahoo didn’t return your roster.'}
@@ -460,6 +506,7 @@ export function TeamLab({
                     onClose={() => setTarget(null)}
                     onExpired={onExpired}
                     onSelect={selectPlayer}
+                    onSelectionClose={showComparison}
                 />
             )}
         </div>

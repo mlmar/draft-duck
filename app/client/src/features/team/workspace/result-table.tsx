@@ -1,3 +1,4 @@
+import { heatColor } from '@/shared/formatting/format-stats';
 import { priorityLabels } from '@/features/team/roster/roster-insights';
 import type {
     DraftProfile,
@@ -13,9 +14,11 @@ export const wrappingHeading = 'whitespace-normal max-md:py-1';
 
 export function TeamName({ name, isYours }: { name: string; isYours?: boolean }) {
     return (
-        <span className='whitespace-normal wrap-anywhere'>
-            {name}
-            {isYours && ' (you)'}
+        <span className='flex gap-1'>
+            <span className='truncate' title={name}>
+                {name}
+            </span>
+            {isYours && <span className='shrink-0'>(you)</span>}
         </span>
     );
 }
@@ -29,9 +32,7 @@ export function savedPriority(category: YahooCategory, profile: DraftProfile) {
 export function rankBackground(percentile: number | undefined) {
     if (percentile === undefined) return undefined;
 
-    const distance = Math.abs(percentile - 50) * 2;
-    const color = percentile > 50 ? 'var(--heat-good)' : 'var(--heat-bad)';
-    return { backgroundColor: `color-mix(in oklch, var(--muted), ${color} ${distance}%)` };
+    return { backgroundColor: heatColor(percentile > 50, Math.abs(percentile - 50) / 50) };
 }
 
 export function countCategoryOutcomes(outcomes: YahooMatchupResult['outcome'][]) {

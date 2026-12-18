@@ -85,7 +85,7 @@ export function RosterSwapComparison({
     return (
         <>
             <div className='my-2 grid gap-1 border-y border-border py-2 text-sm' aria-live='polite'>
-                <strong>{hasSavedBuild ? 'Saved build fit' : 'Neutral preview'}</strong>
+                <strong>{hasSavedBuild ? 'Your Build fit' : 'Neutral preview'}</strong>
                 <span>
                     Current roster <strong>{fitLabel(actualFit)}</strong>
                 </span>

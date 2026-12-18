@@ -199,11 +199,6 @@ export function LeagueWorkspace({
         onSelectionChange('roster');
     }
 
-    function showRosterOpportunities() {
-        focusTarget.current = 'roster-opportunities-title';
-        selectView('roster');
-    }
-
     function showRosterStrategy() {
         focusTarget.current = 'roster-strategy-title';
         selectView('roster');
@@ -267,8 +262,8 @@ export function LeagueWorkspace({
         <>
             <div className='flex flex-wrap items-center gap-2'>
                 {selection === 'season' && (
-                    <Button type='button' variant='secondary' onClick={showRosterOpportunities}>
-                        View roster opportunities
+                    <Button type='button' variant='secondary' onClick={showRosterStrategy}>
+                        View category strategy
                     </Button>
                 )}
                 <CompareBuildsButton />
@@ -300,6 +295,7 @@ export function LeagueWorkspace({
         >
             {/* Focus targets and the swap controls account for the toolbar’s button height and border. */}
             <section
+                data-league-workspace
                 aria-labelledby='league-name'
                 className='min-w-0 [--league-toolbar-bottom:calc(env(safe-area-inset-top,0px)_+_2.75rem_+_1px)]'
             >
@@ -314,8 +310,12 @@ export function LeagueWorkspace({
                                 {name}
                             </h1>
                             {(teamName || seasonName) && (
-                                <p className='mt-1 mb-0 text-sm text-muted-foreground wrap-anywhere'>
-                                    {teamName && <span>{teamName}</span>}
+                                <p className='mt-1 mb-0 flex text-sm text-muted-foreground'>
+                                    {teamName && (
+                                        <span className='truncate' title={teamName}>
+                                            {teamName}
+                                        </span>
+                                    )}
                                     {seasonName && (
                                         <span className='shrink-0'>
                                             {teamName && ', '}

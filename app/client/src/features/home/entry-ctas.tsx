@@ -12,7 +12,7 @@ export function EntryCtas() {
     return (
         <div className='panel-inset mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-secondary py-3'>
             <div className='grid gap-1'>
-                <span className='text-sm text-muted-foreground'>Your saved build</span>
+                <span className='text-sm text-muted-foreground'>Your Build</span>
                 <span className='font-semibold'>{restoreSummary(profile)}</span>
             </div>
             <LinkButton to='/team'>

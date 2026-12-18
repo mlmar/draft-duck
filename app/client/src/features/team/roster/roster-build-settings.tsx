@@ -39,10 +39,12 @@ export function RosterBuildSettings({
                 <div className='flex min-w-0 flex-wrap items-start justify-between gap-3'>
                     <div className='min-w-0'>
                         <h2 id='saved-build-title' className='m-0 text-sm font-semibold text-muted-foreground'>
-                            Your saved build
+                            Your Build
                         </h2>
                         <p className='panel-title mt-1'>
-                            {hasSavedBuild ? (archetypeLabel(profile.archetypeId) ?? 'Custom build') : 'No saved build'}
+                            {hasSavedBuild
+                                ? (archetypeLabel(profile.archetypeId) ?? 'Custom build')
+                                : 'No build selected'}
                         </p>
                         {hasSavedBuild && savedFit && (
                             <p className='m-0 mt-1 text-sm text-muted-foreground'>{savedFit}</p>

@@ -32,4 +32,4 @@ Five consecutive season sets, including advanced-stat CSVs, support reproducible
 - `app/data`: season CSV exports
 - `docs`: [roadmap](docs/README.md), milestone history, experiment records, and [deployment guide](docs/deploy.md)
 
-The saved build lives in `dd.draftProfile` in the browser. The Team workspace requires Yahoo authorization, while the draft board is public. [Yahoo workspace behavior and verification](docs/changes/2026-12-02-yahoo-roster-analysis.md)
+Your Build lives in `dd.draftProfile` in the browser. The Team workspace requires Yahoo authorization, while the draft board is public. [Yahoo workspace behavior and verification](docs/changes/2026-12-02-yahoo-roster-analysis.md)

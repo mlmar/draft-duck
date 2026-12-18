@@ -92,7 +92,7 @@ export function CompareBuildsDrawer({
                     const winner = winners.includes(buildId);
                     const isSaved = saved && profile.archetypeId === buildId;
                     const details = [
-                        isSaved && 'Saved build',
+                        isSaved && 'Your Build',
                         winner && (winners.length > 1 ? 'Tied for best fit' : 'Best fit'),
                         score !== undefined && `${score}/100 fit`
                     ]
@@ -142,7 +142,6 @@ export function CompareBuildsDrawer({
                                         saved={saved ? profile : null}
                                         preset={staged}
                                         presetName={NAMED_BUILDS[buildId].label}
-                                        presetLabel='Preview'
                                     />
                                 </div>
                             )}

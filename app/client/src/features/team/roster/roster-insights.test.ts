@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { RosterStrategyComparison } from './roster-strategy';
 import { scoreYahooRosterFit } from '@draft-duck/core';
 import type { DraftProfile, YahooCategory, YahooRosterBuild, YahooValues } from '@draft-duck/core';
 import { describe, expect, it } from 'vitest';
@@ -126,6 +129,7 @@ describe('category strategy', () => {
                 peerMedian: 0.5,
                 peerCount: 3,
                 totalPeers: 3,
+                margin: -0.1,
                 shortfall: 0.1,
                 relativeShortfall: 0.25
             }));
@@ -206,5 +210,32 @@ describe('preset and scenario fit comparisons', () => {
 
         expect(comparableRosterFits(before, before)).toBe(true);
         expect(comparableRosterFits(before, after)).toBe(false);
+    });
+});
+
+describe('category strategy columns', () => {
+    it('keeps the gap visible with or without a build and reserves preview for the drawer', () => {
+        const actual = rosterBuild({ pts: 10, ast: 95 });
+        const render = (saved: DraftProfile | null, preset?: DraftProfile) =>
+            renderToStaticMarkup(
+                createElement(RosterStrategyComparison, { categories, actual, saved, preset, presetName: 'Fortress' })
+            );
+
+        const strategy = render(profile);
+        expect(strategy.match(/scope="col"/g)).toHaveLength(4);
+        expect(strategy).toContain('Your Build');
+        expect(strategy).toContain('Gap');
+        expect(strategy).toContain('Improve');
+        expect(strategy).not.toContain('Best fit');
+
+        const inferred = render(null);
+        expect(inferred.match(/scope="col"/g)).toHaveLength(3);
+        expect(inferred).not.toContain('Your Build');
+        expect(inferred).toContain('Gap');
+
+        const drawer = render(profile, profile);
+        expect(drawer).toContain('Preview');
+        expect(drawer).toContain('Fortress');
+        expect(drawer).not.toContain('Gap');
     });
 });

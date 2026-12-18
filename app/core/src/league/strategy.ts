@@ -1,7 +1,8 @@
 import type { DraftProfile } from '../types.ts';
-import type { YahooCategory, YahooRosterBuild } from './types.ts';
-import type { YahooRosterOpportunity } from './roster.ts';
-import { yahooBuildWeight } from './categories.ts';
+import { TUNER_NEUTRAL } from '../profile/tuners.ts';
+import { rosterCategoryRate, rosterRateDelta, type YahooRosterOpportunity } from './roster.ts';
+import type { YahooCategory, YahooRosterBuild, YahooProduction, YahooValues } from './types.ts';
+import { valueFor, yahooBuildWeight } from './categories.ts';
 import { rosterStrength, scoreYahooRosterFit } from './fit.ts';
 import { isNamedBuildVisible, NAMED_BUILD_IDS, type NamedBuildId } from '../profile/named-builds.ts';
 
@@ -13,6 +14,53 @@ export function categoryBuildPriority(category: YahooCategory, profile: DraftPro
 
     const stance = profile.stances[key] ?? 'neutral';
     return { stance, weight: yahooBuildWeight(profile, key) };
+}
+
+export function yahooPlayerPriorityIds(categories: YahooCategory[], profile: DraftProfile | null) {
+    const ids = new Set<string>();
+    if (!profile) return ids;
+
+    for (const { id, key } of categories) {
+        if (key && yahooBuildWeight(profile, key) > TUNER_NEUTRAL) ids.add(id);
+    }
+
+    return ids;
+}
+
+/** Compare season rates in display order. A weaker rate only hurts an emphasized category. */
+export function yahooPlayerImpact(
+    categories: YahooCategory[],
+    player: YahooProduction,
+    rosterRates: YahooValues,
+    priorityIds: ReadonlySet<string>
+) {
+    const strengths = [];
+    const weaknesses: YahooCategory[] = [];
+    const unavailablePriorities: YahooCategory[] = [];
+    let comparable = false;
+
+    for (const category of categories) {
+        if (!category.key) continue;
+
+        const rate = rosterCategoryRate(category, [player]);
+        const baseline = valueFor(rosterRates, category.id);
+        const priority = priorityIds.has(category.id);
+
+        if (rate === null || baseline === null) {
+            if (priority) unavailablePriorities.push(category);
+            continue;
+        }
+
+        comparable = true;
+        const delta = rosterRateDelta(category, rate, baseline);
+        if (delta > 0) strengths.push({ category, priority });
+        if (delta < 0 && priority) weaknesses.push(category);
+    }
+
+    if (!comparable) return null;
+
+    strengths.sort((a, b) => Number(b.priority) - Number(a.priority));
+    return { strengths: strengths.slice(0, 3), weaknesses, unavailablePriorities };
 }
 
 function rosterStrategyAction(
