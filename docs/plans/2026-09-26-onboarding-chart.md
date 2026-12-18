@@ -83,7 +83,7 @@ Walk-then-snap, as locked in G.
 1. Preview starts at the **Balanced** G vector (all enabled tuners 1).
 2. Each answer lerps the preview toward that choice’s named-build vector. `alpha = 0.4`.
 3. Do not write `stances`, `intensity`, or `archetypeId` during the walk. Do not rank the mix.
-4. After the last question, nearest named G vector (Euclidean on enabled cats). Ties: [`NAMED_BUILD_IDS`](../../app/core/src/named-builds.ts) gallery order.
+4. After the last question, nearest named G vector (Euclidean on enabled cats). Ties: [`NAMED_BUILD_IDS`](https://github.com/mlmar/draft-duck/blob/f303e0c24894f23871823119a64410842bc9f8e9/app/core/src/named-builds.ts) gallery order.
 5. Snap with `applyArchetype`. Persist that card. Copy: `Closest build: Fortress`.
 6. Fine-tune is tap the chart for sliders, after snap or on `/draft`.
 

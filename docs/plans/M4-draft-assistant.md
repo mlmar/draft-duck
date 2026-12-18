@@ -12,8 +12,8 @@ M3 is Done. No external provider, auth, or AI. M5 stays seams only. Ranking HTTP
 
 ## Reuse
 
-- [`rank()`](../../app/core/src/ranker.ts) via existing `POST /rank`
-- [`useDraftProfileStore`](../../app/client/src/stores/draft-profile.ts)
+- [`rank()`](https://github.com/mlmar/draft-duck/blob/796a251192588eebb8599167a862d72c65508782/app/core/src/ranker.ts) via existing `POST /rank`
+- [`useDraftProfileStore`](https://github.com/mlmar/draft-duck/blob/796a251192588eebb8599167a862d72c65508782/app/client/src/stores/draft-profile.ts)
 - Quiz field components (`LeagueStep`, `PresetStep`, `StancesStep`, `ChoiceRow`, intensity sliders) on a single settings panel
 - Persist hydrates after mount so it does not fight prerender of other pages
 

@@ -1,12 +1,14 @@
 # Draft
 
+**Deprecated.** Maintain existing links, saved profiles and ranking contracts. The [shared build editor](builds.md) and [Yahoo Team analysis](team.md) remain current.
+
 ## Purpose and entry
 
-The public [Draft board](../../app/client/src/features/draft) opens at /draft after SPA hydration. Use the saved profile or a default. Validate assist and values in route search.
+The public [Draft board](../../app/client/src/features/draft) opens at `/draft` after SPA hydration. Use the saved profile or a default. Validate assist and values in route search.
 
 ## Data flow and rules
 
-POST /rank orders players using the saved basis. Raw display mode selects joined statistics without reranking. Filter original ranks after computing bounded picks. Draft slot, search, assistance and show-rest affect presentation. See the [ranking spec](../M2-ranking-engine.md) and [state rules](../architecture/state-management.md).
+`POST /rank` orders players using the saved basis. Raw display mode selects joined statistics without reranking. Filter original ranks after computing bounded picks. Draft slot, search, assistance and show-rest affect presentation. See the [ranking spec](../M2-ranking-engine.md) and [state rules](../architecture/state-management.md).
 
 ## Failure, testing and limitations
 

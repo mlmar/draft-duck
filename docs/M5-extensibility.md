@@ -1,6 +1,6 @@
 # M5 — Extensibility
 
-**Historical milestone.** The CSV provider and identity suggestion hook remain in use. Yahoo OAuth and league analysis now run separately from public ranking. See the [Yahoo workspace](00-product-and-stack.md#yahoo-workspace).
+**Historical milestone.** The proposed `NbaApiProvider` stub is absent from current exports. CSV access uses the Node-only subpath. Yahoo reads live in the API. See [core boundaries](architecture/core.md).
 
 ## Goal
 

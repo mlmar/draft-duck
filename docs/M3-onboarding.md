@@ -1,6 +1,6 @@
 # M3 — Onboarding
 
-**Historical milestone.** Home presets save directly. Custom and guided paths use onboarding. Both open Team after saving. See the [current build lifecycle](00-product-and-stack.md#build-lifecycle).
+**Historical milestone.** Home presets bypass onboarding. Custom and guided saves open Team. See [Onboarding](features/onboarding.md).
 
 ## Goal
 

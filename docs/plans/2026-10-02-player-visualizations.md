@@ -123,9 +123,9 @@ Provide a decision-complete handoff whose scope, math, interactions, evidence re
 - History v1: documentation self review passed on 2026-10-02 for structure, links, provenance, and diff boundaries.
 - History v2: self review passed on 2026-10-02 for section order, links, chart/text separation, stance-independent fills, and pending acceptance.
 - History v3: labelled-list and R/C-mapping checks passed on 2026-10-02; human acceptance remained pending.
-- Evidence — board: [DraftBoard](../../app/client/src/components/draft/draft-board.tsx) uses PlayerTable in both views and retains previous query data.
-- Evidence — cards: [BuildCardFace](../../app/client/src/components/onboard/build-card-face.tsx) currently renders text only.
-- Evidence — math: [Ranker](../../app/core/src/ranker.ts) computes weighted terms; [Types](../../app/core/src/types.ts) exposes no contribution map.
+- Evidence — board: [DraftBoard](https://github.com/mlmar/draft-duck/blob/796a251192588eebb8599167a862d72c65508782/app/client/src/components/draft/draft-board.tsx) uses PlayerTable in both views and retains previous query data.
+- Evidence — cards: [BuildCardFace](https://github.com/mlmar/draft-duck/blob/f303e0c24894f23871823119a64410842bc9f8e9/app/client/src/components/onboard/build-card-face.tsx) currently renders text only.
+- Evidence — math: [Ranker](https://github.com/mlmar/draft-duck/blob/796a251192588eebb8599167a862d72c65508782/app/core/src/ranker.ts) computes weighted terms; [Types](../../app/core/src/types.ts) exposes no contribution map.
 - Evidence — discovery: existing drawers, tuners, percentage math, and mode annotations were inspected while preparing the specification.
 - Runtime checks: not run; this pass changes documentation only.
 - Code readability: not applicable to this documentation leaf.

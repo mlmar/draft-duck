@@ -1,6 +1,6 @@
 # M2 — Ranking engine
 
-**Status: complete.** This file records the production per-view ranker. The API currently selects one view for board order and uses the others for sleeper/dud tags. A three-season [ranking experiment](experiments/ranking/README.md) tested blends without changing `/rank`; its holdout did not establish an improvement.
+**Deprecated feature · maintenance reference.** The [Draft board](features/draft.md) still uses this per-view ranker. [Team](features/team.md) uses separate Yahoo roster calculations. The API currently selects one view for board order and uses the others for sleeper/dud tags. The original three-season [ranking experiment](experiments/ranking/README.md) tested blends without changing `/rank`; neither its holdout nor the two earlier replication checks established an improvement.
 
 ## Goal
 

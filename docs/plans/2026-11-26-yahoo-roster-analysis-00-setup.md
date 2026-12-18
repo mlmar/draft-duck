@@ -18,9 +18,9 @@ Recheck the repository baseline and create the linked records before OAuth imple
 ## 3. Verified findings
 
 - Git reported `feature/roster-analysis`, HEAD `b67f4f7`, and no tracked or untracked changes before writing.
-- The [quiz](../../app/client/src/components/onboard/onboard-quiz.tsx) calls `draftProfileSchema.safeParse` and `setProfile` before navigation to `/draft`. The [Team route](../../app/client/src/routes/team.tsx) sets `ssr: false` and mounts `TeamWorkspace` in `PageShell`.
+- The [quiz](https://github.com/mlmar/draft-duck/blob/796a251192588eebb8599167a862d72c65508782/app/client/src/components/onboard/onboard-quiz.tsx) calls `draftProfileSchema.safeParse` and `setProfile` before navigation to `/draft`. The [Team route](../../app/client/src/routes/team.tsx) sets `ssr: false` and mounts `TeamWorkspace` in `PageShell`.
 - The [Fastify entry point](../../app/api/src/index.ts) registers CORS, `GET /health`, `GET /players`, and `POST /rank` before listening. `/rank` validates its request with `rankRequestSchema.safeParse`.
-- [Deploy API](../../.github/workflows/deploy-api.yml) and [Deploy client](../../.github/workflows/deploy-client.yml) independently run on pushes to `main` or manual dispatch. [Verify deploy](../../.github/workflows/verify-deploy.yml) checks tests, the Pages build and fallback, and a Docker build on pull requests.
+- [Deploy API](../../.github/workflows/deploy-api.yml) and [Deploy client](https://github.com/mlmar/draft-duck/blob/2f4ed61aca4c74c95148101b68cdd0755d1c9169/.github/workflows/deploy-client.yml) independently run on pushes to `main` or manual dispatch. [Verify deploy](../../.github/workflows/verify-deploy.yml) checks tests, the Pages build and fallback, and a Docker build on pull requests.
 - On 2026-11-26 in the local workspace at `b67f4f7`, `npm test` passed 114 core and 42 client tests. This establishes the existing suite baseline.
 
 ## 4. Units
