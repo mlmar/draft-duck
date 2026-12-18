@@ -59,7 +59,7 @@ export function LeagueRosters({ league, children }: { league: YahooLeague; child
                         {otherTeams.map((team) => (
                             <details key={team.teamKey} className='panel-inset'>
                                 <summary
-                                    className='min-h-11 list-inside cursor-pointer wrap-anywhere py-2.5 font-medium'
+                                    className='min-h-11 list-inside cursor-pointer truncate py-2.5 font-medium'
                                     title={team.name}
                                 >
                                     {team.name}

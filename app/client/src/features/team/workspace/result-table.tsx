@@ -14,9 +14,11 @@ export const wrappingHeading = 'whitespace-normal max-md:py-1';
 
 export function TeamName({ name, isYours }: { name: string; isYours?: boolean }) {
     return (
-        <span className='whitespace-normal wrap-anywhere'>
-            {name}
-            {isYours && ' (you)'}
+        <span className='flex gap-1'>
+            <span className='truncate' title={name}>
+                {name}
+            </span>
+            {isYours && <span className='shrink-0'>(you)</span>}
         </span>
     );
 }

@@ -153,8 +153,14 @@ export function LeagueMatchup({
                         Matchup
                     </h3>
                     {opponent && (
-                        <p className='mt-1 mb-0 wrap-anywhere'>
-                            {yourName} vs. {opponent.name}
+                        <p className='mt-1 mb-0 flex gap-1'>
+                            <span className='truncate' title={yourName}>
+                                {yourName}
+                            </span>
+                            <span className='shrink-0'>vs.</span>
+                            <span className='truncate' title={opponent.name}>
+                                {opponent.name}
+                            </span>
                         </p>
                     )}
                     <p className='mt-1 mb-0 min-h-5 text-sm text-muted-foreground'>

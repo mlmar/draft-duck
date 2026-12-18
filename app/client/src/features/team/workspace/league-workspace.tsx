@@ -310,8 +310,12 @@ export function LeagueWorkspace({
                                 {name}
                             </h1>
                             {(teamName || seasonName) && (
-                                <p className='mt-1 mb-0 text-sm text-muted-foreground wrap-anywhere'>
-                                    {teamName && <span>{teamName}</span>}
+                                <p className='mt-1 mb-0 flex text-sm text-muted-foreground'>
+                                    {teamName && (
+                                        <span className='truncate' title={teamName}>
+                                            {teamName}
+                                        </span>
+                                    )}
                                     {seasonName && (
                                         <span className='shrink-0'>
                                             {teamName && ', '}
