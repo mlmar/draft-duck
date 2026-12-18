@@ -38,6 +38,16 @@ export type YahooRosterOpportunity = {
     relativeShortfall: number | null;
 };
 
+/** Ignore rounding noise from averages and medians without rounding real gaps to display precision. */
+export function rosterRateDelta(category: YahooCategory, rate: number, baseline: number): number {
+    const delta = rate - baseline;
+    const tolerance = 1e-12 * Math.max(1, Math.abs(rate), Math.abs(baseline));
+
+    if (Math.abs(delta) <= tolerance) return 0;
+
+    return directionalDelta(category, delta);
+}
+
 /** Measure today's roster against other rosters on the same Yahoo season basis. */
 export function compareYahooRosterOpportunities(
     build: YahooRosterBuild,
@@ -74,7 +84,7 @@ export function compareYahooRosterOpportunities(
 
         const middle = Math.floor(rates.length / 2);
         const peerMedian = rates.length % 2 ? rates[middle]! : rates[middle - 1]! / 2 + rates[middle]! / 2;
-        const margin = directionalDelta(category, ownRate - peerMedian);
+        const margin = rosterRateDelta(category, ownRate, peerMedian);
         if (!Number.isFinite(margin)) return [row];
 
         const shortfall = Math.max(0, -margin);
@@ -84,7 +94,7 @@ export function compareYahooRosterOpportunities(
             {
                 ...row,
                 peerMedian,
-                margin: margin || 0,
+                margin,
                 shortfall,
                 relativeShortfall: Number.isFinite(relativeShortfall) ? relativeShortfall : null
             }

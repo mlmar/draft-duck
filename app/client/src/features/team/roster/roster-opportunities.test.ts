@@ -72,10 +72,11 @@ describe('roster opportunity gaps', () => {
     });
 
     it('reports zero deficits when tied or ahead and withholds counts without enough peers', () => {
-        const html = renderOpportunities([18, 16, 18, 20]);
+        const html = renderOpportunities([1.2, 1, 1.1, 1.3, 2]);
 
         expect(html).toMatch(/Below median<\/dt><dd[^>]*>0</);
         expect(html).toMatch(/At or above median<\/dt><dd[^>]*>2</);
+        expect(html).toMatch(/PTS<\/th><td[^>]*>0</);
 
         const partial = renderOpportunities([18, 16, 20]);
         expect(partial).not.toContain('Below median');

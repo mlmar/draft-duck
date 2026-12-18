@@ -579,6 +579,25 @@ describe('current roster opportunities', () => {
         );
     }
 
+    it('treats decimal median ties as zero while preserving small leads and deficits', () => {
+        const categories = [points, turnovers];
+        const peers = [1, 1.1, 1.3, 2].map((rate) => ({ '12': rate, '19': rate }));
+        const tied = buildFrom(categories, [{ '12': 1.2, '19': 1.2 }, ...peers]);
+        const aheadOnPoints = buildFrom(categories, [{ '12': 1.2001, '19': 1.2001 }, ...peers]);
+
+        const ties = compareYahooRosterOpportunities(tied, categories, 'you');
+        const [lead, deficit] = compareYahooRosterOpportunities(aheadOnPoints, categories, 'you');
+
+        expect(ties).toHaveLength(2);
+        for (const row of ties) {
+            expect(row).toMatchObject({ margin: 0, shortfall: 0, relativeShortfall: 0 });
+        }
+
+        expect(lead?.margin).toBeCloseTo(0.0001, 12);
+        expect(deficit?.margin).toBeCloseTo(-0.0001, 12);
+        expect(deficit?.shortfall).toBeCloseTo(0.0001, 12);
+    });
+
     it('orders shortfalls by relative peer spread rather than by rank or raw units', () => {
         const categories = [blocks, assists];
         const astPeers = [3, 4, 4.2, 4.5, 4.6, 5, 5.4, 5.6, 5.7, 5.8, 6];
@@ -721,6 +740,17 @@ describe('player impact within the roster', () => {
     const categories = [fieldGoals, points, assists, turnovers];
     const player = drop('guard', { '12': 25, '15': 8, '19': 1 }, { fgPct: { made: 6, attempted: 10 } });
     const rates = { '5': 0.5, '12': 18, '15': 4, '19': 2 };
+
+    it('keeps players tied with a calculated decimal average neutral in either direction', () => {
+        const stats = [points, turnovers];
+        const players = [1, 1.1, 1.2].map((rate) => ({ values: { '12': rate, '19': rate }, shooting: {} }));
+        const team = { teamKey: 'you', name: 'You', players, partial: false };
+        const build = analyzeYahooRosterBuild(stats, [team], 'you');
+
+        const impact = yahooPlayerImpact(stats, players[1]!, build.teams[0]!.values, new Set(['12', '19']));
+
+        expect(impact).toEqual({ strengths: [], weaknesses: [], unavailablePriorities: [] });
+    });
 
     it('puts saved priorities first and caps strengths in display order', () => {
         const saved: DraftProfile = { ...profile, intensity: { tov: 1.5, pts: 2 }, stances: { pts: 'punt' } };

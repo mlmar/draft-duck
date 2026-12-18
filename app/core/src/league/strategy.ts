@@ -1,8 +1,8 @@
 import type { DraftProfile } from '../types.ts';
 import { TUNER_NEUTRAL } from '../profile/tuners.ts';
-import { rosterCategoryRate, type YahooRosterOpportunity } from './roster.ts';
+import { rosterCategoryRate, rosterRateDelta, type YahooRosterOpportunity } from './roster.ts';
 import type { YahooCategory, YahooRosterBuild, YahooProduction, YahooValues } from './types.ts';
-import { directionalDelta, valueFor, yahooBuildWeight } from './categories.ts';
+import { valueFor, yahooBuildWeight } from './categories.ts';
 import { rosterStrength, scoreYahooRosterFit } from './fit.ts';
 import { isNamedBuildVisible, NAMED_BUILD_IDS, type NamedBuildId } from '../profile/named-builds.ts';
 
@@ -52,7 +52,7 @@ export function yahooPlayerImpact(
         }
 
         comparable = true;
-        const delta = directionalDelta(category, rate - baseline);
+        const delta = rosterRateDelta(category, rate, baseline);
         if (delta > 0) strengths.push({ category, priority });
         if (delta < 0 && priority) weaknesses.push(category);
     }

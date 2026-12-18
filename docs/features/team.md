@@ -12,7 +12,7 @@ Fetch authorized details before comparisons. Accept a Team Lab snapshot only whe
 
 Category strategy shows league rank and the gap between current roster rates and the other teams’ median. Click anywhere on a category row or use its button with Enter or Space to see both rates and sample coverage. The Your Build column shows priorities and recommendations only when a profile is saved. Best fit stays in the build summary. Compare builds previews other presets. During swaps, Roster opportunities shows the separate rate comparison.
 
-Category strategy and This week show signed gaps from the manager’s perspective. Positive is favorable, even for turnovers. A shooting gap of +3% means three percentage points. A dash means the comparison is unavailable.
+Category strategy and This week show signed gaps from the manager’s perspective. Positive is favorable, even for turnovers. A shooting gap of +3% means three percentage points. A dash means the comparison is unavailable. Roster gaps and player arrows treat rounding noise in calculated averages and medians as a tie.
 
 This week uses the Season gradient for matchup gaps. Green indicates a lead and rose a deficit. Intensity reflects the gap as a share of the weekly league range. Bold totals identify the leader even when the range is unavailable. Ties and unmeasured gaps stay unshaded.
 
