@@ -36,20 +36,22 @@ export function yahooPlayerImpact(
 ) {
     const strengths = [];
     const weaknesses: YahooCategory[] = [];
+    const unavailablePriorities: YahooCategory[] = [];
     let comparable = false;
-    let measuredPriority = false;
 
     for (const category of categories) {
         if (!category.key) continue;
 
         const rate = rosterCategoryRate(category, [player]);
         const baseline = valueFor(rosterRates, category.id);
-        if (rate === null || baseline === null) continue;
-
         const priority = priorityIds.has(category.id);
-        comparable = true;
-        measuredPriority ||= priority;
 
+        if (rate === null || baseline === null) {
+            if (priority) unavailablePriorities.push(category);
+            continue;
+        }
+
+        comparable = true;
         const delta = directionalDelta(category, rate - baseline);
         if (delta > 0) strengths.push({ category, priority });
         if (delta < 0 && priority) weaknesses.push(category);
@@ -58,7 +60,7 @@ export function yahooPlayerImpact(
     if (!comparable) return null;
 
     strengths.sort((a, b) => Number(b.priority) - Number(a.priority));
-    return { strengths: strengths.slice(0, 3), weaknesses: measuredPriority ? weaknesses : null };
+    return { strengths: strengths.slice(0, 3), weaknesses, unavailablePriorities };
 }
 
 function rosterStrategyAction(

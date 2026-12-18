@@ -760,7 +760,9 @@ describe('player impact within the roster', () => {
         expect(yahooPlayerImpact(categories, player, { '12': 30, '15': 10, '19': 1 }, priorities)?.weaknesses).toEqual(
             []
         );
-        expect(yahooPlayerImpact(categories, player, { '12': 30 }, priorities)?.weaknesses).toBeNull();
+        expect(yahooPlayerImpact(categories, player, { '12': 30 }, priorities)?.unavailablePriorities).toEqual([
+            turnovers
+        ]);
     });
 
     it('distinguishes missing evidence from ties and recomputes against changed rates', () => {

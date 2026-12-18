@@ -45,11 +45,22 @@ describe('player contributions to the build', () => {
         expect(html).not.toContain('<svg');
     });
 
+    it('names missing priorities without hiding measured results or implying a complete comparison', () => {
+        const stronger = renderImpact({ rates: { pts: 14 } });
+        const weaker = renderImpact({ rates: { to: 2 } });
+
+        expect(stronger).toContain('TO unavailable');
+        expect(stronger).not.toContain('—');
+
+        expect(weaker).toContain('Hurts build priority </span>TO');
+        expect(weaker).toContain('PTS unavailable');
+    });
+
     it('keeps loading, unavailable and excluded players distinct', () => {
         expect(renderImpact({ loading: true })).toContain('Loading stats');
         expect(renderImpact({ sample: { status: 'no-games' } })).toContain('No games played');
         expect(renderImpact({ sample: { status: 'missing' } })).toContain('Stats unavailable');
         expect(renderImpact({ included: false })).toContain('Outside comparison');
-        expect(renderImpact({ rates: { ast: 4 } })).toContain('Priority stats unavailable');
+        expect(renderImpact({ rates: { ast: 4 } })).toContain('PTS, TO unavailable');
     });
 });

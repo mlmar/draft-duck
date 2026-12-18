@@ -65,8 +65,9 @@ export function PlayerImpact({
             : null;
     if (!impact) return <span className={muted}>Stats unavailable</span>;
 
-    const { strengths, weaknesses } = impact;
-    const onlyWeaknesses = strengths.length === 0 && !!weaknesses?.length;
+    const { strengths, weaknesses, unavailablePriorities } = impact;
+    const onlyWeaknesses = strengths.length === 0 && weaknesses.length > 0;
+    const noWeaknesses = weaknesses.length === 0 && unavailablePriorities.length === 0;
 
     return (
         <>
@@ -84,18 +85,17 @@ export function PlayerImpact({
                 )}
             </div>
             {priorityIds.size > 0 && (
-                <div
-                    className={cn(
-                        'flex flex-wrap items-center gap-1.5 text-sm',
-                        weaknesses?.length === 0 && emptyColumn
-                    )}
-                >
+                <div className={cn('flex flex-wrap items-center gap-1.5 text-sm', noWeaknesses && emptyColumn)}>
                     <span className='sr-only'>Hurts build</span>
-                    {!weaknesses && <span className={muted}>Priority stats unavailable</span>}
-                    {weaknesses?.length === 0 && <span className={muted}>—</span>}
-                    {weaknesses?.map((category) => (
+                    {noWeaknesses && <span className={muted}>—</span>}
+                    {weaknesses.map((category) => (
                         <PriorityIndicator key={category.id} category={category} hurts />
                     ))}
+                    {unavailablePriorities.length > 0 && (
+                        <span className={muted}>
+                            {unavailablePriorities.map(({ label }) => label).join(', ')} unavailable
+                        </span>
+                    )}
                 </div>
             )}
         </>
