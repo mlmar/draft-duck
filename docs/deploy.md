@@ -1,6 +1,6 @@
 # Deploy Draft Duck
 
-GitHub Pages serves the client, and Cloud Run serves Fastify. The CSV board works without a Yahoo connection. Team uses the same API origin for Yahoo consent and authorized league reads.
+GitHub Pages serves the client, and Cloud Run serves Fastify. Team uses the API for Yahoo consent and authorized league reads. The deprecated CSV board still works without a Yahoo connection.
 
 ```text
 https://mlmar.github.io/draft-duck/  →  Cloud Run /rank, /auth/yahoo/*, and /yahoo/leagues*

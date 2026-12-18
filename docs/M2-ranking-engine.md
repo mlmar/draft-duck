@@ -169,7 +169,7 @@ What would change, and what would not:
 - **Data, not ranker math.** New ADP CSV/API mapped to Basketball-Reference `playerId`. Fit composite, punt/Need weights, and z-scores stay. `consensusRank` can remain as "our balanced board" beside market ADP.
 - **Do not build this now.** No ADP file in-repo.
 
-### Remaining ranking gaps (not this pass)
+### Historical ranking limitations
 
 - Replacement-level / VORP / positional scarcity (later, not M2).
 - Historical MP is not a standalone rank adjustment or a basis for changing Sleeper/Dud labels. The minutes experiment found no consistent benefit from direct MPG blends; a future projection layer could use projected MPG to scale per-36 rates and expected games to estimate season totals. The current data provides historical minutes, not validated future-minute projections.
@@ -191,7 +191,7 @@ What would change, and what would not:
 - Season dump + Fortress with the floor on: Curry and Harden stay within one round of `consensusRank`; Giannis still ranks better than consensus.
 - 8-cat: `consensusRank` omits TOV.
 
-## Suggested build order
+## Original implementation sequence
 
 1. Mean/std helpers + counting-stat z (unit tests on tiny arrays).
 2. Volume-adjusted % impact + TOV invert.

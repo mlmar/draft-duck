@@ -17,6 +17,10 @@ Start with [local setup](README.md#run-locally) and [repository instructions](AG
 - Explain local constraints in source comments. Update stale rationale with the code that invalidates it. Keep dated evidence and frozen research intact.
 - Link new guides from their index. Mark proposed, deprecated or historical material explicitly. Check headings and links manually outside the current document set covered by `npm run check:docs`.
 
+### Editor references
+
+The [comment conventions](.cursor/rules/code-comments.mdc) and [design direction](.impeccable/direction.md) supply editor context. For a dated change note, the repository includes instructions for [Codex](.agents/skills/summarize-latest-changes/SKILL.md) and [Cursor](.cursor/skills/summarize-latest-changes/SKILL.md). Add the note to the [change index](docs/changes/README.md).
+
 ## Definition of done
 
 The requested outcome works, including recovery and neighboring consumers. Each responsibility has an owner, dependencies follow the architecture, and compatibility decisions are explicit. Tests, current documentation and the PR describe the same behavior. Resolve blocking review findings and disclose pending verification.

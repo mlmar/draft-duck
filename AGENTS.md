@@ -11,6 +11,7 @@ Inspect the branch, working tree and intended base first. Preserve unrelated wor
 | Feature or fix       | [Feature workflow](docs/engineering/feature-development.md), [current feature guides](docs/README.md)       |
 | Client or storage    | [Client](docs/architecture/client.md), [state ownership](docs/architecture/state-management.md)             |
 | Interface            | [Product](PRODUCT.md), [design](DESIGN.md), [design rules](.cursor/rules/design-aesthetic.mdc)              |
+| Domain or analysis   | [Core](docs/architecture/core.md), [Team](docs/features/team.md), [builds](docs/features/builds.md)         |
 | Legacy Draft ranking | [Core](docs/architecture/core.md), [ranking spec](docs/M2-ranking-engine.md)                                |
 | HTTP or Yahoo        | [API](docs/architecture/api.md), [contracts](docs/architecture/contracts.md), [Team](docs/features/team.md) |
 | Release              | [Deployment](docs/deploy.md)                                                                                |
