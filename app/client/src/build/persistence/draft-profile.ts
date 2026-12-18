@@ -26,7 +26,7 @@ function readProfile(): DraftProfile | null {
         const parsed = draftProfileSchema.safeParse(JSON.parse(raw));
         if (parsed.success) return parsed.data;
     } catch {
-        // Malformed JSON and outdated profiles both restart the quiz.
+        // Malformed JSON follows the same cleanup path as a profile rejected by the schema.
     }
 
     try {

@@ -9,7 +9,7 @@ export default defineConfig({
     },
     test: {
         environment: 'node',
-        // Path helpers and bake-time URL checks only. No DOM, no ranker.
+        // Client models and build scripts run without a DOM. Verify rendered interactions in the browser.
         include: ['src/**/*.test.ts', 'scripts/**/*.test.ts']
     }
 });

@@ -12,6 +12,7 @@ export async function buildApp({
     clientOrigin,
     yahoo = {},
     yahooFetch,
+    // Production leaves advice disabled. Fixtures can exercise it without enabling Yahoo transactions.
     yahooAddDropEnabled = false,
     logger = false
 }: {

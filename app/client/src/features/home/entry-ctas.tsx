@@ -3,7 +3,7 @@ import { useHydratedProfile } from '@/build/persistence/use-hydrated-profile';
 import { restoreSummary } from '@draft-duck/core';
 import { ArrowRight } from 'lucide-react';
 
-// Cards on home are the first-run start. Returning users skip the quiz from here.
+// Wait for the saved build before offering a shortcut to Team.
 export function EntryCtas() {
     const { hydrated, profile } = useHydratedProfile();
 
