@@ -64,13 +64,14 @@ describe('weekly scoreboard', () => {
 
         expect(html).toContain('<strong class="block">Large lead</strong>+10%');
         expect(html).toContain('<strong class="block">Close deficit</strong>-2');
-        expect(html.match(/bg-secondary /g)).toHaveLength(2);
-        expect(html).toMatch(/bg-secondary [^>]+>50%/);
-        expect(html).toMatch(/bg-secondary [^>]+>22</);
+        expect(html).not.toContain('bg-secondary');
+        expect(html.match(/ Leading</g)).toHaveLength(2);
+        expect(html).toMatch(/font-semibold[^>]+>50%/);
+        expect(html).toMatch(/font-semibold[^>]+>22</);
 
         expect(html).not.toContain('Priority');
-        expect(html).not.toContain('Saved build');
-        expect(html).toContain('View roster comparison');
+        expect(html).not.toContain('Your Build');
+        expect(html).toContain('View category strategy');
     });
 
     it('shows a narrow lead above its signed gap', () => {
@@ -89,7 +90,8 @@ describe('weekly scoreboard', () => {
 
         expect(html).toContain('+10%');
         expect(html).toContain('-2');
-        expect(html.match(/bg-secondary /g)).toHaveLength(2);
+        expect(html).not.toContain('bg-secondary');
+        expect(html.match(/ Leading</g)).toHaveLength(2);
         expect(html).not.toContain('background-color');
     });
 });

@@ -15,15 +15,13 @@ describe('weekly matchup insights', () => {
         expect(matchupInsight('behind', share)?.label).toBe(deficit);
     });
 
-    it('interpolates from yellow to the appropriate heat color and deeper shade', () => {
-        expect(matchupInsight('ahead', 0.25)?.backgroundColor).toBe('var(--heat-close)');
-        expect(matchupInsight('behind', 0.1)?.backgroundColor).toBe('var(--heat-close)');
-
-        expect(matchupInsight('ahead', 0.375)?.backgroundColor).toContain('var(--heat-good) 50%');
-        expect(matchupInsight('behind', 0.375)?.backgroundColor).toContain('var(--heat-bad) 50%');
-
-        expect(matchupInsight('ahead', 0.625)?.backgroundColor).toContain('var(--gap-lead) 50%');
-        expect(matchupInsight('behind', 0.9)?.backgroundColor).toBe('var(--gap-deficit)');
+    it.each([0, 25, 50, 75, 100])('uses the season gradient at %i percent intensity', (percent) => {
+        expect(matchupInsight('ahead', percent / 100)?.backgroundColor).toBe(
+            `color-mix(in oklch, var(--muted), var(--heat-good) ${percent}%)`
+        );
+        expect(matchupInsight('behind', percent / 100)?.backgroundColor).toBe(
+            `color-mix(in oklch, var(--muted), var(--heat-bad) ${percent}%)`
+        );
     });
 
     it('leaves ties and unmeasured gaps unshaded', () => {

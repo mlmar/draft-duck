@@ -47,7 +47,7 @@ export function LeagueWeek({
     );
 }
 
-const leadingCell = `${statCell} bg-secondary font-semibold text-secondary-foreground`;
+const leadingCell = `${statCell} font-semibold`;
 
 type MatchupGap = ReturnType<typeof compareYahooMatchupGaps>[number];
 
@@ -60,9 +60,9 @@ function WeeklyGapHelp({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize: n
         <details className='mt-2 text-sm'>
             <summary className='min-h-11 cursor-pointer py-3 font-medium'>How we compare weekly gaps</summary>
             <p className='m-0 mb-2 text-muted-foreground'>
-                Blue marks the leading team. We compare each gap with the difference between the highest and lowest
-                totals in your league this week. Yellow marks a gap of 25% or less. Larger leads turn green and larger
-                deficits turn red.
+                Bold text marks the leading team. We compare each gap with the difference between the highest and lowest
+                totals in your league this week. Green shows a lead and rose shows a deficit. Stronger colors mean
+                larger gaps.
             </p>
             <p className='m-0 mb-2 text-muted-foreground'>
                 A gap above 25% is moderate, 50% or more is large, and 75% or more is huge. We need totals from at least
@@ -256,7 +256,7 @@ export function LeagueMatchup({
                 </>
             )}
             <Button type='button' className='mt-2' onClick={onViewStrategy}>
-                View roster comparison <ArrowRight className='size-4' aria-hidden='true' />
+                View category strategy <ArrowRight className='size-4' aria-hidden='true' />
             </Button>
         </section>
     );

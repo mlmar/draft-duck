@@ -23,7 +23,7 @@ const ADVICE_COVERAGE_COPY = {
 function emptyAdviceMessage(view: YahooAnalysisView, reason: YahooRecommendations['emptyReason']) {
     switch (reason) {
         case 'no-weighted-categories':
-            return 'Your saved build gives no weight to this league’s supported scoring categories.';
+            return 'Your Build gives no weight to this league’s supported scoring categories.';
         case 'no-targets':
             if (view === 'matchup')
                 return 'There are no trailing categories with Yahoo scores that your build weights.';

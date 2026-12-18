@@ -184,7 +184,7 @@ function SavedBuildPanel({ profile }: { profile: DraftProfile }) {
         >
             <div className='grid gap-1'>
                 <h2 id='yahoo-saved-build-title' className='m-0 text-sm font-medium text-muted-foreground'>
-                    Your saved build
+                    Your Build
                 </h2>
                 <p className='panel-title'>{archetypeLabel(profile.archetypeId) ?? 'Custom build'}</p>
             </div>

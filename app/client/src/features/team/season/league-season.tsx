@@ -91,7 +91,7 @@ export function LeagueSeason({
                 <div className='my-3 grid gap-3'>
                     {!loading && !error && season && season.coverage !== 'unavailable' && target && (
                         <dl className='panel-surface panel-inset m-0 py-3'>
-                            <dt className='text-sm text-muted-foreground'>Lowest season rank in your saved build</dt>
+                            <dt className='text-sm text-muted-foreground'>Lowest season rank in your build</dt>
                             <dd className='m-0 flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums'>
                                 <strong className='text-lg'>{target.label}</strong>
                                 {ordinal(target.rank)}

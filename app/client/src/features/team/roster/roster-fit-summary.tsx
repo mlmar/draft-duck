@@ -18,6 +18,7 @@ export function RosterFitSummary({
     actual,
     fit,
     opportunities,
+    gapHref,
     loading,
     error,
     action
@@ -28,6 +29,7 @@ export function RosterFitSummary({
     actual?: YahooRosterBuild;
     fit: RosterFit;
     opportunities?: YahooRosterOpportunity[];
+    gapHref: string;
     loading: boolean;
     error?: ReactNode;
     action: ReactNode;
@@ -93,7 +95,7 @@ export function RosterFitSummary({
                         <div className='relative col-span-2 min-w-0 rounded-md bg-muted px-3 py-2 sm:flex-1'>
                             <dt className='text-sm font-medium'>
                                 <a
-                                    href='#roster-opportunities-title'
+                                    href={gapHref}
                                     className='text-primary underline underline-offset-4 after:absolute after:inset-0'
                                 >
                                     Smallest gap
@@ -109,7 +111,7 @@ export function RosterFitSummary({
             )}
             {hasRanks && (
                 <p id='roster-insights-basis' className='m-0 text-sm text-muted-foreground'>
-                    Category ranks for your saved build
+                    Category ranks for your build
                 </p>
             )}
             {status && (!error || saved?.hasMeasurements) && (

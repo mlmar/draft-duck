@@ -86,9 +86,6 @@
     --sidebar-border: #dce2ea;
     --sidebar-ring: #2455d6;
     --heat-good: #d8eee5;
-    --heat-close: #fff1bc;
-    --gap-lead: #a4dfbd;
-    --gap-deficit: #f7b6ba;
     --heat-bad: #f4dfe3;
     --strength-good: #227a5b;
     --strength-bad: #af4351;
@@ -126,6 +123,11 @@
         color-scheme: light;
         scroll-padding-top: 2rem;
         scrollbar-color: var(--input) var(--background);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        html:has([data-league-workspace]) {
+            scroll-behavior: smooth;
+        }
     }
     ::selection {
         background: var(--secondary);

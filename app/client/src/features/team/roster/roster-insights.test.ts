@@ -214,31 +214,28 @@ describe('preset and scenario fit comparisons', () => {
 });
 
 describe('category strategy columns', () => {
-    it('reserves Best fit through loading, tie selection and resolution', () => {
-        function renderComparison(preset: DraftProfile | null, presetName: string, loading: boolean) {
-            return renderToStaticMarkup(
-                createElement(RosterStrategyComparison, {
-                    categories,
-                    saved: profile,
-                    preset,
-                    presetLabel: 'Best fit',
-                    presetName,
-                    loading
-                })
+    it('keeps the gap visible with or without a build and reserves preview for the drawer', () => {
+        const actual = rosterBuild({ pts: 10, ast: 95 });
+        const render = (saved: DraftProfile | null, preset?: DraftProfile) =>
+            renderToStaticMarkup(
+                createElement(RosterStrategyComparison, { categories, actual, saved, preset, presetName: 'Fortress' })
             );
-        }
 
-        const pending = renderComparison(null, '', true);
-        const tied = renderComparison(null, 'Choose a preset', false);
-        const resolved = renderComparison(profile, 'Fortress', false);
+        const strategy = render(profile);
+        expect(strategy.match(/scope="col"/g)).toHaveLength(4);
+        expect(strategy).toContain('Your Build');
+        expect(strategy).toContain('Gap');
+        expect(strategy).toContain('Improve');
+        expect(strategy).not.toContain('Best fit');
 
-        for (const html of [pending, tied, resolved]) {
-            expect(html.match(/scope="col"/g)).toHaveLength(4);
-            expect(html).toContain('Best fit');
-        }
+        const inferred = render(null);
+        expect(inferred.match(/scope="col"/g)).toHaveLength(3);
+        expect(inferred).not.toContain('Your Build');
+        expect(inferred).toContain('Gap');
 
-        expect(pending).not.toContain('Fortress');
-        expect(tied).toContain('Choose a preset');
-        expect(resolved).toContain('Fortress');
+        const drawer = render(profile, profile);
+        expect(drawer).toContain('Preview');
+        expect(drawer).toContain('Fortress');
+        expect(drawer).not.toContain('Gap');
     });
 });

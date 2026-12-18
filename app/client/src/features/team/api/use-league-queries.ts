@@ -68,7 +68,7 @@ export function useLeagueQueries({
         ...yahooQueryLifetime,
         queryKey: [...leagueQueries, 'recommendations', analysisView, profile],
         queryFn: ({ signal }) => {
-            if (!analysisView || !profile) throw new Error('A category view and saved build are required.');
+            if (!analysisView || !profile) throw new Error('Choose a category view and set up your build.');
             return loadYahooRecommendations(bearer, leagueKey, analysisView, profile, signal);
         },
         // Availability requires several Yahoo reads, so the manager explicitly requests each refresh.

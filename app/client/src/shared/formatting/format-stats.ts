@@ -61,6 +61,11 @@ export function signedGap(category: YahooCategory, margin: number | null) {
     return `${margin > 0 ? '+' : '-'}${value}${percent ? '%' : ''}`;
 }
 
+export function heatColor(favorable: boolean, intensity: number) {
+    const color = favorable ? 'var(--heat-good)' : 'var(--heat-bad)';
+    return `color-mix(in oklch, var(--muted), ${color} ${intensity * 100}%)`;
+}
+
 // Match the weekly analysis cutoffs even when shooting percentages introduce rounding noise.
 export function matchupInsight(
     outcome: YahooMatchupResult['outcome'] | undefined,
@@ -70,28 +75,15 @@ export function matchupInsight(
 
     const ahead = outcome === 'ahead';
     const share = Math.round(rangeShare * 1e10) / 1e10;
-    const close = 'var(--heat-close)';
+    const backgroundColor = heatColor(ahead, share);
 
     if (share <= 0.25) {
-        return { label: ahead ? 'Narrow lead' : 'Close deficit', backgroundColor: close };
+        return { label: ahead ? 'Narrow lead' : 'Close deficit', backgroundColor };
     }
 
-    const large = ahead ? 'var(--heat-good)' : 'var(--heat-bad)';
-    const huge = ahead ? 'var(--gap-lead)' : 'var(--gap-deficit)';
+    let size = 'Moderate';
+    if (share >= 0.75) size = 'Huge';
+    else if (share >= 0.5) size = 'Large';
 
-    if (share >= 0.75) {
-        return { label: ahead ? 'Huge lead' : 'Huge deficit', backgroundColor: huge };
-    }
-
-    // Interpolate between yellow, the usual heat color and a deeper shade.
-    const isLarge = share >= 0.5;
-    const start = isLarge ? large : close;
-    const end = isLarge ? huge : large;
-    const progress = (share - (isLarge ? 0.5 : 0.25)) / 0.25;
-    const size = isLarge ? 'Large' : 'Moderate';
-
-    return {
-        label: `${size} ${ahead ? 'lead' : 'deficit'}`,
-        backgroundColor: `color-mix(in oklch, ${start}, ${end} ${progress * 100}%)`
-    };
+    return { label: `${size} ${ahead ? 'lead' : 'deficit'}`, backgroundColor };
 }

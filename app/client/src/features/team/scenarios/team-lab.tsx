@@ -21,7 +21,6 @@ import {
     yahooPlayerPriorityIds,
     scoreYahooRosterFit,
     type DraftProfile,
-    type NamedBuildId,
     type YahooLabPlayerSample,
     type YahooLeague,
     type YahooRosterOpportunity,
@@ -71,7 +70,6 @@ export function TeamLab({
     onExpired
 }: TeamLabProps) {
     const [swapComparisonOpen, setSwapComparisonOpen] = useState(false);
-    const [selectedPreset, setSelectedPreset] = useState<NamedBuildId | null>(null);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
     const swapComparisonTriggerRef = useRef<HTMLButtonElement | null>(null);
     const swapComparisonCloseRef = useRef<HTMLButtonElement | null>(null);
@@ -101,13 +99,6 @@ export function TeamLab({
         heading?.focus({ preventScroll: true });
         heading?.scrollIntoView();
     }, [open]);
-
-    useEffect(() => {
-        // Keep the choice through swap mode and while a replacement snapshot is loading.
-        if (snapshot && selectedPreset && (closestPresets.length < 2 || !closestPresets.includes(selectedPreset))) {
-            setSelectedPreset(null);
-        }
-    }, [closestPresets, selectedPreset, snapshot]);
 
     function showComparison() {
         if (mobileScenario) {
@@ -186,6 +177,7 @@ export function TeamLab({
                 actual={actual}
                 fit={actualFit}
                 opportunities={opportunities}
+                gapHref={open ? '#roster-opportunities-title' : '#roster-strategy-title'}
                 loading={loading}
                 error={error}
                 action={
@@ -213,26 +205,23 @@ export function TeamLab({
                 loading={loading}
                 partial={actual?.coverage === 'partial'}
             />
-            <RosterOpportunities
-                rows={opportunities}
-                season={league.season}
-                loading={loading}
-                headingRef={sectionHeadingRef}
-            />
-
-            {!open && (
+            {open ? (
+                <RosterOpportunities
+                    rows={opportunities}
+                    season={league.season}
+                    loading={loading}
+                    headingRef={sectionHeadingRef}
+                />
+            ) : (
                 <RosterStrategy
                     headingRef={sectionHeadingRef}
                     categories={categories}
                     actual={actual}
                     opportunities={opportunities}
-                    profile={profile}
-                    hasSavedBuild={hasSavedBuild}
-                    presetFit={presetFit}
+                    saved={hasSavedBuild ? profile : null}
+                    season={league.season}
                     userTeamKey={league.userTeamKey}
                     loading={loading}
-                    selected={selectedPreset}
-                    onSelect={setSelectedPreset}
                 />
             )}
 
