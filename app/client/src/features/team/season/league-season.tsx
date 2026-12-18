@@ -128,7 +128,7 @@ export function LeagueSeason({
 
                             return (
                                 <TableRow key={category.id}>
-                                    <TableHead scope='row' className={cn('text-sm', wrappingHeading)}>
+                                    <TableHead scope='row' className='py-2 text-sm whitespace-normal wrap-anywhere'>
                                         {category.label}
                                         {hasSavedBuild && (
                                             <span className='block font-normal text-muted-foreground'>
