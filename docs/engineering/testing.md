@@ -10,4 +10,8 @@ Use Node 22.22.1 or later in 22.x. From the root run `npm ci`, `npm run check`, 
 | Client     | Desktop, narrow viewport, keyboard, reload and failure recovery. Load the playwright-cli skill before automation. Use a separate profile and bundled browser.                                                                                                                                                          |
 | Deployment | Follow [Verify deploy](../../.github/workflows/verify-deploy.yml) for Pages build, fallback comparison and Docker smoke without Yahoo.                                                                                                                                                                                 |
 
+## Pages and public guidance
+
+For [How it works](../../app/client/src/routes/how-it-works.tsx), compare the prerendered text with Team labels and fixtures. Test the Yahoo data link, keyboard disclosure controls and the primary action before and after saving a build. Check the legacy About redirect and narrow-screen overflow.
+
 For Pages QA run `PUBLIC_BASE_PATH=/draft-duck/ PUBLIC_API_URL=http://127.0.0.1:3300 npm run build -w @draft-duck/client`. Compare `app/client/dist/client/_shell.html` and `404.html` with cmp. Serve the output under the base path with the 404 fallback. Cold-open Draft and Team and inspect hydration errors. Report live-provider and deployment verification separately.

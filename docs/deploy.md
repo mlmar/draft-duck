@@ -1,10 +1,12 @@
-# Deploy the draft helper
+# Deploy Draft Duck
 
 GitHub Pages serves the client, and Cloud Run serves Fastify. The CSV board works without a Yahoo connection. Team uses the same API origin for Yahoo consent and authorized league reads.
 
 ```text
 https://mlmar.github.io/draft-duck/  →  Cloud Run /rank, /auth/yahoo/*, and /yahoo/leagues*
 ```
+
+Use the [quickstart](../README.md#run-locally) for local development or [fixture-based verification](engineering/testing.md) for Team without live Yahoo credentials. For production, review [GitHub Actions](#github-actions), [verification](#how-to-verify) and [rollback](#cutover-and-rollback) before a release.
 
 ## Local vs production
 
@@ -58,7 +60,7 @@ CLIENT_APP_URL=http://localhost:3000/
 
 Run `docker compose up --build`. Open `http://localhost:3000/team` and select **Connect Yahoo**. To return to the HTTP-only stack, stop Compose with `Ctrl+C`, remove `COMPOSE_PROFILES=yahoo`, set `PUBLIC_API_URL=http://localhost:3300`, and run `docker compose up` again.
 
-## Do not regress
+## Runtime requirements
 
 These locks are why the first public deploy works. Do not loosen them to "make CI nicer."
 
