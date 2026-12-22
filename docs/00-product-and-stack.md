@@ -44,6 +44,20 @@ The browser keeps the Yahoo session and league selection in the current tab. Fas
 
 Team supports NBA head-to-head category leagues. Roster changes are hypothetical. Production disables add/drop recommendations. See the [deployment guide](deploy.md) for optional Yahoo and Supabase configuration.
 
+### Scoring weeks
+
+League details can include a `weeks` array of completed scoring weeks. An empty array means the calendar is available but no week has finished. If the field is absent, the client keeps the default views and skips the series request.
+
+These protected GET routes share the prefix `/yahoo/leagues/:leagueKey`. An explicit `week` must be a single completed week from the league calendar. Invalid, repeated or unavailable week values return HTTP 400 with `INVALID_WEEK`.
+
+| Route      | Without `week`                             | With `?week=3`                                  |
+| ---------- | ------------------------------------------ | ----------------------------------------------- |
+| `/matchup` | Yahoo’s default scoreboard                 | Week 3 matchup and league rankings              |
+| `/season`  | Yahoo’s season totals                      | Cumulative totals and rankings through Week 3   |
+| `/series`  | Earlier meetings with the default opponent | Meetings with the Week 3 opponent before Week 3 |
+
+A verified series returns `meetings` and `categories`, each with wins, losses and ties. A first meeting has zero counts. An unverifiable record returns JSON `null`. A failed series request leaves the matchup available. See [Team](features/team.md#matchup-and-season) for scoring and [contracts](architecture/contracts.md) for rollout and caching.
+
 ## Change standards
 
 - Change shared contracts in core first. Exercise an affected consumer and a failure or compatibility case. Preserve legacy profiles and document any migration.
@@ -51,7 +65,3 @@ Team supports NBA head-to-head category leagues. Roster changes are hypothetical
 - Keep private responses out of caches and logs. Test Yahoo behavior with fixtures, including provider failures.
 - Update this overview for ownership or workflow changes, the ranking spec for scoring changes and the deployment guide for environment changes. Dated plans and milestone descriptions retain historical decisions.
 - Follow the [contributor checks](README.md#contributor-checks). For shell or persistence changes, also cold-open the built routes under the Pages base path and check the console for hydration errors.
-
-## Scoring weeks
-
-League details optionally include completed week numbers. Authenticated league reads for `/matchup` and `/season` accept an optional `week` for a single matchup or cumulative totals. `/series` uses the same selection and counts earlier meetings. Omit the parameter for live results. Invalid or future weeks return 400.

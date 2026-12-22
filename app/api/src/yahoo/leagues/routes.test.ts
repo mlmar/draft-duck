@@ -909,6 +909,7 @@ test('limits cumulative results and opponent series to the selected period', asy
 
     const historical = await get('/matchup?week=3');
     assert.equal(historical.json().week, 3);
+
     const series = await get('/series?week=3');
     assert.deepEqual(series.json().meetings, { wins: 0, losses: 2, ties: 0 });
     assert.deepEqual(series.json().categories, { wins: 0, losses: 4, ties: 2 });
@@ -917,6 +918,8 @@ test('limits cumulative results and opponent series to the selected period', asy
     const totals = yahooResponses.season.parse(response.json());
     const points = totals.categories.find((category) => category.key === 'pts')!;
     assert.equal(totals.teams[0]?.values[points.id], 45);
+
+    // All three endpoints share completed weeks after authorization.
     assert.equal(requests.filter((path) => path.includes('/scoreboard;week=')).length, 3);
 
     for (const query of ['0', '-1', '6', '7', '2.5', '1&week=3']) {
@@ -928,6 +931,98 @@ test('rejects a scoreboard for a different week', async (t) => {
     const { app, headers } = await fixture(t, {
         respond: (path) => (path.includes('scoreboard;week=') ? yahooLeagueFixture(path.split(';')[0]!) : undefined)
     });
+
     const result = await app.inject({ url: leaguePath + '/matchup?week=2', headers });
+
     assert.equal(result.statusCode, 502);
+});
+
+test('offers the final week of a finished league and excludes it from its own series', async (t) => {
+    const { app, headers } = await fixture(t, {
+        calendar: { start_week: '4', end_week: '6', is_finished: true },
+        officialShootingWin: true
+    });
+    const get = (path: string) => app.inject({ url: leaguePath + path, headers });
+
+    assert.deepEqual((await get('')).json().weeks, [4, 5, 6]);
+    assert.equal((await get('/season?week=6')).json().teams[0].values['12'], 45);
+
+    // Both entry points must honor the same ruling on equal displayed percentages.
+    const final = yahooResponses.matchup.parse((await get('/matchup')).json());
+    const historical = yahooResponses.matchup.parse((await get('/matchup?week=6')).json());
+
+    assert.deepEqual(final.results, historical.results);
+    assert.ok(final.results.some((row) => row.categoryId === '5' && row.outcome === 'ahead'));
+
+    const current = await get('/series');
+    const selected = await get('/series?week=6');
+
+    assert.equal(current.json().meetings.losses, 2);
+    assert.equal(current.json().categories.wins, 2);
+    assert.deepEqual(current.json(), selected.json());
+});
+
+test('requires a verified opening week before displaying an empty live series', async (t) => {
+    // The live fixture scoreboard always reports Week 6.
+    const opening = await fixture(t, { calendar: { start_week: '6' } });
+    const response = await opening.app.inject({ url: leaguePath + '/series', headers: opening.headers });
+
+    assert.deepEqual(response.json().meetings, { wins: 0, losses: 0, ties: 0 });
+
+    for (const calendar of [
+        { current_week: '1' },
+        { end_week: 'bad' },
+        { end_week: '4' },
+        { start_week: '4', end_week: '3' }
+    ]) {
+        const { app, headers } = await fixture(t, { calendar });
+        const result = await app.inject({ url: leaguePath + '/series', headers });
+
+        assert.equal(result.statusCode, 200);
+        assert.equal(result.json(), null);
+    }
+});
+
+test('omits unfinished peer results from history while allowing live scoring', async (t) => {
+    for (const options of [{ peerStatus: 'preevent' }, { peerStatus: 'midevent', omitTeamCount: true }]) {
+        const { app, headers } = await fixture(t, { additionalPair: 'same-week', ...options });
+        const get = (path: string) => app.inject({ url: leaguePath + path, headers });
+
+        const weekly = (await get('/matchup?week=1')).json();
+        const season = (await get('/season?week=1')).json();
+
+        // Only the manager’s completed pairing contributes to the historical rankings.
+        assert.equal(weekly.hasBye, false);
+        assert.equal(weekly.weeklyRanks.coverage, 'partial');
+        assert.equal(season.coverage, 'partial');
+        assert.deepEqual(
+            season.teams.map((row: { teamKey: string }) => row.teamKey),
+            weekly.teams.map((row: { teamKey: string }) => row.teamKey)
+        );
+
+        const live = (await get('/matchup')).json();
+
+        assert.equal(live.weeklyRanks.teams.length, options.peerStatus === 'midevent' ? 4 : 2);
+    }
+});
+
+test('carries a bye forward without crediting an unfinished pairing in the same week', async (t) => {
+    const { app, headers } = await fixture(t, {
+        additionalPair: 'rotating-bye',
+        respond(path) {
+            if (!path.endsWith(';week=2')) return undefined;
+            return yahooLeagueFixture(path, { additionalPair: 'rotating-bye', peerStatus: 'midevent' });
+        }
+    });
+
+    const response = await app.inject({ url: leaguePath + '/season?week=2', headers });
+    const season = yahooResponses.season.parse(response.json());
+    const points = new Map(season.teams.map((team) => [team.teamKey, team.values['12']]));
+
+    assert.equal(season.coverage, 'partial');
+    assert.equal(points.get(leagueKey + '.t.3'), 40);
+    assert.equal(points.get(leagueKey + '.t.1'), 30);
+
+    assert.equal(points.has(leagueKey + '.t.4'), false);
+    assert.equal(points.has(leagueKey + '.t.5'), false);
 });

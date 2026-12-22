@@ -11,87 +11,102 @@ import type { MemberLeague } from '../provider/categories.ts';
 import type { YahooLeagueClient } from '../provider/client.ts';
 import { getYahooCoverage } from '../provider/scoreboards.ts';
 
-// Reuse only completed scoreboards after fresh membership authorization. Never cache credentials or in-flight reads.
-const cache = new Map<string, { expires: number; data: YahooMatchup }>();
+const CACHE_LIMIT = 256;
+const CACHE_LIFETIME_MS = 5 * 60 * 1000;
+const WEEKS_PER_BATCH = 3;
 
+type HistoricalWeek = YahooMatchup & { scheduled?: Set<string> };
+
+// Reuse only completed scoreboards after fresh membership authorization. Never cache credentials or in-flight reads.
+const cache = new Map<string, { expires: number; data: HistoricalWeek }>();
+
+/** Share completed scoreboards across matchup, series and season reads for an authorized league. */
 export function leagueHistory(yahoo: YahooLeagueClient, league: MemberLeague, authorization: string) {
     const { weeks = [], categories, userTeamKey } = league;
     const session = createHash('sha256').update(authorization).digest('hex');
 
-    async function read(week: number): Promise<YahooMatchup> {
+    async function readWeek(week: number): Promise<HistoricalWeek> {
         if (!weeks.includes(week)) throw new YahooLeagueError(400, 'INVALID_WEEK', 'Choose a completed scoring week.');
+
         const key = JSON.stringify([session, userTeamKey, categories, week]);
         const cached = cache.get(key);
         if (cached && cached.expires > Date.now()) return cached.data;
 
         const { categoryWinners, ...matchup } = await yahoo.matchup(league, { week, includeWeeklyRanks: true });
-        const results = compareMatchupCategories(categories, matchup.teams, userTeamKey);
-        // Official outcomes can reflect Yahoo tiebreaks or minimum attempts that rounded totals cannot establish.
-        for (const result of results) {
-            const winner = categoryWinners?.get(result.categoryId);
-            if (winner === undefined) continue;
-            if (winner === null) result.outcome = 'tied';
-            else result.outcome = winner === userTeamKey ? 'ahead' : 'behind';
-        }
-
+        const results = compareMatchupCategories(categories, matchup.teams, userTeamKey, categoryWinners);
         const data = { ...matchup, results };
 
+        // Entries share a lifetime, so evict the oldest first until the new result fits.
         for (const [id, entry] of cache) {
-            if (entry.expires <= Date.now() || cache.size >= 256) cache.delete(id);
+            if (entry.expires <= Date.now() || cache.size >= CACHE_LIMIT) cache.delete(id);
             else break;
         }
 
-        cache.set(key, { expires: Date.now() + 300000, data });
+        cache.set(key, { expires: Date.now() + CACHE_LIFETIME_MS, data });
         return data;
     }
 
     async function through(last: number) {
         const completed = weeks.filter((week) => week <= last);
-        const rows: YahooMatchup[] = [];
+        const rows: HistoricalWeek[] = [];
+
         // Bound concurrent reads under the shared provider deadline.
-        for (let i = 0; i < completed.length; i += 3) {
-            rows.push(...(await Promise.all(completed.slice(i, i + 3).map(read))));
+        for (let i = 0; i < completed.length; i += WEEKS_PER_BATCH) {
+            const batch = completed.slice(i, i + WEEKS_PER_BATCH);
+            const results = await Promise.all(batch.map(readWeek));
+            rows.push(...results);
         }
+
         return rows;
     }
 
     return {
-        read,
+        async read(week: number) {
+            // The schedule is internal evidence for byes, not part of the matchup response.
+            const { scheduled, ...matchup } = await readWeek(week);
+            return matchup;
+        },
+
+        /** Count only earlier meetings when the calendar accounts for the full interval. */
         async series(week?: number) {
-            const selected = week ? await read(week) : await yahoo.matchup(league);
+            const selected = week ? await readWeek(week) : await yahoo.matchup(league);
             const opponent = selected.teams.find((team) => team.teamKey !== userTeamKey);
-            const lastWeek = weeks.at(-1);
-            if (
-                !opponent ||
-                !selected.week ||
-                !league.weeks ||
-                (!week && lastWeek !== undefined && lastWeek + 1 !== selected.week)
-            ) {
-                return null;
-            }
+
+            if (!opponent || !selected.week || !league.startWeek || !league.weeks) return null;
+
+            // The first live scoreboard must match the opening week even when no history exists.
+            const expected = league.finished ? weeks.at(-1) : league.startWeek + weeks.length;
+            if (!week && selected.week !== expected) return null;
 
             const prior = await through(selected.week - 1);
             if (prior.some((row) => !row.teams.length && !row.hasBye)) return null;
 
             return seasonSeries(prior, opponent.teamKey, userTeamKey);
         },
+
         async season(week: number) {
-            await read(week);
+            // Validate the cutoff before fetching earlier weeks. The batch reuses the cached cutoff.
+            await readWeek(week);
             const history = await through(week);
             const teams = seasonThrough(
                 categories,
                 history.map((row) => row.weeklyRanks?.teams ?? []),
-                new Set(history.flatMap((row, index) => (row.hasBye ? [index] : [])))
+                history.map((row) => row.scheduled)
             );
+
+            // An omitted pairing can leave every remaining line complete even without a league size.
             const coverage = getYahooCoverage(categories, teams);
-            const missing =
-                history.some((row) => row.weeklyRanks?.teams.length !== teams.length) ||
-                (league.expectedTeams !== null && teams.length !== league.expectedTeams);
+            const incompleteWeek = history.some(
+                ({ weeklyRanks }) => weeklyRanks?.coverage !== 'complete' || weeklyRanks.teams.length !== teams.length
+            );
+            const missingTeams = league.expectedTeams !== null && teams.length !== league.expectedTeams;
+            const partial = coverage === 'complete' && (incompleteWeek || missingTeams);
+
             return {
                 categories,
                 teams,
                 ranks: rankSeasonCategories(categories, teams),
-                coverage: missing && coverage === 'complete' ? 'partial' : coverage
+                coverage: partial ? 'partial' : coverage
             };
         }
     };

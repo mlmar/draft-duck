@@ -24,11 +24,13 @@ Current roster rankings and Matchup show signed gaps from the manager’s perspe
 
 Each view remembers its own week until you switch leagues or leave Team. Matchup starts on Current week. Season starts on Season to date. Earlier weeks are available when Yahoo supplies the league calendar. Roster always uses the current players. Add/drop advice is live only.
 
-Season series counts prior meetings with that opponent in the same league season, followed by combined category results. Records show wins and losses with ties appended when present. A first meeting shows 0-0. Missing history is distinct from a verified first meeting. Before scoring starts, dashes mark missing values. Recorded zeros remain visible.
+Season series counts prior meetings with that opponent in the same league season, followed by combined category results. Records show wins and losses with ties appended when present. A verified first meeting shows 0-0. The opening scoreboard must agree with the league calendar. Missing history is distinct from a verified first meeting. Before scoring starts, dashes mark missing values. Recorded zeros remain visible.
 
-Historical Season sums credited weekly counts through the selected week. Shooting percentages use combined makes and attempts. A confirmed bye carries earlier totals forward. Missing weeks, missing attempts and unsupported ratios can leave totals incomplete. Rankings use teams with measured totals.
+Finished leagues include the final completed week. Historical Season sums credited weekly counts through the selected week and excludes unfinished pairings. Shooting percentages use combined makes and attempts. A confirmed bye carries earlier totals forward only for the idle team, even when another pairing has not finished. Missing weeks, missing attempts and unsupported ratios can leave totals incomplete. Rankings use teams with measured totals.
 
 Season ranks Yahoo season totals among teams with available results for each category. Matchup compares the two teams in the selected week. Measuring the league range requires at least four teams including both opponents.
+
+Yahoo’s category decisions determine the scheduled opponent’s score in both Matchup and the weekly league table. Other opponents use comparisons of reported totals. A gap that conflicts with an official decision keeps its numeric value without a directional label or shading.
 
 Matchup uses the Season gradient for matchup gaps. Green indicates a lead and rose a deficit. Intensity reflects the gap as a share of the weekly league range. Bold totals identify the leader even when the range is unavailable. Ties and unmeasured gaps stay unshaded.
 
@@ -39,5 +41,7 @@ Your roster shows up to three categories where a player beats the roster rate. G
 Choose **Test a swap** to preview a replacement. Compare fit changes only when both scores cover the same categories and teams. Reset to remove replacements or close the scenario to return to the actual roster. No transaction is sent to Yahoo.
 
 ## Verification and recovery
+
+With the [local stub](../engineering/testing.md), choose Week 1 in Matchup and Through Week 3 in Season. Return to Matchup and verify both records show 0-0. Return to Season and verify 45 points. Fail the series request and confirm weekly totals remain visible. Restore the request and use Refresh to recover the record. Switch leagues or reload the tab and confirm both views return to their defaults.
 
 Use the [stub](../engineering/testing.md) to verify declined consent, expired handoff, unknown season, unsupported formats, partial coverage and switching leagues during refresh. A 401 resets the session. Other league errors preserve the picker. Sign out and confirm private results disappear. The server defaults `addDropEnabled` to false. Production disables add/drop advice even though test fixtures can enable it. Retain recommendations and roster-build endpoints pending [usage verification](../architecture/contracts.md).

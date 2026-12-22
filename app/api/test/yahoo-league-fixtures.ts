@@ -112,12 +112,17 @@ export type YahooFixtureOptions = {
     currentGameKey?: string;
     format?: string;
     moreCategories?: boolean;
+    calendar?: { start_week?: string; current_week?: string; end_week?: string; is_finished?: boolean };
+    peerStatus?: string;
+    omitTeamCount?: boolean;
+    officialShootingWin?: boolean;
     absentMatchup?: boolean;
     missingSeasonStats?: boolean;
     seasonCoverage?: string;
     reportedSeason?: string;
     malformedMatchup?: 'wrong-team' | 'duplicate-team' | 'wrong-week';
-    additionalPair?: 'same-week' | 'wrong-week' | 'wrong-stat-week' | 'duplicate-team' | 'stale-duplicate';
+    additionalPair?:
+        'rotating-bye' | 'same-week' | 'wrong-week' | 'wrong-stat-week' | 'duplicate-team' | 'stale-duplicate';
     populatePeerRosters?: boolean;
     staleOwnedPair?: 'dated' | 'undated';
     malformedUnrelatedPair?: boolean;
@@ -134,10 +139,17 @@ export type YahooFixtureOptions = {
     extraRosterPlayers?: boolean;
 };
 
+/** Build provider-shaped responses so the stub and route tests exercise the same normalization. */
 export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = {}) {
     const currentLeagueKeys = options.singleCurrentLeague ? leagueKeys.slice(0, 1) : leagueKeys;
     const ownedLeagueKeys = options.previousSeasons ? [...currentLeagueKeys, ...previousLeagueKeys] : currentLeagueKeys;
     const currentGameKey = options.currentGameKey ?? '461';
+
+    // A bye changes the league size without adding another scoreboard pairing.
+    const rotatingBye = options.additionalPair === 'rotating-bye';
+    const pairedTeams = options.additionalPair ? 4 : 2;
+    const teamCount = rotatingBye ? 5 : pairedTeams;
+
     const league = (leagueKey: string, ...subresources: object[]) => [
         [
             { league_key: leagueKey },
@@ -147,8 +159,8 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
                         [...leagueKeys, ...previousLeagueKeys].indexOf(leagueKey)
                     ] ?? 'Stub League'
             },
-            { start_week: '1', current_week: '6' },
-            { num_teams: options.additionalPair ? 4 : 2 },
+            { start_week: '1', current_week: '6', ...options.calendar },
+            ...(options.omitTeamCount ? [] : [{ num_teams: teamCount }]),
             { season: leagueSeasons.get(leagueKey.split('.')[0] ?? '') }
         ],
         ...subresources
@@ -298,6 +310,8 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
         fantasyContent = { league: league(leagueKey, { teams }) };
     } else if (path.includes('/scoreboard')) {
         const requested = path.split(';week=')[1] ?? '6';
+        const season = leagueSeasons.get(leagueKey.split('.')[0] ?? '');
+        const shootingDecision = options.officialShootingWin ? { winner_team_key: ownedTeamKey } : { is_tied: '1' };
         let matchupOpponentKey = opponentKey;
         if (options.malformedMatchup === 'wrong-team') matchupOpponentKey = '461.l.9999.t.2';
         if (options.malformedMatchup === 'duplicate-team') matchupOpponentKey = ownedTeamKey;
@@ -305,10 +319,10 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
         const ownedPairTeams = (week: string) =>
             items('team', [
                 team(ownedTeamKey, yourTeam, {
-                    team_stats: { ...stats(15, 5, '.500', '5/10'), coverage_type: 'week', week }
+                    team_stats: { ...stats(15, 5, '.500', '5/10'), coverage_type: 'week', season, week }
                 }),
                 team(matchupOpponentKey, opponent, {
-                    team_stats: { ...stats(28, 4, '.500', '10/20'), coverage_type: 'week', week }
+                    team_stats: { ...stats(28, 4, '.500', '10/20'), coverage_type: 'week', season, week }
                 })
             ]);
         const teams = ownedPairTeams(requested);
@@ -316,10 +330,10 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
             new Date(Date.UTC(2026, 10, day + (Number(requested) - 6) * 7)).toISOString().slice(0, 10);
         const matchup = {
             week: options.malformedMatchup === 'wrong-week' ? '7' : requested,
-            ...(requested !== '6' && {
+            ...((path.includes(';week=') || options.calendar?.is_finished) && {
                 status: 'postevent',
                 winner_team_key: opponentKey,
-                stat_winners: [{ stat_winner: { stat_id: 5, is_tied: '1' } }]
+                stat_winners: [{ stat_winner: { stat_id: 5, ...shootingDecision } }]
             }),
             week_start: date(23),
             week_end: date(29),
@@ -340,20 +354,23 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
             const pairWeek = options.additionalPair === 'wrong-week' ? '5' : requested;
             const duplicatesOpponent =
                 options.additionalPair === 'duplicate-team' || options.additionalPair === 'stale-duplicate';
-            const thirdKey = duplicatesOpponent ? opponentKey : thirdTeamKey;
+            // In a five-team schedule, Team 5 sits out Week 1 and replaces Team 3 in Week 2.
+            const rotatingPeer = rotatingBye && requested === '2' ? leagueKey + '.t.5' : thirdTeamKey;
+            const thirdKey = duplicatesOpponent ? opponentKey : rotatingPeer;
             const hasStaleStats =
                 options.additionalPair === 'wrong-stat-week' || options.additionalPair === 'stale-duplicate';
             const thirdWeek = hasStaleStats ? '5' : pairWeek;
             const additionalTeams = items('team', [
                 team(thirdKey, 'Fixture Third Team', {
-                    team_stats: { ...stats(40, 2, '.600', '6/10'), coverage_type: 'week', week: thirdWeek }
+                    team_stats: { ...stats(40, 2, '.600', '6/10'), coverage_type: 'week', season, week: thirdWeek }
                 }),
                 team(fourthTeamKey, 'Fixture Fourth Team', {
-                    team_stats: { ...stats(15, 9, '.350', '7/20'), coverage_type: 'week', week: pairWeek }
+                    team_stats: { ...stats(15, 9, '.350', '7/20'), coverage_type: 'week', season, week: pairWeek }
                 })
             ]);
             pairings.unshift({
                 ...matchup,
+                status: options.peerStatus ?? matchup.status,
                 week: options.omitAdditionalPairWeek ? undefined : pairWeek,
                 ...(options.indexedScoreboard ? { 0: { teams: additionalTeams } } : { teams: additionalTeams })
             });

@@ -6,6 +6,7 @@ import { categoryRankPercentiles, compareMatchupCategories, ordinal } from '@dra
 import type {
     DraftProfile,
     YahooCategory,
+    YahooMatchup,
     YahooLeague,
     YahooRosterBuild,
     YahooSeason,
@@ -25,14 +26,19 @@ import {
 function TeamComparisonScore({
     categories,
     yourTeam,
-    opponent
+    opponent,
+    pairing
 }: {
     categories: YahooCategory[];
     yourTeam: YahooTeamStats;
     opponent: YahooTeamStats;
+    pairing?: Pick<YahooMatchup, 'teams' | 'results'>;
 }) {
-    // Score each opponent against the manager using the totals for this heatmap's period.
-    const results = compareMatchupCategories(categories, [yourTeam, opponent], yourTeam.teamKey);
+    // Only the scheduled opponent has an official score. Other comparisons are hypothetical.
+    const scheduled = pairing && pairing.teams.some((team) => team.teamKey === opponent.teamKey);
+    const results = scheduled
+        ? pairing.results
+        : compareMatchupCategories(categories, [yourTeam, opponent], yourTeam.teamKey);
     const { ahead, behind, tied, unavailable } = countCategoryOutcomes(results.map(({ outcome }) => outcome));
     if (ahead + behind + tied === 0) return null;
 
@@ -52,6 +58,7 @@ function TeamComparisonScore({
 
 export function LeagueRankHeatmap({
     ranked,
+    pairing,
     profile,
     userTeamKey,
     title,
@@ -60,6 +67,7 @@ export function LeagueRankHeatmap({
     loading = false,
     basis = 'credited'
 }: {
+    pairing?: Pick<YahooMatchup, 'teams' | 'results'>;
     ranked: Pick<YahooSeason, 'categories' | 'ranks'> & { teams: (YahooTeamStats & { partial?: boolean })[] };
     profile: DraftProfile | null;
     userTeamKey: string;
@@ -156,6 +164,7 @@ export function LeagueRankHeatmap({
                                             categories={ranked.categories}
                                             yourTeam={yourTeam}
                                             opponent={team}
+                                            pairing={pairing}
                                         />
                                     )}
                                 </div>

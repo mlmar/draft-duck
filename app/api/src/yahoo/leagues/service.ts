@@ -19,8 +19,8 @@ async function seasonResults(yahoo: YahooLeagueClient, league: MemberLeague) {
 }
 
 async function matchupResults(yahoo: YahooLeagueClient, league: MemberLeague, includeWeeklyRanks: boolean) {
-    const matchup = await yahoo.matchup(league, { includeWeeklyRanks });
-    const results = compareMatchupCategories(matchup.categories, matchup.teams, league.userTeamKey);
+    const { categoryWinners, ...matchup } = await yahoo.matchup(league, { includeWeeklyRanks });
+    const results = compareMatchupCategories(matchup.categories, matchup.teams, league.userTeamKey, categoryWinners);
     return { ...matchup, results };
 }
 

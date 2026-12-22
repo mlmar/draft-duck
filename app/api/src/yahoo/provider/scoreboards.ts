@@ -66,8 +66,35 @@ export function inScoreboardWeek(matchup: Fields, week: number | null) {
     return teamWeeks.length === 0 || teamWeeks.includes(week);
 }
 
+/** A bye requires a complete schedule, even when some scheduled teams have no final scores. */
+export function byeSchedule(league: MemberLeague, matchups: Fields[]) {
+    if (league.expectedTeams !== matchups.length * 2 + 1) return undefined;
+
+    const scheduled = new Set<string>();
+    for (const matchup of matchups) {
+        const teams = collection(matchup.teams, 'team');
+        if (teams.length !== 2) return undefined;
+
+        for (const team of teams) {
+            const key = string(team.team_key);
+            if (!key || !TEAM_KEY.test(key) || !key.startsWith(league.leagueKey + '.t.') || scheduled.has(key)) {
+                return undefined;
+            }
+
+            scheduled.add(key);
+        }
+    }
+
+    return scheduled;
+}
+
 /** A scoreboard can omit teams on a bye, or contain results for different scoring weeks. */
-export function scoreboardRanks(league: MemberLeague, matchups: Fields[], week: number | null): YahooSeason {
+export function scoreboardRanks(
+    league: MemberLeague,
+    matchups: Fields[],
+    week: number | null,
+    historical: boolean
+): YahooSeason {
     const { categories, expectedTeams, leagueKey } = league;
     if (week === null || !Number.isInteger(week) || week < 1) {
         return { categories, teams: [], ranks: [], coverage: 'unavailable' };
@@ -76,7 +103,9 @@ export function scoreboardRanks(league: MemberLeague, matchups: Fields[], week: 
     const teamsByKey = new Map<string, YahooTeamStats | null>();
     let partial = false;
     for (const matchup of matchups) {
-        if (matchup.status === 'preevent' || !inScoreboardWeek(matchup, week)) {
+        // Older scoreboards can omit status. Explicitly provisional totals are live only.
+        const unfinished = historical && matchup.status != null && matchup.status !== 'postevent';
+        if (unfinished || matchup.status === 'preevent' || !inScoreboardWeek(matchup, week)) {
             partial = true;
             continue;
         }

@@ -6,7 +6,8 @@ const RANGE_SHARE_EPSILON = 1e-10;
 export function compareMatchupCategories(
     categories: YahooCategory[],
     teams: YahooTeamStats[],
-    userTeamKey: string
+    userTeamKey: string,
+    officialWinners?: ReadonlyMap<string, string | null>
 ): YahooMatchupResult[] {
     const ownTeam = teams.find((team) => team.teamKey === userTeamKey);
     const opponent = teams.find((team) => team.teamKey !== userTeamKey);
@@ -14,6 +15,12 @@ export function compareMatchupCategories(
     return categories.map((category) => {
         const categoryId = category.id;
         if (teams.length !== 2 || !ownTeam || !opponent) return { categoryId, outcome: 'unavailable' };
+
+        // Yahoo can settle rounded ties or apply minimum attempts independently of the totals.
+        const winner = officialWinners?.get(categoryId);
+        if (winner === null) return { categoryId, outcome: 'tied' };
+        if (winner === userTeamKey) return { categoryId, outcome: 'ahead' };
+        if (winner === opponent.teamKey) return { categoryId, outcome: 'behind' };
 
         const ownValue = valueFor(ownTeam.values, categoryId);
         const opponentValue = valueFor(opponent.values, categoryId);
@@ -68,7 +75,14 @@ export function compareYahooMatchupGaps(matchup: YahooMatchup, userTeamKey: stri
         }
 
         let rangeShare: number | null = null;
+        // Keep the numeric gap visible, but only describe a lead the totals support.
+        const consistent =
+            (outcome === 'ahead' && margin !== null && margin > 0) ||
+            (outcome === 'behind' && margin !== null && margin < 0) ||
+            (outcome === 'tied' && margin === 0);
+
         if (
+            consistent &&
             category.key &&
             margin !== null &&
             values.size >= 4 &&

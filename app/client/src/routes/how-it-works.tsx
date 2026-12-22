@@ -62,9 +62,9 @@ function HowItWorksPage() {
                 </CardHeader>
                 <CardContent>
                     <p className='m-0 text-muted-foreground'>
-                        Five teams have a higher blocks rate than your current roster. Open the Blocks row in Category
-                        strategy to compare your rate with the median of the other teams. If blocks are a priority, try
-                        a swap and check what it costs you in other categories.
+                        Five teams have a higher blocks rate than your current roster. Open the Blocks row under Current
+                        roster rankings to compare your rate with the median of the other teams. If blocks are a
+                        priority, try a swap and check what it costs you in other categories.
                     </p>
                 </CardContent>
             </Card>
@@ -138,16 +138,24 @@ function HowItWorksPage() {
                     <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How to read weekly gaps</summary>
                     <div className='grid gap-2 pb-3 text-muted-foreground'>
                         <p className='m-0'>
-                            Choose a completed week in Season for cumulative results through that week.{' '}
-                            <strong>Matchup</strong> compares weekly totals. Season series counts earlier meetings with
-                            that opponent, with combined category results below. Each view remembers its own week while
-                            you stay in the league. Bold marks the leader. Green means you lead and rose means you
-                            trail. Fewer turnovers are better, so 10 turnovers against 12 gives you a gap of +2.
+                            Choose a week in <strong>Matchup</strong> to compare weekly totals. Season series counts
+                            earlier meetings with that opponent. A first meeting shows 0-0. If we can’t verify the
+                            record, you can still read the matchup and use Refresh to try again.
+                        </p>
+                        <p className='m-0'>
+                            Choose a completed week in <strong>Season</strong> to see cumulative rankings through that
+                            week. Each view remembers its own week until you switch leagues or leave Team.
+                        </p>
+                        <p className='m-0'>
+                            Bold marks the category winner. Green means you lead and rose means you trail. Fewer
+                            turnovers are better, so 10 turnovers against 12 gives you a gap of +2.
                         </p>
                         <p className='m-0'>
                             Stronger shading means a larger gap compared with the difference between the highest and
                             lowest league totals in that category. We need at least four teams with data, including both
-                            teams in your matchup. Ties and gaps we can’t measure stay unshaded.
+                            teams in your matchup. Ties and gaps we can’t measure stay unshaded. If Yahoo awards a
+                            category even though the displayed totals look tied, we use Yahoo’s decision and leave the
+                            gap unshaded.
                         </p>
                     </div>
                 </details>

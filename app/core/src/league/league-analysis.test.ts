@@ -474,6 +474,30 @@ describe('weekly matchup gaps', () => {
         team('peer-2', { '12': 2, '15': 4, '5': 0.5, '19': 2 })
     ];
 
+    it('uses official decisions without inferring a lead from conflicting or rounded totals', () => {
+        const scoring = [fieldGoals, points, assists, turnovers];
+        const rows = [
+            team('you', { 5: 0.5, 12: 10, 15: 9, 19: 2 }),
+            team('other', { 5: 0.5, 12: 20, 15: 7, 19: 4 }),
+            team('third', { 5: 0.4, 12: 8, 15: 3, 19: 6 }),
+            team('fourth', { 5: 0.6, 12: 30, 15: 4, 19: 1 })
+        ];
+        const result = matchup(scoring, rows.slice(0, 2));
+        result.weeklyRanks = season(scoring, rows);
+
+        const winners = new Map([
+            ['5', 'you'],
+            ['12', 'you'],
+            ['15', null]
+        ]);
+        result.results = compareMatchupCategories(scoring, result.teams, 'you', winners);
+        const gaps = compareYahooMatchupGaps(result, 'you');
+
+        expect(gaps.map((gap) => gap.outcome)).toEqual(['ahead', 'ahead', 'tied', 'ahead']);
+        expect(gaps.map((gap) => gap.margin)).toEqual([0, -10, 2, 2]);
+        expect(gaps.map((gap) => gap.rangeShare)).toEqual([null, null, null, 0.4]);
+    });
+
     it('uses inclusive bands, respects stat direction, and leaves credited ties unclassified', () => {
         const result = matchup(categories, teams.slice(0, 2));
         result.weeklyRanks = season(categories, teams);

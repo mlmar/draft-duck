@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { MissingResult, statCell, countCategoryOutcomes, withLeagueTeams } from '../workspace/result-table';
 import { LeagueRankHeatmap } from '../workspace/rank-heatmap';
 
-/** Reuse the season heatmap for all credited totals from the current scoreboard. */
+/** Reuse the season heatmap for all credited totals from the selected scoreboard. */
 export function LeagueWeek({
     matchup,
     league,
@@ -27,6 +27,7 @@ export function LeagueWeek({
     const week = matchup?.week;
     let notice: string | undefined;
 
+    // A scheduled pairing before scoring starts already has a notice in the matchup table.
     const awaitingStats =
         matchup?.teams.length === 2 && matchup.coverage === 'unavailable' && weeklyRanks?.coverage === 'unavailable';
 
@@ -43,6 +44,7 @@ export function LeagueWeek({
     return (
         <LeagueRankHeatmap
             ranked={ranked}
+            pairing={matchup}
             profile={profile}
             userTeamKey={league.userTeamKey}
             title={week == null ? 'Weekly league ranks' : `Week ${week} league ranks`}
@@ -246,6 +248,7 @@ export function LeagueMatchup({
                         const outcome = loading || unavailable ? undefined : outcomes.get(category.id);
                         const gap = gapsByCategory.get(category.id);
                         const insight = matchupInsight(outcome, gap?.rangeShare);
+                        const margin = gap?.margin == null ? <MissingResult /> : signedGap(category, gap.margin);
 
                         return (
                             <TableRow key={category.id}>
@@ -273,7 +276,7 @@ export function LeagueMatchup({
                                     ) : (
                                         <>
                                             {insight && <strong className='block'>{insight.label}</strong>}
-                                            {gap?.margin == null ? <MissingResult /> : signedGap(category, gap.margin)}
+                                            {margin}
                                         </>
                                     )}
                                 </TableCell>
