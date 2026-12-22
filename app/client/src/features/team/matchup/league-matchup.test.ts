@@ -71,7 +71,7 @@ describe('weekly scoreboard', () => {
 
         expect(html).not.toContain('Priority');
         expect(html).not.toContain('Your Build');
-        expect(html).toContain('View category strategy');
+        expect(html).toContain('View roster rankings');
     });
 
     it('shows a narrow lead above its signed gap', () => {
@@ -94,4 +94,31 @@ describe('weekly scoreboard', () => {
         expect(html.match(/ Leading</g)).toHaveLength(2);
         expect(html).not.toContain('background-color');
     });
+});
+
+it('shows a verified first meeting and dashes before either team has scored', () => {
+    const empty = { wins: 0, losses: 0, ties: 0 };
+    const html = renderToStaticMarkup(
+        createElement(LeagueMatchup, {
+            league,
+            loading: false,
+            onViewStrategy: () => {},
+            series: { meetings: empty, categories: empty },
+            matchup: {
+                week: 1,
+                startsOn: null,
+                endsOn: null,
+                categories: league.categories,
+                coverage: 'unavailable',
+                teams: teams.map((team) => ({ ...team, values: {} })),
+                results: []
+            }
+        })
+    );
+
+    expect(html).toContain('Season series 0-0');
+    expect(html).toContain('Categories 0-0');
+    expect(html).toContain('–');
+    expect(html).not.toContain('Unavailable');
+    expect(html).not.toContain('Category score');
 });

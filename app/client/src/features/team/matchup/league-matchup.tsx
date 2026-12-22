@@ -7,7 +7,7 @@ import type { DraftProfile, YahooLeague, YahooMatchup } from '@draft-duck/core';
 import { Button } from '@/shared/ui/button';
 import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { statCell, countCategoryOutcomes, withLeagueTeams } from '../workspace/result-table';
+import { MissingResult, statCell, countCategoryOutcomes, withLeagueTeams } from '../workspace/result-table';
 import { LeagueRankHeatmap } from '../workspace/rank-heatmap';
 
 /** Reuse the season heatmap for all credited totals from the current scoreboard. */
@@ -27,9 +27,16 @@ export function LeagueWeek({
     const week = matchup?.week;
     let notice: string | undefined;
 
-    if (!loading && (!weeklyRanks || weeklyRanks.coverage === 'unavailable' || week == null)) {
+    const awaitingStats =
+        matchup?.teams.length === 2 && matchup.coverage === 'unavailable' && weeklyRanks?.coverage === 'unavailable';
+
+    if (!loading && !awaitingStats && (!weeklyRanks || weeklyRanks.coverage === 'unavailable' || week == null)) {
         notice = 'Yahoo league-wide matchup totals are unavailable for this week.';
-    } else if (weeklyRanks && (weeklyRanks.coverage === 'partial' || ranked.teams.length > weeklyRanks.teams.length)) {
+    } else if (
+        !awaitingStats &&
+        weeklyRanks &&
+        (weeklyRanks.coverage === 'partial' || ranked.teams.length > weeklyRanks.teams.length)
+    ) {
         notice = 'Yahoo hasn’t reported all totals yet.';
     }
 
@@ -61,7 +68,7 @@ function WeeklyGapHelp({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize: n
             <summary className='min-h-11 cursor-pointer py-3 font-medium'>How we compare weekly gaps</summary>
             <p className='m-0 mb-2 text-muted-foreground'>
                 Bold text marks the leading team. We compare each gap with the difference between the highest and lowest
-                totals in your league this week. Green shows a lead and rose shows a deficit. Stronger colors mean
+                totals in your league that week. Green shows a lead and rose shows a deficit. Stronger colors mean
                 larger gaps.
             </p>
             <p className='m-0 mb-2 text-muted-foreground'>
@@ -85,8 +92,15 @@ function WeeklyGapHelp({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize: n
     );
 }
 
-/** Display the Yahoo scoreboard from the manager’s side of the current pairing. */
+type RecordLine = { wins: number; losses: number; ties: number };
+function recordLabel({ wins, losses, ties }: RecordLine) {
+    return [wins, losses, ...(ties ? [ties] : [])].join('-');
+}
+
+/** Display the selected scoreboard from the manager’s side. */
 export function LeagueMatchup({
+    series,
+    seriesError,
     matchup,
     league,
     onViewStrategy,
@@ -96,6 +110,8 @@ export function LeagueMatchup({
 }: {
     matchup?: YahooMatchup;
     league: YahooLeague;
+    series?: { meetings: RecordLine; categories: RecordLine } | null;
+    seriesError?: boolean;
     onViewStrategy: () => void;
     loading: boolean;
     error?: ReactNode;
@@ -106,6 +122,12 @@ export function LeagueMatchup({
     const opponent = matchup?.teams.find((team) => team.teamKey !== userTeamKey);
     const yourName = yourTeam?.name ?? league.teams.find((team) => team.teamKey === userTeamKey)?.name ?? 'Your team';
     const unavailable = matchup?.coverage === 'unavailable' || !yourTeam || !opponent;
+
+    function result(category: YahooLeague['categories'][number], value: number | null | undefined) {
+        if (loading) return <StatPlaceholder />;
+        if (value == null) return <MissingResult />;
+        return statValue(category, value);
+    }
 
     const startsOn = shortDate(matchup?.startsOn ?? null);
     const endsOn = shortDate(matchup?.endsOn ?? null);
@@ -125,10 +147,10 @@ export function LeagueMatchup({
                 Loading Yahoo results…
             </p>
         );
-    } else if (!error && unavailable) {
+    } else if (!error && (!yourTeam || !opponent)) {
         notice = (
             <p role='status' className='m-0'>
-                Yahoo’s current matchup results are unavailable for this league.
+                Yahoo’s matchup results are unavailable for this league.
             </p>
         );
     } else if (!error && !hasScore) {
@@ -184,11 +206,18 @@ export function LeagueMatchup({
                 )}
                 {loading && <StatPlaceholder className='self-center w-32' />}
             </header>
+            {series && (
+                <div className='mb-3 text-sm tabular-nums'>
+                    <strong>Season series {recordLabel(series.meetings)}</strong>
+                    <div className='text-muted-foreground'>Categories {recordLabel(series.categories)}</div>
+                </div>
+            )}
+            {(seriesError || series === null) && <p role='status'>Couldn’t verify earlier meetings.</p>}
             <LeagueStatus>{notice}</LeagueStatus>
             {beforeTable && <div className='my-3 grid gap-3'>{beforeTable}</div>}
             <Table
                 aria-busy={loading}
-                containerLabel='Yahoo current matchup results'
+                containerLabel='Yahoo matchup results'
                 containerClassName='panel-surface'
                 className='min-w-[20rem] table-fixed text-sm [&_td]:px-1 [&_th]:px-1 min-[23rem]:[&_td]:px-2 min-[23rem]:[&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3'
             >
@@ -227,11 +256,11 @@ export function LeagueMatchup({
                                     {category.label}
                                 </TableHead>
                                 <TableCell className={outcome === 'ahead' ? leadingCell : statCell}>
-                                    {loading ? <StatPlaceholder /> : statValue(category, yourTeam?.values[category.id])}
+                                    {result(category, yourTeam?.values[category.id])}
                                     {outcome === 'ahead' && <span className='sr-only'> Leading</span>}
                                 </TableCell>
                                 <TableCell className={outcome === 'behind' ? leadingCell : statCell}>
-                                    {loading ? <StatPlaceholder /> : statValue(category, opponent?.values[category.id])}
+                                    {result(category, opponent?.values[category.id])}
                                     {outcome === 'behind' && <span className='sr-only'> Leading</span>}
                                 </TableCell>
 
@@ -244,7 +273,7 @@ export function LeagueMatchup({
                                     ) : (
                                         <>
                                             {insight && <strong className='block'>{insight.label}</strong>}
-                                            {signedGap(category, gap?.margin ?? null)}
+                                            {gap?.margin == null ? <MissingResult /> : signedGap(category, gap.margin)}
                                         </>
                                     )}
                                 </TableCell>
@@ -262,7 +291,7 @@ export function LeagueMatchup({
                 </>
             )}
             <Button type='button' className='mt-2' onClick={onViewStrategy}>
-                View category strategy <ArrowRight className='size-4' aria-hidden='true' />
+                View roster rankings <ArrowRight className='size-4' aria-hidden='true' />
             </Button>
         </section>
     );

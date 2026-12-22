@@ -1,4 +1,5 @@
 import {
+    loadSeries,
     loadYahooLeague,
     loadYahooMatchup,
     loadYahooRecommendations,
@@ -28,6 +29,10 @@ export function useLeagueQueries({
     profile: DraftProfile | null;
 }) {
     const [refreshingRoster, setRefreshingRoster] = useState(false);
+    const [matchupWeek, setMatchupWeek] = useState<number>();
+    const [seasonWeek, setSeasonWeek] = useState<number>();
+    const week = selection === 'season' ? seasonWeek : matchupWeek;
+    const setWeek = selection === 'season' ? setSeasonWeek : setMatchupWeek;
     const showingRosters = selection === 'roster';
     const leagueQueries = [...YAHOO_QUERIES, leagueKey];
 
@@ -47,14 +52,26 @@ export function useLeagueQueries({
     });
     const matchup = useQuery({
         ...yahooQueryLifetime,
-        queryKey: [...leagueQueries, 'matchup'],
-        queryFn: ({ signal }) => loadYahooMatchup(bearer, leagueKey, signal),
+        queryKey: [...leagueQueries, 'matchup', matchupWeek],
+        queryFn: ({ signal }) => loadYahooMatchup(bearer, leagueKey, signal, matchupWeek),
         enabled: selection === 'matchup' && !!details
+    });
+    const series = useQuery({
+        ...yahooQueryLifetime,
+        queryKey: [
+            ...leagueQueries,
+            'series',
+            matchupWeek,
+            matchup.data?.week,
+            matchup.data?.teams.map((team) => team.teamKey)
+        ],
+        queryFn: ({ signal }) => loadSeries(bearer, leagueKey, signal, matchupWeek),
+        enabled: selection === 'matchup' && !!details?.weeks && matchup.data?.teams.length === 2
     });
     const season = useQuery({
         ...yahooQueryLifetime,
-        queryKey: [...leagueQueries, 'season'],
-        queryFn: ({ signal }) => loadYahooSeason(bearer, leagueKey, signal),
+        queryKey: [...leagueQueries, 'season', seasonWeek],
+        queryFn: ({ signal }) => loadYahooSeason(bearer, leagueKey, signal, seasonWeek),
         enabled: selection === 'season' && !!details
     });
 
@@ -75,7 +92,7 @@ export function useLeagueQueries({
         enabled: false
     });
 
-    const expired = [league.error, snapshot.error, matchup.error, season.error, advice.error].some(
+    const expired = [league.error, snapshot.error, series.error, matchup.error, season.error, advice.error].some(
         isYahooSessionExpired
     );
     async function refreshRoster() {
@@ -93,6 +110,9 @@ export function useLeagueQueries({
         }
     }
     return {
+        week,
+        setWeek,
+        series,
         league,
         details,
         hasSeason,

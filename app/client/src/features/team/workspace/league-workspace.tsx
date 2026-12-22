@@ -7,7 +7,7 @@ import { TeamLab } from '@/features/team/scenarios/team-lab';
 import { Button } from '@/shared/ui/button';
 import { YahooApiError } from '@/features/team/api/yahoo';
 import { isYahooReserveSlot, type DraftProfile, type YahooLeagueOption } from '@draft-duck/core';
-import { RefreshCw } from 'lucide-react';
+import { ChevronDown, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { LeagueRosters } from '../roster/league-rosters';
@@ -105,6 +105,9 @@ export function LeagueWorkspace({
         details,
         hasSeason,
         snapshot,
+        week,
+        setWeek,
+        series,
         matchup,
         season,
         comparable,
@@ -125,6 +128,7 @@ export function LeagueWorkspace({
     );
 
     const canOfferAdvice =
+        !week &&
         profile !== null &&
         details?.addDropEnabled === true &&
         analysisView !== null &&
@@ -170,6 +174,7 @@ export function LeagueWorkspace({
 
     function refresh() {
         if (showingRosters) return refreshRoster();
+        if (selection === 'matchup' && series.isEnabled) void series.refetch();
         if (!results.isFetching) return results.refetch();
     }
 
@@ -263,7 +268,7 @@ export function LeagueWorkspace({
             <div className='flex flex-wrap items-center gap-2'>
                 {selection === 'season' && (
                     <Button type='button' variant='secondary' onClick={showRosterStrategy}>
-                        View category strategy
+                        View roster rankings
                     </Button>
                 )}
                 <CompareBuildsButton />
@@ -407,8 +412,32 @@ export function LeagueWorkspace({
                     )}
                     {details && !showingRosters && (
                         <>
+                            {!!details.weeks?.length && (
+                                <div className='relative mb-3 flex justify-end items-center'>
+                                    <select
+                                        className='min-h-11 appearance-none rounded-md border border-border bg-card pl-3 pr-9 text-sm font-medium'
+                                        aria-label={selection === 'season' ? 'Season cutoff' : 'Matchup week'}
+                                        value={week ?? ''}
+                                        onChange={(event) => setWeek(Number(event.target.value) || undefined)}
+                                    >
+                                        <option value=''>
+                                            {selection === 'season' ? 'Season to date' : 'Current week'}
+                                        </option>
+                                        {[...details.weeks].reverse().map((number) => (
+                                            <option key={number} value={number}>
+                                                {selection === 'season' ? 'Through Week' : 'Week'} {number}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <ChevronDown
+                                        className='pointer-events-none absolute right-3 size-4'
+                                        aria-hidden='true'
+                                    />
+                                </div>
+                            )}
                             {selection === 'season' ? (
                                 <LeagueSeason
+                                    week={week}
                                     season={season.data}
                                     profile={effectiveProfile}
                                     hasSavedBuild={profile !== null}
@@ -420,6 +449,8 @@ export function LeagueWorkspace({
                             ) : (
                                 <>
                                     <LeagueMatchup
+                                        series={series.data}
+                                        seriesError={series.isError}
                                         matchup={matchup.data}
                                         onViewStrategy={showRosterStrategy}
                                         league={details}

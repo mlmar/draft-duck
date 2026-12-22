@@ -6,11 +6,19 @@ import { categoryRankPercentiles, ordinal, yahooBuildWeight } from '@draft-duck/
 import type { DraftProfile, YahooLeague, YahooSeason } from '@draft-duck/core';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
-import { statCell, wrappingHeading, savedPriority, rankBackground, withLeagueTeams } from '../workspace/result-table';
+import {
+    MissingResult,
+    statCell,
+    wrappingHeading,
+    savedPriority,
+    rankBackground,
+    withLeagueTeams
+} from '../workspace/result-table';
 import { LeagueRankHeatmap } from '../workspace/rank-heatmap';
 
 /** Show the manager's category positions followed by every Yahoo team total. */
 export function LeagueSeason({
+    week,
     season,
     league,
     profile,
@@ -19,6 +27,7 @@ export function LeagueSeason({
     error,
     beforeTable
 }: {
+    week?: number;
     season?: YahooSeason;
     league: YahooLeague;
     profile: DraftProfile;
@@ -82,10 +91,11 @@ export function LeagueSeason({
         <>
             <section aria-labelledby='season-title' className='min-w-0'>
                 <h3 id='season-title' className='panel-title mb-3'>
-                    Season category ranks
+                    Season rankings{week && ` through Week ${week}`}
                 </h3>
                 <p className='mt-0 mb-2 text-sm text-muted-foreground'>
-                    Season totals from Yahoo. Ranks include teams with available totals.
+                    Based on the stats your fantasy team has accumulated in Yahoo, including contributions from former
+                    players.
                 </p>
                 <LeagueStatus>{notice}</LeagueStatus>
                 <div className='my-3 grid gap-3'>
@@ -110,7 +120,7 @@ export function LeagueSeason({
                         <TableRow>
                             <TableHead scope='col'>Category</TableHead>
                             <TableHead scope='col' className={cn(statCell, wrappingHeading)}>
-                                Yahoo total
+                                Season total
                             </TableHead>
                             <TableHead scope='col' className={cn(statCell, wrappingHeading)}>
                                 League rank
@@ -119,9 +129,11 @@ export function LeagueSeason({
                     </TableHeader>
                     <TableBody>
                         {orderedLeagueCategories(ranked.categories).map((category) => {
+                            const value = yourTeam?.values[category.id];
+                            const total = value == null ? <MissingResult /> : statValue(category, value);
                             const rank = yourRanks.get(category.id);
                             const comparison = percentiles.get(category.id)?.get(userTeamKey);
-                            const rankLabel = rank !== undefined && comparison ? ordinal(rank) : 'Unavailable';
+                            const rankLabel = rank !== undefined && comparison ? ordinal(rank) : <MissingResult />;
                             // Match the league heatmap's tie treatment. A lone measurement has no comparison to shade.
                             const rankPercentile =
                                 comparison && comparison.comparableTeams >= 2 ? comparison.percentile : undefined;
@@ -136,13 +148,7 @@ export function LeagueSeason({
                                             </span>
                                         )}
                                     </TableHead>
-                                    <TableCell className={statCell}>
-                                        {loading ? (
-                                            <StatPlaceholder />
-                                        ) : (
-                                            statValue(category, yourTeam?.values[category.id])
-                                        )}
-                                    </TableCell>
+                                    <TableCell className={statCell}>{loading ? <StatPlaceholder /> : total}</TableCell>
                                     <TableCell
                                         className={cn(statCell, wrappingHeading)}
                                         style={rankBackground(rankPercentile)}
@@ -160,7 +166,7 @@ export function LeagueSeason({
                 ranked={ranked}
                 profile={hasSavedBuild ? profile : null}
                 userTeamKey={userTeamKey}
-                title='All teams’ Yahoo totals and ranks'
+                title='All teams’ season totals'
                 label='All teams’ season category totals'
                 loading={loading}
             />

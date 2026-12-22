@@ -95,6 +95,8 @@ const results = z.object({
     coverage,
     teams: z.array(team.extend({ values, shooting: production.shape.shooting.optional() }))
 });
+const record = z.object({ wins: z.number(), losses: z.number(), ties: z.number() });
+export const seriesResponse = z.object({ meetings: record, categories: record }).nullable();
 const season = results.extend({ ranks });
 const sample = z.discriminatedUnion('status', [
     z.object({ status: z.literal('ready'), production }),
@@ -122,6 +124,7 @@ export const yahooResponses = {
         season: z.string().nullable(),
         userTeamKey: z.string(),
         categories,
+        weeks: z.array(z.number().int().positive()).optional(),
         rosterPositions: z.array(z.object({ position: z.string(), count: z.number() })),
         teams: z.array(team.extend({ players: z.array(rosterPlayer) })),
         addDropEnabled: z.boolean().optional()

@@ -20,7 +20,7 @@ export async function registerYahooLeagueRoutes(
         if (!service) throw new YahooSessionError(503);
 
         const accessToken = await service.getYahooAccessToken(request.headers.authorization);
-        return leagueService(accessToken, fetcher, request.signal);
+        return leagueService(accessToken, fetcher, request.signal, request.headers.authorization ?? '');
     }
 
     async function signedInLeague(request: FastifyRequest) {
@@ -31,6 +31,16 @@ export async function registerYahooLeagueRoutes(
         }
 
         return yahoo.authorize(params.data.leagueKey);
+    }
+
+    function requestedWeek(request: FastifyRequest) {
+        const { week } = request.query as { week?: unknown };
+        if (week === undefined) return;
+        if (typeof week !== 'string' || !/^[1-9]\d?$/.test(week)) {
+            throw new YahooLeagueError(400, 'INVALID_WEEK', 'Invalid scoring week.');
+        }
+
+        return Number(week);
     }
 
     await app.register(
@@ -77,7 +87,8 @@ export async function registerYahooLeagueRoutes(
 
             routes.get('/leagues/:leagueKey/season', async (request) => {
                 const league = await signedInLeague(request);
-                return league.season();
+                const week = requestedWeek(request);
+                return week ? league.history.season(week) : league.season();
             });
 
             routes.get('/leagues/:leagueKey/roster-build', async (request) => {
@@ -109,7 +120,13 @@ export async function registerYahooLeagueRoutes(
 
             routes.get('/leagues/:leagueKey/matchup', async (request) => {
                 const league = await signedInLeague(request);
-                return league.matchup();
+                const week = requestedWeek(request);
+                return week ? league.history.read(week) : league.matchup();
+            });
+
+            routes.get('/leagues/:leagueKey/series', async (request) => {
+                const league = await signedInLeague(request);
+                return league.history.series(requestedWeek(request));
             });
 
             routes.post('/leagues/:leagueKey/recommendations', { bodyLimit: 16_384 }, async (request, reply) => {

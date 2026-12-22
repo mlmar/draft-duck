@@ -1,6 +1,6 @@
 export const VIEWS = [
     { key: 'roster', label: 'Roster' },
-    { key: 'matchup', label: 'This week' },
+    { key: 'matchup', label: 'Matchup' },
     { key: 'season', label: 'Season' }
 ] as const;
 

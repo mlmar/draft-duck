@@ -147,6 +147,7 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
                         [...leagueKeys, ...previousLeagueKeys].indexOf(leagueKey)
                     ] ?? 'Stub League'
             },
+            { start_week: '1', current_week: '6' },
             { num_teams: options.additionalPair ? 4 : 2 },
             { season: leagueSeasons.get(leagueKey.split('.')[0] ?? '') }
         ],
@@ -295,7 +296,8 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
                 : [])
         ]);
         fantasyContent = { league: league(leagueKey, { teams }) };
-    } else if (path.endsWith('/scoreboard')) {
+    } else if (path.includes('/scoreboard')) {
+        const requested = path.split(';week=')[1] ?? '6';
         let matchupOpponentKey = opponentKey;
         if (options.malformedMatchup === 'wrong-team') matchupOpponentKey = '461.l.9999.t.2';
         if (options.malformedMatchup === 'duplicate-team') matchupOpponentKey = ownedTeamKey;
@@ -309,11 +311,18 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
                     team_stats: { ...stats(28, 4, '.500', '10/20'), coverage_type: 'week', week }
                 })
             ]);
-        const teams = ownedPairTeams('6');
+        const teams = ownedPairTeams(requested);
+        const date = (day: number) =>
+            new Date(Date.UTC(2026, 10, day + (Number(requested) - 6) * 7)).toISOString().slice(0, 10);
         const matchup = {
-            week: options.malformedMatchup === 'wrong-week' ? '7' : '6',
-            week_start: '2026-11-23',
-            week_end: '2026-11-29',
+            week: options.malformedMatchup === 'wrong-week' ? '7' : requested,
+            ...(requested !== '6' && {
+                status: 'postevent',
+                winner_team_key: opponentKey,
+                stat_winners: [{ stat_winner: { stat_id: 5, is_tied: '1' } }]
+            }),
+            week_start: date(23),
+            week_end: date(29),
             ...(options.indexedScoreboard ? { 0: { teams } } : { teams })
         };
         const pairings: unknown[] = options.absentMatchup ? [] : [matchup];
@@ -328,7 +337,7 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
         if (options.malformedUnrelatedPair) pairings.unshift(null);
 
         if (options.additionalPair) {
-            const pairWeek = options.additionalPair === 'wrong-week' ? '5' : '6';
+            const pairWeek = options.additionalPair === 'wrong-week' ? '5' : requested;
             const duplicatesOpponent =
                 options.additionalPair === 'duplicate-team' || options.additionalPair === 'stale-duplicate';
             const thirdKey = duplicatesOpponent ? opponentKey : thirdTeamKey;
@@ -350,7 +359,9 @@ export function yahooLeagueFixture(path: string, options: YahooFixtureOptions = 
             });
         }
         const matchups = items('matchup', pairings);
-        const scoreboard = options.indexedScoreboard ? { week: '6', 0: { matchups } } : { week: '6', matchups };
+        const scoreboard = options.indexedScoreboard
+            ? { week: requested, 0: { matchups } }
+            : { week: requested, matchups };
         fantasyContent = { league: league(leagueKey, { scoreboard }) };
     } else if (path.includes('/players;search=')) {
         const name = decodeURIComponent(path.split(';search=')[1]?.split(';')[0] ?? '').toLowerCase();

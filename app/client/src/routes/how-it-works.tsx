@@ -99,9 +99,9 @@ function HowItWorksPage() {
                     <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How to read your roster</summary>
                     <div className='grid gap-2 pb-3 text-muted-foreground'>
                         <p className='m-0'>
-                            <strong>Roster</strong> compares the season rates of players on each team today. A trade can
-                            change those rates immediately. <strong>Season</strong> ranks the totals Yahoo recorded for
-                            each team, including games before the trade.
+                            <strong>Roster</strong> compares the season per-game averages of players on each team today.
+                            A trade can change those rates immediately. <strong>Season</strong> ranks the totals Yahoo
+                            recorded for each team, including games before the trade.
                         </p>
                         <p className='m-0'>
                             The gap compares your rate with the median of other eligible rosters. A positive gap favors
@@ -138,9 +138,11 @@ function HowItWorksPage() {
                     <summary className='min-h-11 cursor-pointer py-3 font-semibold'>How to read weekly gaps</summary>
                     <div className='grid gap-2 pb-3 text-muted-foreground'>
                         <p className='m-0'>
-                            <strong>This week</strong> compares your matchup totals. Bold marks the leader. Green means
-                            you lead and rose means you trail. Fewer turnovers are better, so 10 turnovers against 12
-                            gives you a gap of +2.
+                            Choose a completed week in Season for cumulative results through that week.{' '}
+                            <strong>Matchup</strong> compares weekly totals. Season series counts earlier meetings with
+                            that opponent, with combined category results below. Each view remembers its own week while
+                            you stay in the league. Bold marks the leader. Green means you lead and rose means you
+                            trail. Fewer turnovers are better, so 10 turnovers against 12 gives you a gap of +2.
                         </p>
                         <p className='m-0'>
                             Stronger shading means a larger gap compared with the difference between the highest and

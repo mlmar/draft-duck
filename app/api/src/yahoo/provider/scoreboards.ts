@@ -76,7 +76,7 @@ export function scoreboardRanks(league: MemberLeague, matchups: Fields[], week: 
     const teamsByKey = new Map<string, YahooTeamStats | null>();
     let partial = false;
     for (const matchup of matchups) {
-        if (!inScoreboardWeek(matchup, week)) {
+        if (matchup.status === 'preevent' || !inScoreboardWeek(matchup, week)) {
             partial = true;
             continue;
         }
