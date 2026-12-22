@@ -33,9 +33,11 @@ export async function registerYahooLeagueRoutes(
         return yahoo.authorize(params.data.leagueKey);
     }
 
+    // Absence selects the live view. Reject repeated or malformed values before checking the calendar.
     function requestedWeek(request: FastifyRequest) {
         const { week } = request.query as { week?: unknown };
         if (week === undefined) return;
+
         if (typeof week !== 'string' || !/^[1-9]\d?$/.test(week)) {
             throw new YahooLeagueError(400, 'INVALID_WEEK', 'Invalid scoring week.');
         }

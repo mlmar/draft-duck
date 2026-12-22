@@ -12,11 +12,14 @@ const opponent = { ...team, teamKey: 'them' };
 
 it('weights shooting by attempts and omits incomplete team histories', () => {
     const second = { ...team, values: { '1': 15 }, shooting: { fgPct: { made: 2, attempted: 8 } } };
+
     const totals = seasonThrough(categories, [[team, opponent], [second]]);
+
     expect(totals).toHaveLength(1);
     expect(totals[0]?.values).toEqual({ '1': 15, '2': 0.3 });
 
     const missing = seasonThrough(categories, [[team], [{ ...second, shooting: {}, values: { '1': null } }]]);
+
     expect(missing[0]?.values).toEqual({ '1': null, '2': null });
 });
 
@@ -39,11 +42,15 @@ it('counts only earlier meetings with the selected opponent and respects officia
         { ...tie, teams: [] },
         { ...tie, teams: [team, { ...opponent, teamKey: 'other' }] }
     ];
+
     expect(seasonSeries(history, 'them', 'me')).toEqual({
         meetings: { wins: 1, losses: 0, ties: 1 },
         categories: { wins: 2, losses: 2, ties: 0 }
     });
-    expect(seasonSeries([{ ...tie, results: [{ categoryId: '1', outcome: 'unavailable' }] }], 'them', 'me')).toBeNull();
+
+    const incomplete: YahooMatchup = { ...tie, results: [{ categoryId: '1', outcome: 'unavailable' }] };
+
+    expect(seasonSeries([incomplete], 'them', 'me')).toBeNull();
 });
 
 it('keeps earlier totals in the rankings during a confirmed bye', () => {
@@ -56,7 +63,7 @@ it('keeps earlier totals in the rankings during a confirmed bye', () => {
             [team, scored],
             [team, third]
         ],
-        new Set([0, 1])
+        [new Set(['me', 'them']), new Set(['me', 'third'])]
     );
     const ranks = rankSeasonCategories(categories, totals);
 

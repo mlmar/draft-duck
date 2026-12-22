@@ -10,6 +10,7 @@ These records preserve proposals and implementation decisions. For current behav
 
 ## Team and Yahoo
 
+- [Team week history](2026-12-22-team-week-history.md) covers matchup selection, earlier meetings and cumulative rankings through a completed week.
 - [Team analysis refinement](2026-12-14-team-analysis-refinement.md) covers the implemented weekly gaps, roster benchmarks and build comparisons. See [Team](../features/team.md) for subsequent player indicators and changes to the comparison display.
 - The [Yahoo integration plan](2026-11-26-yahoo-roster-analysis.md) superseded manual Team Lab. The read-only workspace is implemented. Production add/drop advice remains disabled. Check the release record separately for outstanding provider verification.
     - [00 setup](2026-11-26-yahoo-roster-analysis-00-setup.md)

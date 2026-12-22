@@ -43,6 +43,7 @@ export type MemberLeague = Omit<YahooLeague, 'teams'> & {
     expectedTeams: number | null;
     statDefinitions: StatDefinition[];
     finished: boolean;
+    startWeek?: number;
 };
 
 export const labelKey = (label: string) => label.toUpperCase().replace(/[^A-Z0-9%/]/g, '');

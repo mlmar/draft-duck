@@ -13,6 +13,7 @@ import { useState } from 'react';
 import type { WorkspaceSelection } from '../workspace/views';
 import { matchesRoster } from '../workspace/matches-roster';
 
+/** Keep each view’s week and private results until the league workspace unmounts. */
 export function useLeagueQueries({
     bearer,
     leagueKey,
@@ -56,6 +57,8 @@ export function useLeagueQueries({
         queryFn: ({ signal }) => loadYahooMatchup(bearer, leagueKey, signal, matchupWeek),
         enabled: selection === 'matchup' && !!details
     });
+
+    // A refreshed live matchup can change opponents. Keep its series separate from the scoreboard.
     const series = useQuery({
         ...yahooQueryLifetime,
         queryKey: [
@@ -68,6 +71,7 @@ export function useLeagueQueries({
         queryFn: ({ signal }) => loadSeries(bearer, leagueKey, signal, matchupWeek),
         enabled: selection === 'matchup' && !!details?.weeks && matchup.data?.teams.length === 2
     });
+
     const season = useQuery({
         ...yahooQueryLifetime,
         queryKey: [...leagueQueries, 'season', seasonWeek],

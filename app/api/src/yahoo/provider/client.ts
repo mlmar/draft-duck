@@ -30,11 +30,42 @@ import {
 } from './parsing.ts';
 import { type StatDefinition, type MemberLeague, definitions } from './categories.ts';
 import { playerStats, player, production, normalizePlayerProduction } from './players.ts';
-import { teamStats, getYahooCoverage, inScoreboardWeek, scoreboardRanks, validateTeams } from './scoreboards.ts';
+import {
+    byeSchedule,
+    teamStats,
+    getYahooCoverage,
+    inScoreboardWeek,
+    scoreboardRanks,
+    validateTeams
+} from './scoreboards.ts';
 
 const NBA_GAMES = 'users;use_login=1/games;game_codes=nba';
 const PAGE_SIZE = 25;
 const MAX_PLAYER_PAGES = 36;
+
+function scoringWeek(value: unknown) {
+    const week = numeric(value);
+    return week !== null && Number.isInteger(week) && week >= 1 && week <= 53 ? week : null;
+}
+
+/** Keep a verified opening week even when the league has no completed results yet. */
+function scoringCalendar(league: Fields, finished: boolean) {
+    const start = scoringWeek(league.start_week);
+    const current = scoringWeek(league.current_week);
+    const end = league.end_week == null ? current : scoringWeek(league.end_week);
+
+    if (!start || !current || !end || current < start || end < start) return {};
+    if (finished && end > current) return {};
+    if (!finished && end < current) return {};
+
+    // Yahoo can still identify the final scoring week as current after the season ends.
+    const last = finished ? end : current - 1;
+    const weeks: number[] = [];
+    for (let week = start; week <= last; week++) weeks.push(week);
+
+    return { startWeek: start, weeks };
+}
+
 /** Normalize Yahoo league reads within the lifetime of one incoming API request. */
 export class YahooLeagueClient {
     private readonly readYahoo: ReturnType<typeof createYahooRead>;
@@ -132,32 +163,16 @@ export class YahooLeagueClient {
             return position && count !== null && Number.isInteger(count) && count > 0 ? [{ position, count }] : [];
         });
 
-        const start = numeric(league.start_week);
-        const current = numeric(league.current_week);
-        const end = numeric(league.end_week);
-        let weeks: number[] | undefined;
-        if (
-            start &&
-            current &&
-            Number.isInteger(start) &&
-            Number.isInteger(current) &&
-            start > 0 &&
-            current >= start &&
-            current <= 53
-        ) {
-            weeks = [];
-            const last = Math.min(current - 1, end ?? current - 1);
-            for (let week = start; week <= last; week++) weeks.push(week);
-        }
+        const finished = flag(league.is_finished) === true;
 
         return {
-            weeks,
+            ...scoringCalendar(league, finished),
             leagueKey,
             userTeamKey,
             categories,
             rosterPositions,
             statDefinitions,
-            finished: flag(league.is_finished) === true,
+            finished,
             name: requiredName(league.name),
             season: string(league.season),
             expectedTeams: numeric(league.num_teams)
@@ -201,7 +216,9 @@ export class YahooLeagueClient {
     async matchup(
         league: MemberLeague,
         { includeWeeklyRanks = false, week: requested }: { includeWeeklyRanks?: boolean; week?: number } = {}
-    ): Promise<Omit<YahooMatchup, 'results'> & { categoryWinners?: Map<string, string | null> }> {
+    ): Promise<
+        Omit<YahooMatchup, 'results'> & { categoryWinners?: Map<string, string | null>; scheduled?: Set<string> }
+    > {
         const suffix = requested ? `;week=${requested}` : '';
         const content = await this.read(`league/${league.leagueKey}/scoreboard${suffix}`);
         const resource = fields(content.league);
@@ -234,13 +251,13 @@ export class YahooLeagueClient {
         }
 
         const week = scoreboardWeek ?? numeric(matchup?.week);
-        if (
-            requested &&
-            (week !== requested || !currentMatchups.length || (matchup?.status && matchup.status !== 'postevent'))
-        ) {
+        // Historical reads must match the selected week. Some older pairings omit status.
+        const unfinished = matchup?.status && matchup.status !== 'postevent';
+        if (requested && (week !== requested || !currentMatchups.length || unfinished)) {
             throw invalidYahooResponse();
         }
 
+        // Keep the pairing visible before play without presenting placeholder zeros as scores.
         const teams = collection(matchup?.teams, 'team').map((team) =>
             teamStats(matchup?.status === 'preevent' ? { ...team, team_stats: undefined } : team, league, 'week', week)
         );
@@ -254,17 +271,17 @@ export class YahooLeagueClient {
             throw invalidYahooResponse();
         }
 
-        // A missing team is a bye only when all other teams form complete, distinct pairings.
-        const weeklyRanks = includeWeeklyRanks ? scoreboardRanks(league, matchups, week) : undefined;
-        const pairedTeams = currentMatchups.length * 2;
-        const hasBye =
-            league.expectedTeams === pairedTeams + 1 &&
-            weeklyRanks?.teams.length === pairedTeams &&
-            currentMatchups.every((pair) => collection(pair.teams, 'team').length === 2);
+        const weeklyRanks = includeWeeklyRanks
+            ? scoreboardRanks(league, matchups, week, requested !== undefined)
+            : undefined;
 
+        const scheduled = requested ? byeSchedule(league, currentMatchups) : undefined;
         const winner = string(matchup?.winner_team_key);
         const categoryWinners = new Map<string, string | null>();
-        if (requested && matchup) {
+
+        // The default scoreboard can also be a completed matchup, including the final week.
+        const completed = requested !== undefined || matchup?.status === 'postevent' || league.finished;
+        if (completed && matchup) {
             if (winner && !teamKeys.has(winner)) throw invalidYahooResponse();
 
             for (const stat of collection(matchup.stat_winners, 'stat_winner')) {
@@ -284,9 +301,10 @@ export class YahooLeagueClient {
             week,
             startsOn: string(matchup?.week_start),
             endsOn: string(matchup?.week_end),
+            categoryWinners,
             ...(requested && {
-                hasBye,
-                categoryWinners,
+                hasBye: scheduled !== undefined,
+                scheduled,
                 winner: winner ?? undefined,
                 tied: flag(matchup?.is_tied) === true
             }),

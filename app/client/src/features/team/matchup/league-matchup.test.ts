@@ -1,8 +1,8 @@
-import type { YahooTeamStats, YahooLeague } from '@draft-duck/core';
+import type { YahooMatchup, YahooTeamStats, YahooLeague } from '@draft-duck/core';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LeagueMatchup } from './league-matchup';
+import { LeagueMatchup, LeagueWeek } from './league-matchup';
 
 const league: YahooLeague = {
     leagueKey: 'league',
@@ -121,4 +121,28 @@ it('shows a verified first meeting and dashes before either team has scored', ()
     expect(html).toContain('–');
     expect(html).not.toContain('Unavailable');
     expect(html).not.toContain('Category score');
+});
+
+it('uses the official score only for the scheduled opponent in the weekly heatmap', () => {
+    const peer = { ...teams[1]!, teamKey: 'third', name: 'Third' };
+    const matchup: YahooMatchup = {
+        week: 2,
+        startsOn: null,
+        endsOn: null,
+        coverage: 'complete',
+        categories: league.categories,
+        teams,
+        weeklyRanks: { categories: league.categories, teams: [...teams, peer], ranks: [], coverage: 'complete' },
+        results: [
+            { categoryId: 'pts', outcome: 'behind' },
+            { categoryId: 'fg', outcome: 'tied' }
+        ]
+    };
+
+    const props = { league, matchup, loading: false };
+    const header = renderToStaticMarkup(createElement(LeagueMatchup, { ...props, onViewStrategy: () => {} }));
+    const weekly = renderToStaticMarkup(createElement(LeagueWeek, { ...props, profile: null }));
+
+    expect(header).toContain('0–1–1');
+    expect(weekly).toMatch(/Away.*\(0–1–1\).*Third.*\(1–1\)/);
 });

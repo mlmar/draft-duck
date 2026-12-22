@@ -8,7 +8,7 @@ Draft Duck helps fantasy basketball managers see where their Yahoo roster is str
 
 - **Choose a build.** Start with a preset, answer a few questions or pick your own category priorities. A build records which categories matter most to you.
 - **Connect Yahoo.** See how your current players compare with other rosters in your league. Check how well your team fits your build and compare alternatives.
-- **Read the matchup.** See which categories you lead this week and how the margins compare with the rest of the league. Check Season for the results Yahoo has recorded.
+- **Read the matchup.** Choose a week in Matchup to compare category margins and see earlier meetings with that opponent. Choose a completed week in Season to see cumulative league rankings through that week.
 - **Test a swap.** Replace a player in a scenario and compare category rates and ranks. Close the scenario to return to your actual roster.
 
 ## How it works

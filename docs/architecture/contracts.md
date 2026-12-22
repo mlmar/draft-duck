@@ -6,4 +6,8 @@ For a contract change, inventory all consumers, including scripts and deployed c
 
 Before retiring endpoints check callers, documentation, integration owners and at least 90 days of sanitized traffic including relevant season activity. Missing evidence leaves the endpoint supported.
 
-Deploy the optional Team week support before updating the client. Without the league’s `weeks` field, clients keep live views only. A null series means earlier results could not be verified. Completed scoreboards are reused for up to five minutes in a bounded process cache keyed by session digest, team, categories and week. Every request rechecks membership. HTTP responses remain private and uncached.
+## Team scoring weeks
+
+Deploy the [scoring week API](../00-product-and-stack.md#scoring-weeks) before updating the client. Without the league’s `weeks` field, clients keep live views only. A null series means earlier results could not be verified.
+
+Historical reads fetch up to three scoreboards concurrently per request. Completed scoreboards are reused for up to five minutes in a bounded process cache keyed by session digest, team, categories and week. Every request rechecks membership. HTTP responses remain private and uncached.
