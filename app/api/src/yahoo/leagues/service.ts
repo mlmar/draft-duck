@@ -1,3 +1,4 @@
+import { leagueHistory } from './history.ts';
 import { currentRosterBuild, teamLab } from './roster.ts';
 import type { YahooSeasonStatSource } from '@draft-duck/core';
 import { swaps } from './swaps.ts';
@@ -40,14 +41,21 @@ async function recommendations(
 }
 
 /** Share one deadline and one membership check across all reads for this request. */
-export function leagueService(accessToken: string, fetcher: typeof fetch | undefined, signal: AbortSignal) {
+export function leagueService(
+    accessToken: string,
+    fetcher: typeof fetch | undefined,
+    signal: AbortSignal,
+    authorization: string
+) {
     const yahoo = new YahooLeagueClient(accessToken, fetcher, signal);
     return {
         list: () => yahoo.list(),
         async authorize(leagueKey: string) {
             const league = await yahoo.authorize(leagueKey);
 
+            const history = leagueHistory(yahoo, league, authorization);
             return {
+                history,
                 rosters: () => yahoo.rosters(league),
                 season: () => seasonResults(yahoo, league),
                 matchup: () => matchupResults(yahoo, league, true),

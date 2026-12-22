@@ -69,6 +69,7 @@ export type YahooLeague = YahooLeagueOption & {
     categories: YahooCategory[];
     rosterPositions: { position: string; count: number }[];
     teams: YahooRoster[];
+    weeks?: number[];
     addDropEnabled?: boolean;
 };
 
@@ -104,6 +105,9 @@ export type YahooMatchup = {
     teams: YahooTeamStats[];
     results: YahooMatchupResult[];
     coverage: YahooCoverage;
+    hasBye?: boolean;
+    winner?: string;
+    tied?: boolean;
     weeklyRanks?: YahooSeason;
 };
 

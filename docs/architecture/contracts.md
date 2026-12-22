@@ -5,3 +5,5 @@ Use the [API inventory](../00-product-and-stack.md) and [Team](../features/team.
 For a contract change, inventory all consumers, including scripts and deployed clients. Decide defaults for older inputs, test old and new forms and document rollout order. Deploy additive API support before clients require it. Preserve status codes and field-level validation paths. If breaking compatibility is intentional, document migration and rollback before removal.
 
 Before retiring endpoints check callers, documentation, integration owners and at least 90 days of sanitized traffic including relevant season activity. Missing evidence leaves the endpoint supported.
+
+Deploy the optional Team week support before updating the client. Without the league’s `weeks` field, clients keep live views only. A null series means earlier results could not be verified. Completed scoreboards are reused for up to five minutes in a bounded process cache keyed by session digest, team, categories and week. Every request rechecks membership. HTTP responses remain private and uncached.

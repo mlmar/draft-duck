@@ -1,4 +1,4 @@
-import { yahooResponses, yahooFailure } from '@draft-duck/core';
+import { seriesResponse, yahooResponses, yahooFailure } from '@draft-duck/core';
 import type { DraftProfile, YahooLeagueOption, YahooTeamLabSnapshot } from '@draft-duck/core';
 
 import { API_URL } from '@/shared/http/api';
@@ -21,8 +21,16 @@ export function loadYahooLeague(bearer: string, leagueKey: string, signal: Abort
     return requestYahoo(yahooResponses.details, leaguePath(leagueKey), bearer, signal);
 }
 
-export function loadYahooSeason(bearer: string, leagueKey: string, signal: AbortSignal) {
-    return requestYahoo(yahooResponses.season, `${leaguePath(leagueKey)}/season`, bearer, signal);
+function weekQuery(week?: number) {
+    return week ? `?week=${week}` : '';
+}
+
+export function loadSeries(bearer: string, leagueKey: string, signal: AbortSignal, week?: number) {
+    return requestYahoo(seriesResponse, `${leaguePath(leagueKey)}/series${weekQuery(week)}`, bearer, signal);
+}
+
+export function loadYahooSeason(bearer: string, leagueKey: string, signal: AbortSignal, week?: number) {
+    return requestYahoo(yahooResponses.season, `${leaguePath(leagueKey)}/season${weekQuery(week)}`, bearer, signal);
 }
 
 export function loadYahooTeamLab(bearer: string, leagueKey: string, signal: AbortSignal) {
@@ -49,8 +57,8 @@ export function loadYahooLabPlayerStats(
     });
 }
 
-export function loadYahooMatchup(bearer: string, leagueKey: string, signal: AbortSignal) {
-    return requestYahoo(yahooResponses.matchup, `${leaguePath(leagueKey)}/matchup`, bearer, signal);
+export function loadYahooMatchup(bearer: string, leagueKey: string, signal: AbortSignal, week?: number) {
+    return requestYahoo(yahooResponses.matchup, `${leaguePath(leagueKey)}/matchup${weekQuery(week)}`, bearer, signal);
 }
 
 export function loadYahooRecommendations(

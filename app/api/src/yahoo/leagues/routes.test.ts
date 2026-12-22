@@ -899,3 +899,35 @@ test('league responses satisfy the contracts consumed by Team', async (t) => {
     );
     yahooResponses.advice.parse(await post('/recommendations', { view: 'season', profile }));
 });
+
+test('limits cumulative results and opponent series to the selected period', async (t) => {
+    const { app, headers, requests } = await fixture(t);
+    const get = (path: string) => app.inject({ url: leaguePath + path, headers });
+
+    const first = await get('/series?week=1');
+    assert.deepEqual(first.json().meetings, { wins: 0, losses: 0, ties: 0 });
+
+    const historical = await get('/matchup?week=3');
+    assert.equal(historical.json().week, 3);
+    const series = await get('/series?week=3');
+    assert.deepEqual(series.json().meetings, { wins: 0, losses: 2, ties: 0 });
+    assert.deepEqual(series.json().categories, { wins: 0, losses: 4, ties: 2 });
+
+    const response = await get('/season?week=3');
+    const totals = yahooResponses.season.parse(response.json());
+    const points = totals.categories.find((category) => category.key === 'pts')!;
+    assert.equal(totals.teams[0]?.values[points.id], 45);
+    assert.equal(requests.filter((path) => path.includes('/scoreboard;week=')).length, 3);
+
+    for (const query of ['0', '-1', '6', '7', '2.5', '1&week=3']) {
+        assert.equal((await get('/season?week=' + query)).statusCode, 400);
+    }
+});
+
+test('rejects a scoreboard for a different week', async (t) => {
+    const { app, headers } = await fixture(t, {
+        respond: (path) => (path.includes('scoreboard;week=') ? yahooLeagueFixture(path.split(';')[0]!) : undefined)
+    });
+    const result = await app.inject({ url: leaguePath + '/matchup?week=2', headers });
+    assert.equal(result.statusCode, 502);
+});

@@ -132,7 +132,26 @@ export class YahooLeagueClient {
             return position && count !== null && Number.isInteger(count) && count > 0 ? [{ position, count }] : [];
         });
 
+        const start = numeric(league.start_week);
+        const current = numeric(league.current_week);
+        const end = numeric(league.end_week);
+        let weeks: number[] | undefined;
+        if (
+            start &&
+            current &&
+            Number.isInteger(start) &&
+            Number.isInteger(current) &&
+            start > 0 &&
+            current >= start &&
+            current <= 53
+        ) {
+            weeks = [];
+            const last = Math.min(current - 1, end ?? current - 1);
+            for (let week = start; week <= last; week++) weeks.push(week);
+        }
+
         return {
+            weeks,
             leagueKey,
             userTeamKey,
             categories,
@@ -164,7 +183,7 @@ export class YahooLeagueClient {
         validateTeams(teams, league);
 
         const { leagueKey, name, season, userTeamKey, categories, rosterPositions } = league;
-        return { leagueKey, name, season, userTeamKey, categories, rosterPositions, teams };
+        return { leagueKey, name, season, userTeamKey, categories, rosterPositions, teams, weeks: league.weeks };
     }
 
     async season(league: MemberLeague): Promise<Omit<YahooSeason, 'ranks'>> {
@@ -179,8 +198,12 @@ export class YahooLeagueClient {
     }
 
     /** Read the manager's pairing and optionally rank the other teams from the same scoreboard. */
-    async matchup(league: MemberLeague, { includeWeeklyRanks = false } = {}): Promise<Omit<YahooMatchup, 'results'>> {
-        const content = await this.read(`league/${league.leagueKey}/scoreboard`);
+    async matchup(
+        league: MemberLeague,
+        { includeWeeklyRanks = false, week: requested }: { includeWeeklyRanks?: boolean; week?: number } = {}
+    ): Promise<Omit<YahooMatchup, 'results'> & { categoryWinners?: Map<string, string | null> }> {
+        const suffix = requested ? `;week=${requested}` : '';
+        const content = await this.read(`league/${league.leagueKey}/scoreboard${suffix}`);
         const resource = fields(content.league);
         if (resource.league_key !== league.leagueKey) throw invalidYahooResponse();
 
@@ -211,7 +234,16 @@ export class YahooLeagueClient {
         }
 
         const week = scoreboardWeek ?? numeric(matchup?.week);
-        const teams = collection(matchup?.teams, 'team').map((team) => teamStats(team, league, 'week', week));
+        if (
+            requested &&
+            (week !== requested || !currentMatchups.length || (matchup?.status && matchup.status !== 'postevent'))
+        ) {
+            throw invalidYahooResponse();
+        }
+
+        const teams = collection(matchup?.teams, 'team').map((team) =>
+            teamStats(matchup?.status === 'preevent' ? { ...team, team_stats: undefined } : team, league, 'week', week)
+        );
         const teamKeys = new Set(teams.map((team) => team.teamKey));
         if (
             matchup &&
@@ -222,6 +254,29 @@ export class YahooLeagueClient {
             throw invalidYahooResponse();
         }
 
+        // A missing team is a bye only when all other teams form complete, distinct pairings.
+        const weeklyRanks = includeWeeklyRanks ? scoreboardRanks(league, matchups, week) : undefined;
+        const pairedTeams = currentMatchups.length * 2;
+        const hasBye =
+            league.expectedTeams === pairedTeams + 1 &&
+            weeklyRanks?.teams.length === pairedTeams &&
+            currentMatchups.every((pair) => collection(pair.teams, 'team').length === 2);
+
+        const winner = string(matchup?.winner_team_key);
+        const categoryWinners = new Map<string, string | null>();
+        if (requested && matchup) {
+            if (winner && !teamKeys.has(winner)) throw invalidYahooResponse();
+
+            for (const stat of collection(matchup.stat_winners, 'stat_winner')) {
+                const id = string(stat.stat_id);
+                const key = string(stat.winner_team_key);
+                if (!id) continue;
+
+                if (flag(stat.is_tied)) categoryWinners.set(id, null);
+                else if (key && teamKeys.has(key)) categoryWinners.set(id, key);
+            }
+        }
+
         return {
             categories: league.categories,
             teams,
@@ -229,7 +284,13 @@ export class YahooLeagueClient {
             week,
             startsOn: string(matchup?.week_start),
             endsOn: string(matchup?.week_end),
-            ...(includeWeeklyRanks && { weeklyRanks: scoreboardRanks(league, matchups, week) })
+            ...(requested && {
+                hasBye,
+                categoryWinners,
+                winner: winner ?? undefined,
+                tied: flag(matchup?.is_tied) === true
+            }),
+            ...(weeklyRanks && { weeklyRanks })
         };
     }
 

@@ -151,6 +151,8 @@ export {
     recommendationsBody,
     playerSearchBody,
     playerStatsBody,
+    seriesResponse,
     yahooResponses,
     yahooFailure
 } from './contracts/http.ts';
+export { seasonThrough, seasonSeries } from './league/history.ts';

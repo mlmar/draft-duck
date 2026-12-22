@@ -97,8 +97,12 @@ export function RosterStrategy({
                 id='roster-strategy-title'
                 className='panel-title scroll-mt-[calc(var(--league-toolbar-bottom)_+_1rem)]'
             >
-                Category strategy
+                Current roster rankings
             </h3>
+            <p className='m-0 text-sm text-muted-foreground'>
+                Based on your current players’ season averages per game. Rankings change as you add, drop or trade
+                players.
+            </p>
             <OpportunitySummary rows={props.opportunities} loading={props.loading} />
             {props.actual?.coverage === 'partial' && (
                 <p className='m-0 text-sm text-muted-foreground'>Ranks use teams with available Yahoo stats.</p>
@@ -114,7 +118,7 @@ function RateDetails({ row }: { row: YahooRosterOpportunity }) {
         <div className='grid gap-1 text-sm'>
             <div className='flex flex-wrap gap-x-5 tabular-nums'>
                 <span>
-                    Your rate <strong>{rateLabel(row.category, row.ownRate)}</strong>
+                    Your per-game rate <strong>{rateLabel(row.category, row.ownRate)}</strong>
                 </span>
                 <span>
                     League median <strong>{rateLabel(row.category, row.peerMedian)}</strong>
@@ -172,7 +176,7 @@ export function RosterStrategyComparison({
     const detailColumns = builds.length + (isDesktop ? 3 : 2);
 
     return (
-        <Table aria-label='Category strategy by build' aria-busy={loading} className='table-fixed text-sm'>
+        <Table aria-label='Current roster rankings by build' aria-busy={loading} className='table-fixed text-sm'>
             <TableHeader className='bg-muted'>
                 <TableRow>
                     <TableHead

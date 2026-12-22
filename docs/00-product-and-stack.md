@@ -51,3 +51,7 @@ Team supports NBA head-to-head category leagues. Roster changes are hypothetical
 - Keep private responses out of caches and logs. Test Yahoo behavior with fixtures, including provider failures.
 - Update this overview for ownership or workflow changes, the ranking spec for scoring changes and the deployment guide for environment changes. Dated plans and milestone descriptions retain historical decisions.
 - Follow the [contributor checks](README.md#contributor-checks). For shell or persistence changes, also cold-open the built routes under the Pages base path and check the console for hydration errors.
+
+## Scoring weeks
+
+League details optionally include completed week numbers. Authenticated league reads for `/matchup` and `/season` accept an optional `week` for a single matchup or cumulative totals. `/series` uses the same selection and counts earlier meetings. Omit the parameter for live results. Invalid or future weeks return 400.

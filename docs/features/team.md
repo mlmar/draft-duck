@@ -14,17 +14,23 @@ The [connection](../../app/client/src/features/team/connection) owns the tab ses
 
 Roster uses the season rates of players on current rosters. A trade can change those rates without changing past Yahoo results. [Core](../../app/core/src/league/roster.ts) excludes partial opposing rosters from the median benchmark.
 
-Category strategy shows league rank and the gap between current roster rates and the other teams’ median. Click anywhere on a category row or use its button with Enter or Space to see both rates and sample coverage. The Your Build column shows priorities and recommendations only when a profile is saved. Best fit stays in the build summary. During swaps, Roster opportunities shows the separate rate comparison.
+Current roster rankings show league rank and the gap between current roster rates and the other teams’ median. Click anywhere on a category row or use its button with Enter or Space to see both rates and sample coverage. The Your Build column shows priorities and recommendations only when a profile is saved. Best fit stays in the build summary. During swaps, Roster opportunities shows the separate rate comparison.
 
-Category strategy and This week show signed gaps from the manager’s perspective. Positive is favorable, even for turnovers. A shooting gap of +3% means three percentage points. A dash means the comparison is unavailable. Roster gaps and player arrows treat rounding noise in calculated averages and medians as a tie.
+Current roster rankings and Matchup show signed gaps from the manager’s perspective. Positive is favorable, even for turnovers. A shooting gap of +3% means three percentage points. A dash means the comparison is unavailable. Roster gaps and player arrows treat rounding noise in calculated averages and medians as a tie.
 
 [Roster fit](../../app/core/src/league/fit.ts) averages league percentiles using positive category weights. A weighted category with no percentile or fewer than two measured teams makes fit unavailable. Incomplete peer or player coverage can produce a partial score. Compare builds previews alternatives. Applying one updates the [saved build](builds.md).
 
-## This week and Season
+## Matchup and Season
 
-Season ranks Yahoo season totals among teams with available results for each category. This week compares the two teams in the current matchup. Measuring the league range requires at least four teams including both opponents.
+Each view remembers its own week until you switch leagues or leave Team. Matchup starts on Current week. Season starts on Season to date. Earlier weeks are available when Yahoo supplies the league calendar. Roster always uses the current players. Add/drop advice is live only.
 
-This week uses the Season gradient for matchup gaps. Green indicates a lead and rose a deficit. Intensity reflects the gap as a share of the weekly league range. Bold totals identify the leader even when the range is unavailable. Ties and unmeasured gaps stay unshaded.
+Season series counts prior meetings with that opponent in the same league season, followed by combined category results. Records show wins and losses with ties appended when present. A first meeting shows 0-0. Missing history is distinct from a verified first meeting. Before scoring starts, dashes mark missing values. Recorded zeros remain visible.
+
+Historical Season sums credited weekly counts through the selected week. Shooting percentages use combined makes and attempts. A confirmed bye carries earlier totals forward. Missing weeks, missing attempts and unsupported ratios can leave totals incomplete. Rankings use teams with measured totals.
+
+Season ranks Yahoo season totals among teams with available results for each category. Matchup compares the two teams in the selected week. Measuring the league range requires at least four teams including both opponents.
+
+Matchup uses the Season gradient for matchup gaps. Green indicates a lead and rose a deficit. Intensity reflects the gap as a share of the weekly league range. Bold totals identify the leader even when the range is unavailable. Ties and unmeasured gaps stay unshaded.
 
 ## Player impact and scenarios
 

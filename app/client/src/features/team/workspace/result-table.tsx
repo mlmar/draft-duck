@@ -9,6 +9,15 @@ import type {
     YahooTeamStats
 } from '@draft-duck/core';
 
+export function MissingResult() {
+    return (
+        <>
+            <span aria-hidden='true'>–</span>
+            <span className='sr-only'>No result reported</span>
+        </>
+    );
+}
+
 export const statCell = 'text-right text-sm tabular-nums';
 export const wrappingHeading = 'whitespace-normal max-md:py-1';
 

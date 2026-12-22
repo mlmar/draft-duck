@@ -100,8 +100,8 @@ export function LeagueRankHeatmap({
             )}
             {!isRoster && (
                 <p className='mt-0 mb-2 text-sm text-muted-foreground'>
-                    {basis === 'weekly' ? 'This week’s totals from Yahoo.' : 'Season totals from Yahoo.'} Ranks count
-                    teams with available totals.{profile && ' Category headers show your saved priorities.'}
+                    {basis === 'weekly' ? 'Weekly totals from Yahoo.' : 'Season totals from Yahoo.'} Ranks count teams
+                    with available totals.{profile && ' Category headers show your saved priorities.'}
                 </p>
             )}
             {basis === 'weekly' && (
@@ -175,7 +175,7 @@ export function LeagueRankHeatmap({
                                             {loading && <StatPlaceholder />}
                                             {!loading && value == null && (
                                                 <>
-                                                    <span aria-hidden='true'>—</span>
+                                                    <span aria-hidden='true'>–</span>
                                                     <span className='sr-only'>Unavailable</span>
                                                 </>
                                             )}
@@ -218,8 +218,8 @@ export function LeagueRosterHeatmap({
             }}
             profile={profile}
             userTeamKey={league.userTeamKey}
-            title='All league rosters'
-            label='All league rosters by category'
+            title='All teams’ roster averages'
+            label='All teams’ roster averages by category'
             basis='roster'
             loading={loading}
         />

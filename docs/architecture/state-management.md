@@ -10,6 +10,7 @@ Choose the shortest lifetime that meets the feature’s needs. Use URL search fo
 | Editor and guided answers   | Local component   | Snapshot on entry, discard unsaved edits on exit.                                                           |
 | Rankings and Yahoo results  | TanStack Query    | Key rankings by profile. Bind private reads to session lifetime and selected league.                        |
 | Yahoo session and league    | Team connection   | Restore from this tab. A successful handoff replaces prior selection and queries.                           |
+| Selected scoring weeks      | Team workspace    | Matchup and Season keep separate temporary selections. League changes and leaving Team reset both.          |
 | Scenario and samples        | Team workspace    | Only compare a matching snapshot. Reset on snapshot replacement or league change.                           |
 
 Derive values from their owner. Avoid duplicate stores and effects that copy query results. Pass cancellation signals through private reads. Test remount, failed restoration and switching inputs, including which input wins. See [Team](../features/team.md).
