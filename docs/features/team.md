@@ -38,7 +38,7 @@ Matchup uses the Season gradient for matchup gaps. Green indicates a lead and ro
 
 Your roster shows up to three categories where a player beats the roster rate. Green up arrows mark strengths in saved categories weighted above neutral. These come first, followed by other strengths in display order. Rose down arrows mark every measured priority where the player performs worse than the roster. Fewer turnovers count as better. Without saved priorities, only plain strengths appear. Scenario rows use the replacement samples and recalculated roster rates. After a replacement, search closes and focus moves to the swap comparison, which opens in a drawer below 768px.
 
-Choose **Test a swap** to preview a replacement. Compare fit changes only when both scores cover the same categories and teams. Reset to remove replacements or close the scenario to return to the actual roster. No transaction is sent to Yahoo.
+Choose **Test a swap** to preview a replacement. The search drawer shows the name of the player being replaced above the search field. Compare fit changes only when both scores cover the same categories and teams. Reset to remove replacements or close the scenario to return to the actual roster. No transaction is sent to Yahoo.
 
 ## Verification and recovery
 

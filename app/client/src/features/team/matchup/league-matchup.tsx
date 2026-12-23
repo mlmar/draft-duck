@@ -69,11 +69,6 @@ function WeeklyGapHelp({ gaps, leagueSize }: { gaps: MatchupGap[]; leagueSize: n
         <details className='mt-2 text-sm'>
             <summary className='min-h-11 cursor-pointer py-3 font-medium'>How we compare weekly gaps</summary>
             <p className='m-0 mb-2 text-muted-foreground'>
-                Bold text marks the leading team. We compare each gap with the difference between the highest and lowest
-                totals in your league that week. Green shows a lead and rose shows a deficit. Stronger colors mean
-                larger gaps.
-            </p>
-            <p className='m-0 mb-2 text-muted-foreground'>
                 A gap above 25% is moderate, 50% or more is large, and 75% or more is huge. We need totals from at least
                 four teams, including both teams in your matchup. Ties and gaps we can’t measure stay unshaded.
             </p>

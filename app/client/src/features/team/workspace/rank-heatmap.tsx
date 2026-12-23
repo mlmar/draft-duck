@@ -100,17 +100,14 @@ export function LeagueRankHeatmap({
                 {title}
             </h3>
             {isRoster && (
-                <p className='mt-0 max-w-prose text-sm text-muted-foreground'>
+                <p className='mt-0 text-sm text-muted-foreground'>
                     Current roster rates use Yahoo season samples. Counting stats are averaged per player, shooting
                     percentages use combined makes and attempts, and fewer turnovers rank higher. Ranks count teams with
-                    available stats.{profile && ' Category headers show your saved priorities.'}
+                    available stats.
                 </p>
             )}
             {!isRoster && (
-                <p className='mt-0 mb-2 text-sm text-muted-foreground'>
-                    {basis === 'weekly' ? 'Weekly totals from Yahoo.' : 'Season totals from Yahoo.'} Ranks count teams
-                    with available totals.{profile && ' Category headers show your saved priorities.'}
-                </p>
+                <p className='mt-0 mb-2 text-sm text-muted-foreground'>Ranks count teams with available totals.</p>
             )}
             {basis === 'weekly' && (
                 <LeagueStatus>

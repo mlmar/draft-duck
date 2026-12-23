@@ -99,10 +99,6 @@ export function RosterStrategy({
             >
                 Current roster rankings
             </h3>
-            <p className='m-0 text-sm text-muted-foreground'>
-                Based on your current players’ season averages per game. Rankings change as you add, drop or trade
-                players.
-            </p>
             <OpportunitySummary rows={props.opportunities} loading={props.loading} />
             {props.actual?.coverage === 'partial' && (
                 <p className='m-0 text-sm text-muted-foreground'>Ranks use teams with available Yahoo stats.</p>

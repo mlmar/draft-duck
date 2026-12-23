@@ -200,7 +200,7 @@ export function PlayerSearchDrawer({
                             </Button>
                         </DrawerClose>
                     </div>
-                    <DrawerDescription className='m-0'>Replace {target?.name} in the scenario.</DrawerDescription>
+                    <DrawerDescription className='m-0'>{target?.name}</DrawerDescription>
                     <Input
                         ref={inputRef}
                         type='search'
