@@ -83,7 +83,7 @@ export function HomePage() {
             <PageMasthead />
             <div className='mt-5 mb-4 md:mt-7 md:mb-5'>
                 <h1 className='mb-1 leading-tight text-balance'>Get your ducks in a row.</h1>
-                <p className='m-0 max-w-[65ch] text-muted-foreground'>
+                <p className='m-0 text-muted-foreground'>
                     Find a build that fits your Yahoo roster or choose your own category priorities.
                 </p>
             </div>

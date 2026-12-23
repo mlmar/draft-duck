@@ -180,12 +180,7 @@ export function ComparisonHelp({ season, strategy = false }: { season: string | 
                 teams all have the same rate, we can show the gap without ranking it. Shooting percentages use total
                 makes and attempts.
             </p>
-            {strategy && (
-                <p>
-                    Strong and Weak mark the top and bottom thirds of the league. Expand a category to compare your rate
-                    with the median.
-                </p>
-            )}
+            {strategy && <p>Strong and Weak mark the top and bottom thirds of the league.</p>}
         </details>
     );
 }

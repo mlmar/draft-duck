@@ -320,7 +320,7 @@ export function DraftBoard({ assist, valueMode, onTableSettingsChange }: DraftBo
             />
 
             {showSimple ? (
-                <p className='mb-0 max-w-2xl text-sm text-muted-foreground'>
+                <p className='mb-0 text-sm text-muted-foreground'>
                     If the room follows this ranking order, these are the players at your picks. This is a reference,
                     not a prediction of availability.
                 </p>

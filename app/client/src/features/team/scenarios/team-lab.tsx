@@ -228,25 +228,16 @@ export function TeamLab({
             <div className='grid min-w-0 gap-3 md:gap-4'>
                 {open && (
                     <div className='sticky top-(--league-toolbar-bottom) z-20 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-2 lg:hidden'>
-                        <div role='status' className='min-w-0'>
+                        <div role='status' className={impact ? 'min-w-0' : 'hidden min-w-0 md:block'}>
                             <span className='block text-sm font-medium'>Weighted build impact</span>
                             <span className='block text-sm text-muted-foreground'>
-                                {impact ? (
-                                    <>
-                                        <span className='md:hidden'>
-                                            {replacements.size}{' '}
-                                            {replacements.size === 1 ? 'replacement' : 'replacements'}.{' '}
-                                        </span>
-                                        {status}
-                                    </>
-                                ) : (
-                                    <>
-                                        <span className='md:hidden'>
-                                            Choose Replace to see how your build fit changes.
-                                        </span>
-                                        <span className='hidden md:inline'>{status}</span>
-                                    </>
+                                {impact && (
+                                    <span className='md:hidden'>
+                                        {replacements.size} {replacements.size === 1 ? 'replacement' : 'replacements'}
+                                        .{' '}
+                                    </span>
                                 )}
+                                {status}
                             </span>
                         </div>
                         <Drawer
@@ -284,7 +275,7 @@ export function TeamLab({
                                 <header className='panel-inset flex shrink-0 items-start justify-between gap-2 border-b border-border py-3'>
                                     <div className='min-w-0'>
                                         <DrawerTitle>Swap comparison</DrawerTitle>
-                                        <DrawerDescription className='m-0'>
+                                        <DrawerDescription className='sr-only'>
                                             Compare your actual roster with this scenario.
                                         </DrawerDescription>
                                     </div>

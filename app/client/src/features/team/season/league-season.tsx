@@ -93,10 +93,6 @@ export function LeagueSeason({
                 <h3 id='season-title' className='panel-title mb-3'>
                     Season rankings{week && ` through Week ${week}`}
                 </h3>
-                <p className='mt-0 mb-2 text-sm text-muted-foreground'>
-                    Based on the stats your fantasy team has accumulated in Yahoo, including contributions from former
-                    players.
-                </p>
                 <LeagueStatus>{notice}</LeagueStatus>
                 <div className='my-3 grid gap-3'>
                     {!loading && !error && season && season.coverage !== 'unavailable' && target && (

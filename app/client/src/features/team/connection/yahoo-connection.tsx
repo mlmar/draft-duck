@@ -278,7 +278,7 @@ export function YahooConnection({ profile }: { profile: DraftProfile | null }) {
                             {account}
                         </div>
                         {showConnect && (
-                            <p className='m-0 max-w-[65ch] text-pretty text-muted-foreground'>
+                            <p className='m-0 text-muted-foreground'>
                                 Sign in with read-only access to find your leagues and compare builds for your roster.
                             </p>
                         )}

@@ -19,9 +19,6 @@ export function CategoryPriorityEditor({
     const [expanded, setExpanded] = useState<Partial<Record<CatKey, boolean>>>({});
     return (
         <div className='grid'>
-            <p className='mb-2 text-sm text-muted-foreground'>
-                Choose a priority to set its weight, or fine-tune a category. Changes apply when you select Apply.
-            </p>
             {orderedCats(value.enabledCats).map((cat) => {
                 const stance = value.stances[cat] ?? 'neutral';
                 const weight = resolveTuner(value, cat);
